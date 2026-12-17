@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
+  Database,
   Lock,
   RotateCcw,
   Send,
@@ -24,6 +25,8 @@ interface AgentChatViewProps {
   connectorMode: ConnectorMode;
   onChangeConnectorMode: (mode: ConnectorMode) => void;
   claudeConfigured: boolean;
+  /** Banco + Cohere prontos: com a API Claude, a busca acontece na pipeline real. */
+  ragDatabaseReady: boolean;
   messages: ChatMessage[];
   isLoading: boolean;
   onSendMessage: (question: string) => Promise<void>;
@@ -38,6 +41,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
   connectorMode,
   onChangeConnectorMode,
   claudeConfigured,
+  ragDatabaseReady,
   messages,
   isLoading,
   onSendMessage,
@@ -55,6 +59,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
   );
 
   const restrictedCount = chunks.length - authorizedCount;
+  const usesDatabase = connectorMode === 'claude-api' && ragDatabaseReady;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,6 +133,14 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
 
       {/* Barra contextual de documento + RBAC ao vivo */}
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs shrink-0">
+        {usesDatabase ? (
+          <div className="flex flex-wrap items-center gap-2 text-slate-600 min-w-0">
+            <Database className="h-3.5 w-3.5 text-emerald-600" />
+            <span className="font-medium text-slate-900">Todos os documentos do banco vetorial</span>
+            <span aria-hidden="true">·</span>
+            <span>busca híbrida no Postgres (pgvector) + rerank Cohere + Claude</span>
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center gap-2 text-slate-600 min-w-0">
           <span className="font-medium text-slate-900 truncate max-w-xs">
             {activeDocument.title}
@@ -146,6 +159,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
             </>
           )}
         </div>
+        )}
 
         <div className="flex items-center gap-2 shrink-0">
           <span className="text-slate-500">Simular perfil:</span>
@@ -169,7 +183,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
           <div className="h-full flex flex-col items-center justify-center text-center max-w-xl mx-auto py-8 space-y-5">
             <div className="space-y-1.5">
               <h2 className="text-base font-semibold text-slate-900">
-                Pronto para consultar o documento ativo
+                {usesDatabase ? 'Pronto para consultar os documentos indexados' : 'Pronto para consultar o documento ativo'}
               </h2>
               <p className="text-xs leading-relaxed text-slate-500">
                 O pipeline aplica pré-filtragem RBAC para o perfil{' '}
@@ -254,7 +268,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                         Fontes utilizadas na resposta ({sources.length}):
                       </div>
                       <div className="flex flex-wrap gap-1.5">
-                        {sources.map((src) => {
+                        {sources.map((src, sourceIndex) => {
                           const sourceKey = `${msg.id}-${src.chunk.id}`;
                           const isExpanded = expandedSourceKey === sourceKey;
                           return (
@@ -275,6 +289,8 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                               ) : (
                                 <ChevronRight className="h-3 w-3" />
                               )}
+                              <span className="font-semibold">Fonte {sourceIndex + 1}</span>
+                              <span className="text-slate-400">·</span>
                               <span>
                                 Chunk #{String(src.chunk.index + 1).padStart(2, '0')}
                               </span>
@@ -301,7 +317,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-mono">
                               <span>
-                                {src.chunk.id} · {src.chunk.metadata.accessProfile}
+                                {src.chunk.metadata.documentTitle} · {src.chunk.metadata.accessProfile}
                               </span>
                               <span>
                                 {src.chunk.sizeChars} chars · overlap{' '}
@@ -338,7 +354,11 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
           type="text"
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={`Pergunte sobre "${activeDocument.title}" como ${userProfile}...`}
+          placeholder={
+            usesDatabase
+              ? `Pergunte sobre os documentos indexados como ${userProfile}...`
+              : `Pergunte sobre "${activeDocument.title}" como ${userProfile}...`
+          }
           disabled={isLoading}
           className="flex-1 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none disabled:bg-slate-100"
         />

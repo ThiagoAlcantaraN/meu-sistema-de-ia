@@ -15,8 +15,9 @@ Servidor Node/Express que entrega a aplicação e roda a pipeline de RAG. **As c
 | `rag/search.ts` | A busca híbrida em uma consulta SQL (full-text + pgvector + RRF, com o filtro de acesso) e o rerank. |
 | `rag/evals.ts` | Rodadas de avaliação: Hit@k, MRR e vazamentos de acesso por etapa, gravados com o commit do código. |
 | `http/rateLimit.ts` | Limite de requisições por IP nas rotas que gastam a API. |
-| `routes/rag.ts` | `/api/rag/*`: documentos, chunks, embedding, busca e evals. |
-| `routes/agentChat.ts` | `POST /api/agent/chat`: o Claude responde só com os chunks autorizados, citando as fontes. |
+| `routes/rag.ts` | `/api/rag/*`: documentos, chunks, embedding, busca, evals e `POST /api/rag/ask` (o chat: busca no banco + resposta do Claude). |
+| `ai/answer.ts` | Chamada ao Claude com os trechos recuperados (fallback em recusa, erros tratados por tipo). |
+| `routes/agentChat.ts` | `POST /api/agent/chat`: o Claude responde com os trechos do motor local, quando o servidor não tem o banco. |
 | `routes/health.ts` | `GET /api/health`: status e o que está configurado (usado pelo smoke test do deploy). |
 
 Em produção, o `npm run build` empacota esta pasta em `server.js` com o esbuild, e o Azure App Service roda `npm start`.

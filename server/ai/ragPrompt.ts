@@ -1,7 +1,7 @@
 /**
  * Montagem do prompt de geração fundamentada (RAG grounding).
- * O modelo recebe apenas os chunks já filtrados por RBAC no front-end e é
- * instruído a citar as fontes no formato [Chunk #XX].
+ * O modelo recebe apenas os trechos já autorizados para o perfil e é instruído
+ * a citar as fontes no formato [Fonte N], na ordem em que foram entregues.
  */
 
 export interface AgentChunkPayload {
@@ -11,6 +11,8 @@ export interface AgentChunkPayload {
   content: string;
   accessProfile: string;
   score: number;
+  /** Documento de origem (quando a busca cobre vários documentos). */
+  documentTitle?: string;
 }
 
 export interface ChatTurn {
@@ -23,8 +25,8 @@ export function buildSystemInstruction(userProfile: string): string {
     'Você é TAI, um Agente Técnico de Análise Documental operando em um pipeline RAG corporativo.',
     'Responda exclusivamente em português brasileiro, de forma objetiva, precisa e técnica.',
     'REGRAS ESTRITAS DE GOVERNANÇA:',
-    '1. Baseie sua resposta SOMENTE nos trechos (chunks) fornecidos abaixo. Nunca invente fatos ou políticas ausentes do contexto.',
-    '2. Cite os chunks utilizados inline de forma discreta no formato [Chunk #XX] sempre que afirmar um dado ou regra.',
+    '1. Baseie sua resposta SOMENTE nos trechos fornecidos. Nunca invente fatos ou políticas ausentes do contexto.',
+    '2. Cite as fontes inline no formato [Fonte N] sempre que afirmar um dado ou regra.',
     '3. Se os trechos recuperados não forem suficientes para responder integralmente, declare explicitamente o que falta.',
     `4. Respeite o perfil de acesso atual do solicitante: "${userProfile}".`,
   ].join('\n');
@@ -38,21 +40,19 @@ export function buildPromptInput(params: {
   history: ChatTurn[];
 }): string {
   const contextBlock = params.chunks
-    .map(
-      (chunk) =>
-        `[Chunk #${String(chunk.index + 1).padStart(2, '0')} | Seção: ${chunk.heading} | Perfil: ${chunk.accessProfile} | Relevância: ${Math.round(chunk.score * 100)}%]\n${chunk.content}`
-    )
+    .map((chunk, i) => {
+      const origin = chunk.documentTitle ? ` | Documento: ${chunk.documentTitle}` : '';
+      return `[Fonte ${i + 1}${origin} | Seção: ${chunk.heading} | Perfil: ${chunk.accessProfile} | Relevância: ${Math.round(chunk.score * 100)}%]\n${chunk.content}`;
+    })
     .join('\n\n---\n\n');
 
   const conversationHistory =
     params.history.length > 0
-      ? params.history
-          .map((turn) => `${turn.role === 'user' ? 'Usuário' : 'Agente'}: ${turn.text}`)
-          .join('\n')
+      ? params.history.map((turn) => `${turn.role === 'user' ? 'Usuário' : 'Agente'}: ${turn.text}`).join('\n')
       : 'Sem histórico anterior.';
 
   return [
-    `Documento ativo: ${params.documentTitle}`,
+    `Base consultada: ${params.documentTitle}`,
     `Perfil RBAC do solicitante: ${params.userProfile}`,
     '',
     'Histórico recente da conversa:',

@@ -1,0 +1,59 @@
+/**
+ * Geração da resposta com o Claude a partir dos trechos recuperados.
+ * Usada pelo chat com a busca no banco (/api/rag/ask) e pelo chat com os
+ * trechos enviados pela tela (/api/agent/chat).
+ */
+import Anthropic from '@anthropic-ai/sdk';
+import { config } from '../config';
+import { claudeClient } from './claudeClient';
+import { buildPromptInput, buildSystemInstruction, type AgentChunkPayload, type ChatTurn } from './ragPrompt';
+
+export class AnswerError extends Error {
+  constructor(
+    message: string,
+    readonly status: number
+  ) {
+    super(message);
+  }
+}
+
+export async function generateGroundedAnswer(params: {
+  question: string;
+  documentTitle: string;
+  userProfile: string;
+  chunks: AgentChunkPayload[];
+  history: ChatTurn[];
+}): Promise<{ answer: string; model: string }> {
+  if (!claudeClient) throw new AnswerError('ANTHROPIC_API_KEY não configurada no servidor.', 503);
+
+  try {
+    const response = await claudeClient.beta.messages.create({
+      model: config.claudeModel,
+      max_tokens: 16000,
+      // Resposta curta e fundamentada nos trechos: esforço baixo basta e responde mais rápido.
+      output_config: { effort: 'low' },
+      // Se o modelo recusar por política, a API refaz a mesma chamada num modelo de fallback.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      system: buildSystemInstruction(params.userProfile),
+      messages: [{ role: 'user', content: buildPromptInput(params) }],
+    });
+
+    if (response.stop_reason === 'refusal') throw new AnswerError('O modelo recusou responder a esta pergunta.', 422);
+
+    const answer =
+      response.content
+        .filter((block) => block.type === 'text')
+        .map((block) => block.text)
+        .join('')
+        .trim() || 'Não foi possível sintetizar uma resposta a partir dos trechos recuperados.';
+    return { answer, model: response.model };
+  } catch (error) {
+    if (error instanceof AnswerError) throw error;
+    if (error instanceof Anthropic.RateLimitError)
+      throw new AnswerError('Limite de uso da API da Anthropic atingido. Tente de novo em instantes.', 429);
+    if (error instanceof Anthropic.AuthenticationError)
+      throw new AnswerError('A chave da Anthropic configurada no servidor é inválida.', 502);
+    throw new AnswerError(`Falha na comunicação com o Claude: ${error instanceof Error ? error.message : 'erro'}`, 502);
+  }
+}

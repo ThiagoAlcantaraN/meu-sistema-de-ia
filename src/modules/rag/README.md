@@ -16,7 +16,8 @@
 | `components/AgentChatView.tsx` | Chat com o agente, citações e alternância Simulador Local / API Claude. |
 | `engine/chunkingEngine.ts` | Conversão TXT/MD/CSV/JSON → Markdown e chunking com overlap (usado também pelo servidor). |
 | `engine/documentParser.ts` | Parse para JSON: seções com título, perfil de acesso e conteúdo em campos separados. |
-| `engine/retrievalEngine.ts` / `engine/agentConnector.ts` | Recuperação e ponte com `/api/agent/chat` usadas pelo chat. |
+| `engine/agentConnector.ts` | O chat: com o banco, chama `/api/rag/ask` (busca + rerank + Claude no servidor); sem o banco, usa o motor local. |
+| `engine/retrievalEngine.ts` | Motor local de recuperação, usado só no modo sem banco. |
 | `data/sampleDocuments.ts` | Documentos de exemplo com marcações de classificação (`<!-- rbac: Perfil -->`). |
 | `data/sampleEvalCases.ts` | Perguntas de avaliação dos exemplos, com o trecho que as responde. |
 

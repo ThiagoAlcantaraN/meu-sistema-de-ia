@@ -10,6 +10,7 @@
  * DELETE /api/rag/documents/:id              remove o documento (e os chunks, em cascata)
  * GET    /api/rag/chunks/:id/embedding       vetor do chunk e os vizinhos mais próximos
  * POST   /api/rag/search                     busca híbrida + reranking
+ * POST   /api/rag/ask                        pergunta ao agente: busca no banco + resposta do Claude
  * GET    /api/rag/evals/cases                casos de avaliação (golden set)
  * POST   /api/rag/evals/cases                cadastra um caso
  * DELETE /api/rag/evals/cases/:id            remove um caso (os de exemplo ficam)
@@ -26,6 +27,7 @@ import { claudeClient } from '../ai/claudeClient';
 import { config } from '../config';
 import { fromVector, pool } from '../db/pool';
 import { rateLimit } from '../http/rateLimit';
+import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
 import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest';
 import { HYBRID_SEARCH_SQL, hybridSearch } from '../rag/search';
@@ -345,5 +347,108 @@ ragRouter.get('/rag/evals/runs/:id', async (req, res) => {
     res.json(run);
   } catch (error) {
     fail(res, error, 'GET /api/rag/evals/runs/:id');
+  }
+});
+
+/**
+ * Chat do agente com a pipeline real: a busca (híbrida + rerank, com o filtro
+ * de acesso no SQL) acontece aqui no servidor e só os trechos que voltam dela
+ * vão para o Claude. A tela não escolhe nem envia os trechos.
+ */
+/**
+ * Nota mínima do Cohere Rerank para um trecho virar contexto. Abaixo disso o
+ * trecho só traria ruído: sem nenhum acima, o agente diz que não encontrou e o
+ * Claude nem é chamado.
+ */
+const MIN_RERANK_SCORE = 0.1;
+
+ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
+  if (!requireReady(res)) return;
+  if (!claudeClient) return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada no servidor.' });
+  const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 500) : '';
+  if (!question) return res.status(400).json({ error: 'A pergunta não pode estar vazia.' });
+  const accessProfile: AccessProfile = isProfile(req.body?.accessProfile) ? req.body.accessProfile : 'Público Interno';
+  const history = (Array.isArray(req.body?.history) ? req.body.history : [])
+    .filter((t: unknown): t is { role: 'user' | 'assistant'; text: string } => {
+      const turn = t as { role?: unknown; text?: unknown };
+      return (turn.role === 'user' || turn.role === 'assistant') && typeof turn.text === 'string';
+    })
+    .slice(-6)
+    .map((t: { role: 'user' | 'assistant'; text: string }) => ({ role: t.role, text: t.text.slice(0, 2000) }));
+
+  try {
+    const started = performance.now();
+    const search = await hybridSearch({ query: question, accessProfile, documentId: null, topN: 4 });
+    const byId = new Map(search.hits.map((h) => [h.chunkId, h]));
+    const documentIds = [...new Set(search.reranked.map((r) => byId.get(r.chunkId)!.documentId))];
+    const docs = documentIds.length
+      ? await pool!.query<{ id: string; title: string; file_name: string }>(
+          'SELECT id, title, file_name FROM rag.documents WHERE id = ANY($1::uuid[])',
+          [documentIds]
+        )
+      : { rows: [] };
+    const docById = new Map(docs.rows.map((d) => [d.id, d]));
+
+    const relevant = search.reranked.filter((r) => r.score >= MIN_RERANK_SCORE);
+    const sources = relevant.map((r) => {
+      const hit = byId.get(r.chunkId)!;
+      const doc = docById.get(hit.documentId);
+      return {
+        chunkId: hit.chunkId,
+        documentId: hit.documentId,
+        documentTitle: doc?.title ?? 'Documento',
+        fileName: doc?.file_name ?? '',
+        chunkIndex: hit.chunkIndex,
+        sectionHeading: hit.sectionHeading,
+        accessProfile: hit.accessProfile,
+        content: hit.content,
+        score: r.score,
+      };
+    });
+
+    if (sources.length === 0) {
+      return res.json({
+        answer:
+          `Não encontrei, nos documentos que o perfil **${accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
+          (search.blockedByAccess > 0
+            ? `${search.blockedByAccess} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
+            : 'Tente reformular a pergunta ou indexar o documento que a responde.'),
+        model: null,
+        sources: [],
+        blockedByAccess: search.blockedByAccess,
+        queryId: search.queryId,
+        timingsMs: { ...search.timingsMs, answer: 0 },
+      });
+    }
+
+    let t = performance.now();
+    const { answer, model } = await generateGroundedAnswer({
+      question,
+      documentTitle: `${docById.size} documento(s) do banco vetorial`,
+      userProfile: accessProfile,
+      history,
+      chunks: sources.map((s) => ({
+        id: s.chunkId,
+        index: s.chunkIndex,
+        heading: s.sectionHeading,
+        content: s.content,
+        accessProfile: s.accessProfile,
+        score: s.score,
+        documentTitle: s.documentTitle,
+      })),
+    });
+    const answerMs = Math.round(performance.now() - t);
+
+    res.json({
+      answer,
+      model,
+      sources,
+      blockedByAccess: search.blockedByAccess,
+      queryId: search.queryId,
+      timingsMs: { ...search.timingsMs, answer: answerMs, total: Math.round(performance.now() - started) },
+    });
+  } catch (error) {
+    if (error instanceof AnswerError) return res.status(error.status).json({ error: error.message });
+    fail(res, error, 'POST /api/rag/ask');
   }
 });

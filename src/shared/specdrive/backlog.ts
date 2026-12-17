@@ -664,6 +664,31 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('d7f535e'), file('server/rag/evals.ts', 'evals.ts'), file('src/modules/rag/components/pipeline/EvalsStage.tsx', 'EvalsStage.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-29',
+    featureId: 'FT-03.5',
+    title: 'Perguntar ao agente e receber a resposta da RAG real',
+    asA: 'avaliador técnico',
+    iWant: 'fazer uma pergunta no chat e ver o Claude responder com base nos documentos do banco vetorial',
+    soThat: 'eu veja o caminho completo: pergunta, busca híbrida, rerank e resposta citando as fontes',
+    acceptanceCriteria: [
+      'Com o banco configurado, a busca acontece no servidor (/api/rag/ask); a tela não escolhe nem envia os trechos',
+      'Só trechos com nota mínima no rerank viram contexto; sem nenhum, o agente diz que não encontrou e o Claude não é chamado',
+      'A resposta cita [Fonte N], e cada fonte mostra documento, seção, perfil de acesso e relevância',
+      'Um perfil sem permissão não recebe o trecho, e a resposta diz quantos trechos ficaram fora pelo controle de acesso',
+      'O chat do módulo RAG e a coruja TAI usam o mesmo caminho',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 5,
+    split: {
+      me: 'Pedi para ligar o chat à RAG real: a pessoa pergunta e a IA responde com base nos documentos indexados.',
+      ai: 'Criou a rota /api/rag/ask, a nota mínima do rerank, as citações por fonte e ligou o chat e a TAI à busca no banco.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/routes/rag.ts', 'rag.ts'), file('server/ai/answer.ts', 'answer.ts'), file('src/modules/rag/engine/agentConnector.ts', 'agentConnector.ts')],
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

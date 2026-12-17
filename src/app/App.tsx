@@ -62,6 +62,8 @@ export default function App() {
 
   // Conector de IA e diagnóstico do servidor
   const [claudeConfigured, setClaudeConfigured] = useState<boolean>(false);
+  // Banco + Cohere no servidor: o chat busca na pipeline real em vez do motor local.
+  const [ragDatabaseReady, setRagDatabaseReady] = useState<boolean>(false);
   const [connectorMode, setConnectorMode] = useState<ConnectorMode>('local-rag');
 
   // Histórico do chat técnico dedicado dentro do módulo RAG
@@ -92,6 +94,7 @@ export default function App() {
     fetchServerHealth().then((health) => {
       if (!active) return;
       setClaudeConfigured(health.claudeConfigured);
+      setRagDatabaseReady(Boolean(health.databaseConfigured && health.cohereConfigured));
       if (health.claudeConfigured) {
         setConnectorMode('claude-api');
       }
@@ -233,6 +236,7 @@ export default function App() {
         blockedByRbacCount,
         history: currentHistory,
         connectorMode,
+        useDatabase: ragDatabaseReady,
       });
 
       const assistantMsg: ChatMessage = {
@@ -243,8 +247,8 @@ export default function App() {
         userProfile,
         connectorUsed: response.connectorUsed,
         modelLabel: response.modelLabel,
-        sources: authorizedSources,
-        blockedByRbacCount,
+        sources: response.sources ?? authorizedSources,
+        blockedByRbacCount: response.blockedByRbacCount ?? blockedByRbacCount,
       };
 
       setMessagesByDoc((prev) => ({
@@ -257,7 +261,7 @@ export default function App() {
         documentTitle: activeDocument.title,
         userProfile,
         connector: response.connectorUsed,
-        details: `Consulta respondida via ${response.modelLabel} com ${authorizedSources.length} chunk(s) citados.`,
+        details: `Consulta respondida via ${response.modelLabel} com ${(response.sources ?? authorizedSources).length} chunk(s) citados.`,
       });
     } catch (error) {
       const errMsg =
@@ -440,6 +444,7 @@ export default function App() {
         blockedByRbacCount,
         history: historyForModel,
         connectorMode,
+        useDatabase: ragDatabaseReady,
       });
 
       const answerItem: HomeConversationItem = {
@@ -448,8 +453,8 @@ export default function App() {
         content: response.answer,
         timestamp: new Date().toISOString(),
         userProfile,
-        sources: authorizedSources,
-        blockedByRbacCount,
+        sources: response.sources ?? authorizedSources,
+        blockedByRbacCount: response.blockedByRbacCount ?? blockedByRbacCount,
         shortcuts: [{ label: 'Inspecionar Pipeline RAG', targetView: 'rag' }],
       };
 
@@ -461,7 +466,7 @@ export default function App() {
         documentTitle: activeDocument.title,
         userProfile,
         connector: response.connectorUsed,
-        details: `Consulta via TAI (${response.modelLabel}) com ${authorizedSources.length} chunk(s) citados.`,
+        details: `Consulta via TAI (${response.modelLabel}) com ${(response.sources ?? authorizedSources).length} chunk(s) citados.`,
       });
     } catch (error) {
       const errMsg =
@@ -611,6 +616,7 @@ export default function App() {
               userProfile={userProfile}
               connectorMode={connectorMode}
               claudeConfigured={claudeConfigured}
+              ragDatabaseReady={ragDatabaseReady}
               messages={activeMessages}
               isChatLoading={isChatLoading}
               onBackHome={() => setActiveView('home')}

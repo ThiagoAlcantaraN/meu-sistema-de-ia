@@ -93,7 +93,7 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
     <div className="mt-1.5 rounded-lg border border-slate-200 bg-white p-1.5 text-[11px] text-slate-900">
       <p className="text-[10px] font-semibold text-slate-500">Fontes ({sources.length})</p>
       <div className="mt-1 flex flex-wrap gap-1">
-        {sources.map((src) => {
+        {sources.map((src, sourceIndex) => {
           const key = src.chunk.id;
           const open = openKey === key;
           return (
@@ -105,8 +105,8 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
                 open ? 'border-coruja bg-coruja-muted text-coruja' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
               }`}
             >
-              {open ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronRight className="h-2.5 w-2.5" />}#
-              {String(src.chunk.index + 1).padStart(2, '0')}
+              {open ? <ChevronDown className="h-2.5 w-2.5" /> : <ChevronRight className="h-2.5 w-2.5" />}Fonte{' '}
+              {sourceIndex + 1}
             </button>
           );
         })}
@@ -116,7 +116,7 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
         .map((src) => (
           <div key={src.chunk.id} className="mt-1 border-t border-slate-100 pt-1 leading-relaxed whitespace-pre-wrap text-slate-700">
             <div className="font-mono text-[10px] text-slate-500">
-              {src.chunk.metadata.sectionHeading} · {src.chunk.metadata.accessProfile}
+              {src.chunk.metadata.documentTitle} · {src.chunk.metadata.sectionHeading} · {src.chunk.metadata.accessProfile}
             </div>
             {src.chunk.content}
           </div>

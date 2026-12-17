@@ -20,6 +20,7 @@ interface RagModuleViewProps {
   userProfile: AccessProfile;
   connectorMode: ConnectorMode;
   claudeConfigured: boolean;
+  ragDatabaseReady: boolean;
   messages: ChatMessage[];
   isChatLoading: boolean;
   onBackHome: () => void;
@@ -50,6 +51,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
   userProfile,
   connectorMode,
   claudeConfigured,
+  ragDatabaseReady,
   messages,
   isChatLoading,
   onBackHome,
@@ -117,6 +119,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
           connectorMode={connectorMode}
           onChangeConnectorMode={onChangeConnectorMode}
           claudeConfigured={claudeConfigured}
+          ragDatabaseReady={ragDatabaseReady}
           messages={messages}
           isLoading={isChatLoading}
           onSendMessage={onSendMessage}

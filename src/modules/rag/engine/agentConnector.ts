@@ -1,4 +1,4 @@
-import type { AccessProfile, ConnectorMode, RetrievedSource } from '../../../shared/types/domain';
+import type { AccessProfile, ConnectorMode, DocumentSourceType, RetrievedSource } from '../../../shared/types/domain';
 
 export interface AgentQueryInput {
   question: string;
@@ -8,17 +8,24 @@ export interface AgentQueryInput {
   blockedByRbacCount: number;
   history: Array<{ role: 'user' | 'assistant'; text: string }>;
   connectorMode: ConnectorMode;
+  /** true quando o servidor tem banco + Cohere: a busca acontece no servidor (/api/rag/ask). */
+  useDatabase?: boolean;
 }
 
 export interface AgentQueryResponse {
   answer: string;
   modelLabel: string;
   connectorUsed: ConnectorMode;
+  /** Trechos que a busca no banco devolveu (substituem os do motor local). */
+  sources?: RetrievedSource[];
+  blockedByRbacCount?: number;
 }
 
 export interface ServerHealthStatus {
   ok: boolean;
   claudeConfigured: boolean;
+  cohereConfigured?: boolean;
+  databaseConfigured?: boolean;
   model: string;
 }
 
@@ -39,20 +46,90 @@ export async function fetchServerHealth(): Promise<ServerHealthStatus> {
 
 /**
  * Ponto único de orquestração do Agente de IA.
- * Despacha para o endpoint real do servidor (/api/agent/chat via @google/genai)
- * ou para o conector local determinístico em apresentações offline.
+ * Com o banco configurado, a busca e a resposta acontecem no servidor
+ * (/api/rag/ask); só com o Claude, os trechos do motor local vão para
+ * /api/agent/chat; sem chave, o conector local responde de forma extrativa.
  */
 export async function queryAgentConnector(
   params: AgentQueryInput
 ): Promise<AgentQueryResponse> {
   if (params.connectorMode === 'claude-api') {
-    return executeClaudeApiConnector(params);
+    return params.useDatabase ? executeDatabaseRagConnector(params) : executeClaudeApiConnector(params);
   }
   return executeLocalGroundedConnector(params);
 }
 
+interface AskSource {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  fileName: string;
+  chunkIndex: number;
+  sectionHeading: string;
+  accessProfile: AccessProfile;
+  content: string;
+  score: number;
+}
+
+const sourceTypeOf = (fileName: string): DocumentSourceType => {
+  const ext = fileName.split('.').pop()?.toLowerCase();
+  return ext === 'md' || ext === 'csv' || ext === 'json' ? ext : 'txt';
+};
+
 /**
- * Conector de Produção (API Real via Express -> @google/genai Interactions API).
+ * Pipeline real: o servidor embeda a pergunta, faz a busca híbrida no Postgres
+ * (com o filtro de acesso no SQL), reordena com a Cohere e responde com o Claude.
+ */
+async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<AgentQueryResponse> {
+  const response = await fetch('/api/rag/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ question: params.question, accessProfile: params.userProfile, history: params.history }),
+  });
+  const payload = (await response.json().catch(() => ({}))) as {
+    answer?: string;
+    model?: string | null;
+    error?: string;
+    sources?: AskSource[];
+    blockedByAccess?: number;
+  };
+  if (!response.ok) throw new Error(payload.error || `Erro HTTP ${response.status} ao consultar /api/rag/ask.`);
+
+  const sources: RetrievedSource[] = (payload.sources ?? []).map((s) => ({
+    score: s.score,
+    matchedTerms: [],
+    chunk: {
+      id: s.chunkId,
+      index: s.chunkIndex,
+      content: s.content,
+      overlapPrefix: '',
+      sizeChars: s.content.length,
+      metadata: {
+        documentId: s.documentId,
+        documentTitle: s.documentTitle,
+        sectionHeading: s.sectionHeading,
+        accessProfile: s.accessProfile,
+        charStart: 0,
+        charEnd: s.content.length,
+        estimatedTokens: Math.ceil(s.content.length / 4),
+        overlapChars: 0,
+        sourceFormat: sourceTypeOf(s.fileName),
+        ingestedAt: '',
+      },
+    },
+  }));
+
+  return {
+    answer: payload.answer || 'Resposta vazia retornada pelo modelo.',
+    modelLabel: payload.model ? `${payload.model} · pgvector + Cohere` : 'Busca no banco (sem trechos)',
+    connectorUsed: 'claude-api',
+    sources,
+    blockedByRbacCount: payload.blockedByAccess ?? 0,
+  };
+}
+
+/**
+ * Claude com os trechos do motor local (servidor sem banco).
  */
 async function executeClaudeApiConnector(
   params: AgentQueryInput
@@ -123,7 +200,7 @@ async function executeLocalGroundedConnector(
   const synthesizedLines: string[] = [];
 
   for (const src of primarySources) {
-    const chunkTag = `[Chunk #${String(src.chunk.index + 1).padStart(2, '0')}]`;
+    const chunkTag = `[Fonte ${primarySources.indexOf(src) + 1}]`;
     // Remove prefixo de cabeçalho markdown redundante ao sintetizar
     const cleanSentences = src.chunk.content
       .replace(/^#{1,3}\s+.*$/gm, '')
