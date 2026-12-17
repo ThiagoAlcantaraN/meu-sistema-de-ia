@@ -763,7 +763,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Gravou a origem e os 10 candidatos reavaliados em rag.queries, criou o histórico de consultas, o passo a passo do recorte, o antes e depois do rerank e os SELECTs de cada etapa.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/components/pipeline/RerankingStage.tsx', 'RerankingStage.tsx'), file('src/modules/rag/components/pipeline/FirstCutWalkthrough.tsx', 'FirstCutWalkthrough.tsx')],
+    evidence: [commit('a3007c9'), file('src/modules/rag/components/pipeline/RerankingStage.tsx', 'RerankingStage.tsx'), file('src/modules/rag/components/pipeline/FirstCutWalkthrough.tsx', 'FirstCutWalkthrough.tsx')],
     completedAt: '2026-12-17',
   },
 
