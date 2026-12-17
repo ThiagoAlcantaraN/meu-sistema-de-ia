@@ -3,7 +3,7 @@ import { CheckCircle2, Circle, ExternalLink, Sparkles, User, X } from 'lucide-re
 import { RELEASES } from '../../../shared/specdrive/backlog';
 import { epicOf, featureOf } from '../../../shared/specdrive/metrics';
 import type { UserStory } from '../../../shared/specdrive/types';
-import { EPIC_STYLES, PRIORITY_STYLES, STATUS_STYLES } from './specStyles';
+import { DRIVER_STYLES, EPIC_STYLES, PRIORITY_STYLES, STATUS_STYLES } from './specStyles';
 
 interface StoryDetailModalProps {
   story: UserStory;
@@ -66,6 +66,14 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
           <div className="flex flex-wrap gap-1.5 text-[11px]">
             <span className={`rounded px-2 py-0.5 font-medium ${status.pill}`}>{status.label}</span>
             <span className={`rounded px-2 py-0.5 font-medium ${priority.pill}`}>Prioridade {priority.label}</span>
+            {story.businessDriver && (
+              <span
+                className={`rounded px-2 py-0.5 font-mono font-semibold ring-1 ring-inset ${DRIVER_STYLES[story.businessDriver].chip}`}
+                title={DRIVER_STYLES[story.businessDriver].description}
+              >
+                {DRIVER_STYLES[story.businessDriver].hashtag}
+              </span>
+            )}
             <span className="rounded bg-slate-100 px-2 py-0.5 font-mono font-medium text-slate-600">{story.points} story points</span>
             {release && (
               <span className="rounded bg-slate-100 px-2 py-0.5 font-medium text-slate-600">

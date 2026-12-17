@@ -1,13 +1,13 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Columns3, ListTree, Map as MapIcon, Sparkles, User } from 'lucide-react';
+import { ArrowLeft, Columns3, Flag, ListTree, Map as MapIcon, Sparkles, User } from 'lucide-react';
 import { EPICS, FEATURES, RELEASES, USER_STORIES } from '../../shared/specdrive/backlog';
 import { BACKLOG_SUMMARY, releaseStatus } from '../../shared/specdrive/metrics';
-import type { UserStory } from '../../shared/specdrive/types';
+import type { BusinessDriver, UserStory } from '../../shared/specdrive/types';
 import { BacklogTreeView } from './components/BacklogTreeView';
 import { KanbanBoard } from './components/KanbanBoard';
 import { RoadmapView } from './components/RoadmapView';
 import { StoryDetailModal } from './components/StoryDetailModal';
-import { EPIC_STYLES } from './components/specStyles';
+import { DRIVER_ORDER, DRIVER_STYLES, EPIC_STYLES } from './components/specStyles';
 
 interface TaskManagementViewProps {
   onBackHome: () => void;
@@ -29,13 +29,31 @@ const TABS: { id: BoardTab; label: string; icon: React.ComponentType<{ className
 export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHome }) => {
   const [tab, setTab] = useState<BoardTab>('kanban');
   const [epicFilter, setEpicFilter] = useState<string>('all');
-  const [openStory, setOpenStory] = useState<UserStory | null>(null);
+  const [openStoryId, setOpenStoryId] = useState<string | null>(null);
+  // Priorizações feitas nesta sessão; sem alteração, vale o que está no backlog.
+  const [driverOverrides, setDriverOverrides] = useState<Record<string, BusinessDriver | null>>({});
+
+  const stories = useMemo(
+    () =>
+      USER_STORIES.map((story) =>
+        story.id in driverOverrides
+          ? { ...story, businessDriver: driverOverrides[story.id] ?? undefined }
+          : story
+      ),
+    [driverOverrides]
+  );
+
+  const handleChangeDriver = (storyId: string, driver: BusinessDriver | null) =>
+    setDriverOverrides((prev) => ({ ...prev, [storyId]: driver }));
 
   const filteredStories = useMemo(() => {
-    if (epicFilter === 'all') return USER_STORIES;
+    if (epicFilter === 'all') return stories;
     const featureIds = new Set(FEATURES.filter((f) => f.epicId === epicFilter).map((f) => f.id));
-    return USER_STORIES.filter((s) => featureIds.has(s.featureId));
-  }, [epicFilter]);
+    return stories.filter((s) => featureIds.has(s.featureId));
+  }, [epicFilter, stories]);
+
+  const openStory = stories.find((s) => s.id === openStoryId) ?? null;
+  const openStoryById = (story: UserStory) => setOpenStoryId(story.id);
 
   const filteredEpics = epicFilter === 'all' ? EPICS : EPICS.filter((e) => e.id === epicFilter);
   const releasesDone = RELEASES.filter((r) => releaseStatus(r.id) === 'done').length;
@@ -162,13 +180,45 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
         )}
       </div>
 
-      {tab === 'kanban' && <KanbanBoard stories={filteredStories} onOpenStory={setOpenStory} />}
+      {tab === 'kanban' && (
+        <>
+          {/* Legenda da priorização por objetivo de negócio */}
+          <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs sm:flex-row sm:items-center">
+            <div>
+              <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                <Flag className="h-3.5 w-3.5" />
+                Priorização por objetivo de negócio
+              </div>
+              <p className="mt-0.5 text-[11px] text-slate-500">
+                Use o botão Priorizar de cada cartão para dizer qual objetivo ele atende.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-1.5 sm:ml-auto">
+              {DRIVER_ORDER.map((driver) => {
+                const style = DRIVER_STYLES[driver];
+                const count = stories.filter((s) => s.businessDriver === driver).length;
+                return (
+                  <span
+                    key={driver}
+                    title={style.description}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ring-1 ring-inset ${style.chip}`}
+                  >
+                    {style.hashtag}
+                    <span className="tabular-nums opacity-70">{count}</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+          <KanbanBoard stories={filteredStories} onOpenStory={openStoryById} onChangeDriver={handleChangeDriver} />
+        </>
+      )}
       {tab === 'roadmap' && <RoadmapView />}
       {tab === 'structure' && (
-        <BacklogTreeView epics={filteredEpics} stories={filteredStories} onOpenStory={setOpenStory} />
+        <BacklogTreeView epics={filteredEpics} stories={filteredStories} onOpenStory={openStoryById} />
       )}
 
-      {openStory && <StoryDetailModal story={openStory} onClose={() => setOpenStory(null)} />}
+      {openStory && <StoryDetailModal story={openStory} onClose={() => setOpenStoryId(null)} />}
     </div>
   );
 };

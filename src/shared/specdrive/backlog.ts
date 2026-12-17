@@ -198,6 +198,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou o robô flutuante e a detecção de intenção.',
     },
     aiTool: 'Google AI Studio',
+    businessDriver: 'engajamento',
     evidence: [commit('80ee69b')],
   },
   {
@@ -311,6 +312,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou o deploy e corrigiu as duas falhas de login encontradas.',
     },
     aiTool: 'Claude Code',
+    businessDriver: 'reducao-despesa',
     evidence: [commit('e806eaa', 'pipeline'), commit('3009521', 'correção da permissão'), commit('48da10c', 'correção do OIDC')],
     completedAt: '2026-12-16',
   },
@@ -334,6 +336,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Escreveu o script com Azure CLI e documentou o processo.',
     },
     aiTool: 'Claude Code',
+    businessDriver: 'reducao-despesa',
     evidence: [file('scripts/azure-setup.sh', 'azure-setup.sh'), file('docs/DEPLOY_AZURE.md', 'DEPLOY_AZURE.md')],
     completedAt: '2026-12-16',
   },
@@ -433,6 +436,30 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-16',
   },
 
+  {
+    id: 'US-20',
+    featureId: 'FT-03.4',
+    title: 'Priorizar histórias por objetivo de negócio',
+    asA: 'Product Owner',
+    iWant: 'marcar uma história como prioridade e dizer se ela gera receita, reduz despesa ou aumenta o engajamento',
+    soThat: 'a priorização fique explicada pelo valor de negócio, e não só pela urgência',
+    acceptanceCriteria: [
+      'Cartão tem o botão Priorizar com ícone e texto',
+      'Ao clicar, aparecem as opções Receita, Redução de despesa e Engajamento',
+      'Cartão priorizado muda de cor (verde, azul ou laranja) e mostra a hashtag do tipo',
+      'Algumas histórias já vêm priorizadas como exemplo',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Defini os três objetivos de negócio, as cores e o comportamento do botão.',
+      ai: 'Implementou o botão, o menu, as cores e aplicou os exemplos.',
+    },
+    aiTool: 'Claude Code',
+    completedAt: '2026-12-17',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',
@@ -453,6 +480,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementar o componente e a navegação.',
     },
     aiTool: 'Claude Code',
+    businessDriver: 'receita',
   },
   {
     id: 'US-16',
@@ -474,6 +502,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Estruturar a página e o modelo de dados.',
     },
     aiTool: 'Claude Code',
+    businessDriver: 'receita',
   },
 
   // ───────────── EP-05 · R4 IA em produção ─────────────
@@ -497,6 +526,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Validar as respostas e ajustar o prompt se necessário.',
     },
     aiTool: 'Claude Code',
+    businessDriver: 'engajamento',
   },
   {
     id: 'US-18',

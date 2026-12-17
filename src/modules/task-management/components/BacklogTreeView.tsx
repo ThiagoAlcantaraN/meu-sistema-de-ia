@@ -2,7 +2,7 @@ import React from 'react';
 import { FEATURES } from '../../../shared/specdrive/backlog';
 import { progressOf, storiesOfEpic } from '../../../shared/specdrive/metrics';
 import type { Epic, UserStory } from '../../../shared/specdrive/types';
-import { EPIC_STYLES, STATUS_STYLES } from './specStyles';
+import { DRIVER_STYLES, EPIC_STYLES, STATUS_STYLES } from './specStyles';
 
 interface BacklogTreeViewProps {
   epics: Epic[];
@@ -63,6 +63,13 @@ export const BacklogTreeView: React.FC<BacklogTreeViewProps> = ({ epics, stories
                           >
                             <span className="font-mono text-[11px] text-slate-400">{story.id}</span>
                             <span className="min-w-0 flex-1 truncate text-slate-800">{story.title}</span>
+                            {story.businessDriver && (
+                              <span
+                                className={`rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold ring-1 ring-inset ${DRIVER_STYLES[story.businessDriver].chip}`}
+                              >
+                                {DRIVER_STYLES[story.businessDriver].hashtag}
+                              </span>
+                            )}
                             <span className="font-mono text-[10px] text-slate-400">{story.points} pts</span>
                             <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${status.pill}`}>
                               {status.label}

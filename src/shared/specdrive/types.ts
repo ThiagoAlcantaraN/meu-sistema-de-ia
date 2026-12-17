@@ -17,6 +17,9 @@ export type SpecPriority = 'Must' | 'Should' | 'Could';
 
 export type AiTool = 'Google AI Studio' | 'Claude Code';
 
+/** Objetivo de negócio que justifica priorizar uma história. */
+export type BusinessDriver = 'receita' | 'reducao-despesa' | 'engajamento';
+
 export interface Release {
   id: string;
   name: string;
@@ -65,6 +68,8 @@ export interface UserStory {
     ai: string;
   };
   aiTool?: AiTool;
+  /** Priorização por objetivo de negócio (receita, redução de despesa ou engajamento). */
+  businessDriver?: BusinessDriver;
   evidence?: Evidence[];
   /** Data de conclusão (ISO), quando status = done. */
   completedAt?: string;

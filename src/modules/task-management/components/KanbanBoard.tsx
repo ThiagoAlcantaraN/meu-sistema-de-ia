@@ -1,15 +1,16 @@
 import React from 'react';
 import { STATUS_COLUMNS } from '../../../shared/specdrive/metrics';
-import type { UserStory } from '../../../shared/specdrive/types';
+import type { BusinessDriver, UserStory } from '../../../shared/specdrive/types';
 import { StoryCard } from './StoryCard';
 
 interface KanbanBoardProps {
   stories: UserStory[];
   onOpenStory: (story: UserStory) => void;
+  onChangeDriver: (storyId: string, driver: BusinessDriver | null) => void;
 }
 
 /** Quadro Kanban: uma coluna por status, um cartão por história. */
-export const KanbanBoard: React.FC<KanbanBoardProps> = ({ stories, onOpenStory }) => (
+export const KanbanBoard: React.FC<KanbanBoardProps> = ({ stories, onOpenStory, onChangeDriver }) => (
   <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
     {STATUS_COLUMNS.map((column) => {
       const columnStories = stories.filter((s) => s.status === column.id);
@@ -37,7 +38,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({ stories, onOpenStory }
               </div>
             ) : (
               columnStories.map((story) => (
-                <StoryCard key={story.id} story={story} onOpen={onOpenStory} />
+                <StoryCard key={story.id} story={story} onOpen={onOpenStory} onChangeDriver={onChangeDriver} />
               ))
             )}
           </div>
