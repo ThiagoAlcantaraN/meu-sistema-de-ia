@@ -738,7 +738,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Criou os guardrails de entrada e saída, o verificador de fidelidade, a etapa na pipeline e a métrica nos Evals; ajustou o prompt depois de os Evals mostrarem 5 respostas com conhecimento externo.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/guardrails.ts', 'guardrails.ts'), file('src/modules/rag/components/pipeline/AnswerStage.tsx', 'AnswerStage.tsx')],
+    evidence: [commit('394b801'), file('server/rag/guardrails.ts', 'guardrails.ts'), file('src/modules/rag/components/pipeline/AnswerStage.tsx', 'AnswerStage.tsx')],
     completedAt: '2026-12-17',
   },
 
