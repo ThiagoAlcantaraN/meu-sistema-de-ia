@@ -16,6 +16,7 @@ Servidor Node/Express que entrega a aplicação e roda a pipeline de RAG. **As c
 | `rag/evals.ts` | Rodadas de avaliação: Hit@k, MRR e vazamentos de acesso por etapa, gravados com o commit do código. |
 | `http/rateLimit.ts` | Limite de requisições por IP nas rotas que gastam a API. |
 | `routes/rag.ts` | `/api/rag/*`: documentos, chunks, embedding, busca, evals e `POST /api/rag/ask` (o chat: busca no banco + resposta do Claude). |
+| `rag/guardrails.ts` | Guardrails de entrada (prompt injection, dados pessoais) e de saída (citações, fidelidade com um segundo Claude). |
 | `ai/answer.ts` | Chamada ao Claude com os trechos recuperados (fallback em recusa, erros tratados por tipo). |
 | `routes/agentChat.ts` | `POST /api/agent/chat`: o Claude responde com os trechos do motor local, quando o servidor não tem o banco. |
 | `routes/health.ts` | `GET /api/health`: status e o que está configurado (usado pelo smoke test do deploy). |

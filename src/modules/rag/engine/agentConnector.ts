@@ -76,6 +76,26 @@ const sourceTypeOf = (fileName: string): DocumentSourceType => {
   return ext === 'md' || ext === 'csv' || ext === 'json' ? ext : 'txt';
 };
 
+/** Rótulo da resposta: modelo e o que os guardrails decidiram. */
+function guardrailLabel(model: string | null, guardrails?: { verdict: string; claims: { supported: boolean }[] }): string {
+  const base = model ? `${model} · pgvector + Cohere` : 'Busca no banco';
+  if (!guardrails) return base;
+  switch (guardrails.verdict) {
+    case 'passed': {
+      const supported = guardrails.claims.filter((c) => c.supported).length;
+      return guardrails.claims.length ? `${base} · guardrails ok (${supported}/${guardrails.claims.length} afirmações apoiadas)` : `${base} · guardrails ok`;
+    }
+    case 'blocked-input':
+      return 'Bloqueada pelo guardrail de entrada';
+    case 'blocked-output':
+      return `${base} · bloqueada pelo guardrail de saída`;
+    case 'no-context':
+      return `${base} · sem trecho relevante`;
+    default:
+      return base;
+  }
+}
+
 /**
  * Pipeline real: o servidor embeda a pergunta, faz a busca híbrida no Postgres
  * (com o filtro de acesso no SQL), reordena com a Cohere e responde com o Claude.
@@ -92,6 +112,7 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
     error?: string;
     sources?: AskSource[];
     blockedByAccess?: number;
+    guardrails?: { verdict: string; claims: { supported: boolean }[] };
   };
   if (!response.ok) throw new Error(payload.error || `Erro HTTP ${response.status} ao consultar /api/rag/ask.`);
 
@@ -121,7 +142,7 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
 
   return {
     answer: payload.answer || 'Resposta vazia retornada pelo modelo.',
-    modelLabel: payload.model ? `${payload.model} · pgvector + Cohere` : 'Busca no banco (sem trechos)',
+    modelLabel: guardrailLabel(payload.model ?? null, payload.guardrails),
     connectorUsed: 'claude-api',
     sources,
     blockedByRbacCount: payload.blockedByAccess ?? 0,

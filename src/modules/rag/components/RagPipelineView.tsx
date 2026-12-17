@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileInput, ListOrdered, Scissors, SearchCode } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ClipboardCheck, FileInput, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
 import type { AccessProfile } from '../../../shared/types/domain';
 import {
   ragApi,
@@ -11,6 +11,7 @@ import {
   type UploadPayload,
 } from '../api/ragApi';
 import type { ParseFormat } from '../engine/documentParser';
+import { AnswerStage } from './pipeline/AnswerStage';
 import { ChunkingStage } from './pipeline/ChunkingStage';
 import { EvalsStage } from './pipeline/EvalsStage';
 import { HybridSearchStage } from './pipeline/HybridSearchStage';
@@ -19,13 +20,14 @@ import { PipelineStepper, type PipelineStage } from './pipeline/PipelineStepper'
 import { RerankingStage } from './pipeline/RerankingStage';
 import { SetupPanel } from './pipeline/SetupPanel';
 
-type StageId = 'ingest' | 'chunking' | 'search' | 'rerank' | 'evals';
+type StageId = 'ingest' | 'chunking' | 'search' | 'rerank' | 'answer' | 'evals';
 
 const STAGES: PipelineStage<StageId>[] = [
   { id: 'ingest', label: 'Documento', caption: 'Upload e parse para Markdown ou JSON', Icon: FileInput },
   { id: 'chunking', label: 'Chunking', caption: 'Divisão, overlap e embedding', Icon: Scissors },
   { id: 'search', label: 'Busca híbrida', caption: 'Lexical + embeddings no Postgres', Icon: SearchCode },
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
+  { id: 'answer', label: 'Guardrails', caption: 'Resposta verificada antes de sair', Icon: ShieldCheck },
   { id: 'evals', label: 'Evals', caption: 'Qualidade medida a cada rodada', Icon: ClipboardCheck },
 ];
 
@@ -38,7 +40,7 @@ interface RagPipelineViewProps {
  * A pipeline de RAG como uma trilha de etapas. Cada etapa mostra o que de fato
  * aconteceu no servidor: o documento e os chunks gravados no Postgres, os
  * embeddings da Cohere, a busca híbrida em SQL (pgvector + full-text), o
- * reranking e os evals que medem a qualidade a cada mudança.
+ * reranking, a resposta com os guardrails e os evals que medem a qualidade a cada mudança.
  */
 export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, onChangeUserProfile }) => {
   const [stage, setStage] = useState<StageId>('ingest');
@@ -225,6 +227,13 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onSearch={handleSearch}
             result={searchResult}
             sql={status?.hybridSearchSql ?? ''}
+          />
+        ) : stage === 'answer' ? (
+          <AnswerStage
+            ready={Boolean(ready)}
+            claudeReady={Boolean(status?.claude)}
+            userProfile={userProfile}
+            onChangeUserProfile={onChangeUserProfile}
           />
         ) : stage === 'evals' ? (
           <EvalsStage ready={Boolean(ready)} />

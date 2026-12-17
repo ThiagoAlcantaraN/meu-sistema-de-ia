@@ -29,6 +29,9 @@ export function buildSystemInstruction(userProfile: string): string {
     '2. Cite as fontes inline no formato [Fonte N] sempre que afirmar um dado ou regra.',
     '3. Se os trechos recuperados não forem suficientes para responder integralmente, declare explicitamente o que falta.',
     `4. Respeite o perfil de acesso atual do solicitante: "${userProfile}".`,
+    '5. Não acrescente conhecimento externo: nada de expandir siglas, definir termos ou dar exemplos que não estejam nos trechos.',
+    '6. Não especule ("provavelmente", "possivelmente", "deve haver"). O que não estiver nos trechos, diga apenas que não está.',
+    '7. Não comente o perfil de acesso, o pipeline ou a busca; responda só sobre o conteúdo.',
   ].join('\n');
 }
 

@@ -714,6 +714,33 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('314b0e9'), file('db/migrations/003_document_versions.sql', '003_document_versions.sql'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-31',
+    featureId: 'FT-03.5',
+    title: 'Guardrails contra alucinação na resposta do agente',
+    asA: 'avaliador técnico',
+    iWant: 'ver cada pergunta passar por verificações antes da busca e depois da resposta',
+    soThat: 'eu confie que o agente não inventa regras e não responde a tentativas de manipulação',
+    acceptanceCriteria: [
+      'Prompt injection é bloqueado antes de qualquer chamada à Cohere ou ao Claude',
+      'CPF, cartão e e-mail são mascarados antes da busca, do modelo e do log',
+      'Sem trecho acima da nota mínima do rerank, o agente diz que não encontrou',
+      'Citações [Fonte N] inexistentes ou ausentes reprovam a resposta',
+      'Um segundo Claude confere cada afirmação contra os trechos; uma afirmação sem apoio bloqueia a resposta',
+      'A etapa Guardrails da pipeline mostra o caminho, as afirmações conferidas e o rascunho reprovado',
+      'Os Evals podem medir a fidelidade das respostas e comparar entre rodadas',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 8,
+    split: {
+      me: 'Pedi guardrails contra alucinação e aceitei a proposta de uma etapa entre Reranking e Evals.',
+      ai: 'Criou os guardrails de entrada e saída, o verificador de fidelidade, a etapa na pipeline e a métrica nos Evals; ajustou o prompt depois de os Evals mostrarem 5 respostas com conhecimento externo.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/guardrails.ts', 'guardrails.ts'), file('src/modules/rag/components/pipeline/AnswerStage.tsx', 'AnswerStage.tsx')],
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

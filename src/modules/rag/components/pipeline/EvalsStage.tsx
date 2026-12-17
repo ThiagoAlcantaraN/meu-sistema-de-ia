@@ -6,6 +6,8 @@ import {
   ragApi,
   type EvalCase,
   type EvalCaseResult,
+  type AnswerMetrics,
+  type CaseAnswer,
   type EvalRun,
   type EvalStage,
   type StageMetrics,
@@ -198,8 +200,97 @@ const HistoryChart: React.FC<{ runs: EvalRun[]; metric: Metric; highlight: strin
 
 /* ------------------------------------------------------- o que mudou entre rodadas */
 
+/** Fidelidade de uma pergunta: afirmações apoiadas ou por que não houve resposta. */
+const AnswerCell: React.FC<{ answer: CaseAnswer | null }> = ({ answer }) => {
+  if (!answer) return <span className="text-slate-400">—</span>;
+  if (answer.verdict === 'no-context') return <span className="text-amber-700">Sem contexto</span>;
+  if (answer.verdict === 'error') return <span className="text-slate-500" title={answer.error}>Não medida</span>;
+  const ok = answer.supported === answer.claims && answer.citationsOk;
+  return (
+    <span className={`inline-flex items-center gap-1 font-mono tabular-nums ${ok ? 'text-emerald-700' : 'text-rose-700'}`}>
+      {ok ? <CheckCircle2 className="h-3.5 w-3.5" /> : <XCircle className="h-3.5 w-3.5" />}
+      {answer.supported}/{answer.claims}
+      {!answer.citationsOk && <span className="font-sans"> · citação inválida</span>}
+    </span>
+  );
+};
+
+/** Quadro de fidelidade: anterior × nova, quando as rodadas mediram as respostas. */
+const AnswerComparison: React.FC<{ baseline: EvalRun | null; candidate: EvalRun }> = ({ baseline, candidate }) => {
+  const now = candidate.metrics?.answers;
+  const before = baseline?.metrics?.answers;
+  if (!now && !before) {
+    return (
+      <p className="mt-4 rounded-lg border border-dashed border-slate-200 p-3 text-[11px] text-slate-500">
+        Estas rodadas mediram só a recuperação. Para ver a fidelidade das respostas (alucinação), marque “Medir também a
+        fidelidade das respostas” ao rodar.
+      </p>
+    );
+  }
+  const rows: { label: string; help: string; get: (m: AnswerMetrics) => number; format: (v: number) => string; higherIsBetter: boolean }[] = [
+    {
+      label: 'Fidelidade média',
+      help: 'afirmações apoiadas pelos trechos / total',
+      get: (m) => m.faithfulness,
+      format: (v) => `${Math.round(v * 100)}%`,
+      higherIsBetter: true,
+    },
+    { label: 'Respostas com alucinação', help: 'ao menos uma afirmação sem apoio', get: (m) => m.hallucinated, format: String, higherIsBetter: false },
+    { label: 'Bloqueadas pelos guardrails', help: 'o usuário receberia um aviso', get: (m) => m.blocked, format: String, higherIsBetter: false },
+    { label: 'Sem contexto', help: 'nenhum trecho acima da nota mínima', get: (m) => m.noContext, format: String, higherIsBetter: false },
+    { label: 'Tempo médio da resposta', help: 'só a geração', get: (m) => m.avgAnswerMs, format: (v) => `${Math.round(v)} ms`, higherIsBetter: false },
+  ];
+  return (
+    <div className="mt-4 rounded-lg border border-slate-200 p-3">
+      <p className="text-[11px] font-semibold text-slate-800">Fidelidade das respostas (guardrails de saída)</p>
+      <p className="text-[11px] text-slate-500">
+        {now ? `${now.evaluated} resposta(s) verificada(s) na rodada nova${now.errors ? `, ${now.errors} sem verificação` : ''}.` : 'A rodada nova não mediu as respostas.'}
+      </p>
+      <div className="mt-2 overflow-x-auto">
+        <table className="w-full min-w-[480px] text-left text-[11px]">
+          <thead className="border-b border-slate-200 text-slate-500">
+            <tr>
+              <th className="py-1.5 pr-2 font-medium">Métrica</th>
+              {baseline && <th className="py-1.5 pr-2 font-medium">Anterior</th>}
+              <th className="py-1.5 pr-2 font-medium">Nova</th>
+              {baseline && <th className="py-1.5 font-medium">Variação</th>}
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {rows.map((row) => {
+              const a = before ? row.get(before) : null;
+              const b = now ? row.get(now) : null;
+              const delta = a !== null && b !== null ? b - a : null;
+              const tiny = delta !== null && Math.abs(delta) < (row.format(1) === '100%' ? 0.005 : 0.5);
+              const better = delta !== null && (row.higherIsBetter ? delta > 0 : delta < 0);
+              return (
+                <tr key={row.label}>
+                  <td className="py-1.5 pr-2 text-slate-700">
+                    {row.label} <span className="text-slate-400">· {row.help}</span>
+                  </td>
+                  {baseline && <td className="py-1.5 pr-2 font-mono tabular-nums text-slate-700">{a === null ? '—' : row.format(a)}</td>}
+                  <td className="py-1.5 pr-2 font-mono font-semibold tabular-nums text-slate-900">{b === null ? '—' : row.format(b)}</td>
+                  {baseline && (
+                    <td className={`py-1.5 font-mono tabular-nums ${delta === null || tiny ? 'text-slate-500' : better ? 'text-emerald-700' : 'text-rose-700'}`}>
+                      {delta === null ? '—' : tiny ? '=' : `${delta > 0 ? '+' : ''}${row.format(delta)} · ${better ? 'melhorou' : 'piorou'}`}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
 function configChanges(a: EvalRun, b: EvalRun): string[] {
   const changes: string[] = [];
+  if (a.config.answerPrompt && b.config.answerPrompt && a.config.answerPrompt !== b.config.answerPrompt)
+    changes.push(`Prompt de resposta: ${a.config.answerPrompt} → ${b.config.answerPrompt}`);
+  if (Boolean(a.config.measureAnswers) !== Boolean(b.config.measureAnswers))
+    changes.push(`Fidelidade das respostas: ${a.config.measureAnswers ? 'medida' : 'não medida'} → ${b.config.measureAnswers ? 'medida' : 'não medida'}`);
   if (a.build_commit !== b.build_commit) changes.push(`Código: commit ${a.build_commit} → ${b.build_commit}`);
   if (a.config.embeddingModel !== b.config.embeddingModel)
     changes.push(`Embedding: ${a.config.embeddingModel} → ${b.config.embeddingModel}`);
@@ -279,6 +370,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
   const [cases, setCases] = useState<EvalCase[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
+  const [measureAnswers, setMeasureAnswers] = useState(false);
   const [starting, setStarting] = useState(false);
   const [metric, setMetric] = useState<Metric>('hitAt3');
   const [baselineId, setBaselineId] = useState<string | null>(null);
@@ -333,7 +425,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
     setStarting(true);
     setError(null);
     try {
-      const { id } = await ragApi.startEvalRun(label);
+      const { id } = await ragApi.startEvalRun(label, measureAnswers);
       setLabel('');
       setCandidateId(id);
       setBaselineId(null);
@@ -375,9 +467,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
 
   return (
     <div className="space-y-5">
-      {/* 5.1 O que é medido */}
+      {/* 6.1 O que é medido */}
       <StageSection
-        step="5.1"
+        step="6.1"
         title="Conjunto de avaliação"
         description="Perguntas fixas, cada uma com o trecho do documento que a responde. A rodada faz a busca de verdade e mede em que posição esse trecho chegou em cada etapa. Os casos de acesso restrito verificam o contrário: o perfil não pode receber o trecho. Assim dá para subir um documento novo ou mudar um parâmetro e ver, com número, se a pipeline continua boa."
         aside={
@@ -473,9 +565,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
         )}
       </StageSection>
 
-      {/* 5.2 Rodadas */}
+      {/* 6.2 Rodadas */}
       <StageSection
-        step="5.2"
+        step="6.2"
         title="Rodar uma nova avaliação"
         description="A rodada usa os documentos e os parâmetros que estão no banco agora e grava o commit do código. Dê um nome que diga o que mudou, por exemplo “depois do contrato novo” ou “overlap 140”."
       >
@@ -498,6 +590,19 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
             Rodar nova rodada
           </button>
         </div>
+        <label className="mt-2 flex items-start gap-2 text-[11px] text-slate-600">
+          <input
+            type="checkbox"
+            checked={measureAnswers}
+            onChange={(e) => setMeasureAnswers(e.target.checked)}
+            className="mt-0.5 h-3.5 w-3.5 accent-blue-600"
+          />
+          <span>
+            <strong className="font-medium text-slate-800">Medir também a fidelidade das respostas.</strong> Em cada pergunta o
+            Claude responde e os guardrails de saída conferem a resposta, como no chat. Mostra se a mudança aumentou a
+            alucinação. Leva cerca de 1 minuto a mais.
+          </span>
+        </label>
         {running && (
           <div className="mt-3">
             <div className="flex justify-between text-[11px] text-slate-600">
@@ -519,9 +624,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
         {error && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
       </StageSection>
 
-      {/* 5.3 Comparação */}
+      {/* 6.3 Comparação */}
       <StageSection
-        step="5.3"
+        step="6.3"
         title="Comparação entre rodadas"
         description={
           candidate
@@ -642,6 +747,8 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
               </div>
             </div>
 
+            <AnswerComparison baseline={baseline} candidate={candidate} />
+
             {baseline && (
               <div className="mt-4 rounded-lg border border-slate-200 p-3 text-[11px]">
                 <p className="font-semibold text-slate-800">O que mudou entre as duas rodadas</p>
@@ -660,10 +767,10 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
         )}
       </StageSection>
 
-      {/* 5.4 Por pergunta e histórico */}
+      {/* 6.4 Por pergunta e histórico */}
       {candidate && (
         <StageSection
-          step="5.4"
+          step="6.4"
           title="Resultado por pergunta"
           description={`Posição do trecho certo em cada etapa da rodada “${candidate.label}”. Acerto é o trecho entre os ${HIT_CUTOFF} primeiros depois do reranking, que é o que vai para o prompt.`}
         >
@@ -676,6 +783,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
                   <tr>
                     <th className="py-1.5 pr-2 font-medium">Pergunta</th>
                     <th className="py-1.5 pr-2 font-medium">Resultado</th>
+                    {candidate.config.measureAnswers && <th className="py-1.5 pr-2 font-medium">Fidelidade</th>}
                     {STAGES.map((s) => (
                       <th key={s} className="py-1.5 pr-2 font-medium">
                         {STAGE_LABELS[s]}
@@ -693,6 +801,11 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
                       <td className="whitespace-nowrap py-1.5 pr-2">
                         <CaseVerdict result={r} previous={baselineByQuestion.get(r.question)} />
                       </td>
+                      {candidate.config.measureAnswers && (
+                        <td className="whitespace-nowrap py-1.5 pr-2">
+                          <AnswerCell answer={r.answer} />
+                        </td>
+                      )}
                       {r.kind === 'restricted' ? (
                         <td colSpan={4} className="py-1.5 pr-2 text-slate-500">
                           Caso de acesso: o trecho não pode aparecer para este perfil

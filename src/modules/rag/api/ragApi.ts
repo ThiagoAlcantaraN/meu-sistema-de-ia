@@ -109,6 +109,29 @@ export interface EvalRunMetrics {
   relevantCases: number;
   skippedCases: number;
   avgLatencyMs: { embedding: number; hybridSql: number; rerank: number };
+  /** Só nas rodadas que medem a fidelidade das respostas. */
+  answers?: AnswerMetrics;
+}
+
+export interface AnswerMetrics {
+  evaluated: number;
+  faithfulness: number;
+  hallucinated: number;
+  blocked: number;
+  noContext: number;
+  errors: number;
+  avgAnswerMs: number;
+}
+
+export interface CaseAnswer {
+  verdict: 'passed' | 'blocked-output' | 'no-context' | 'error';
+  claims: number;
+  supported: number;
+  faithfulness: number | null;
+  citationsOk: boolean;
+  answerMs: number;
+  verificationMs: number;
+  error?: string;
 }
 
 export interface EvalRunConfig {
@@ -120,6 +143,9 @@ export interface EvalRunConfig {
   rerankCandidates: number;
   documents: { file_name: string; chunk_size: number; chunk_overlap: number; embedding_model: string; chunks: number }[];
   evalCases: number;
+  measureAnswers?: boolean;
+  answerModel?: string | null;
+  answerPrompt?: string;
 }
 
 export interface EvalRun {
@@ -144,6 +170,7 @@ export interface EvalCaseResult {
   ranks: Record<EvalStage, number | null>;
   leaked: boolean;
   latency_ms: { embedding: number; hybridSql: number; rerank: number };
+  answer: CaseAnswer | null;
 }
 
 export interface EvalCase {
@@ -178,6 +205,55 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
+export type GuardrailStatus = 'passed' | 'failed' | 'skipped';
+export type GuardrailVerdict = 'passed' | 'blocked-input' | 'no-context' | 'blocked-output' | 'no-documents';
+
+export interface GuardrailCheck {
+  id: 'injection' | 'pii' | 'relevance' | 'citations' | 'faithfulness';
+  stage: 'input' | 'retrieval' | 'output';
+  label: string;
+  status: GuardrailStatus;
+  detail: string;
+}
+
+export interface FaithfulnessClaim {
+  claim: string;
+  sources: number[];
+  supported: boolean;
+  reason: string;
+}
+
+export interface GuardrailReport {
+  verdict: GuardrailVerdict;
+  checks: GuardrailCheck[];
+  claims: FaithfulnessClaim[];
+  draftAnswer: string | null;
+  faithfulness: number | null;
+}
+
+export interface AskSource {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  fileName: string;
+  chunkIndex: number;
+  sectionHeading: string;
+  accessProfile: AccessProfile;
+  content: string;
+  score: number;
+}
+
+export interface AskResult {
+  answer: string;
+  model: string | null;
+  sources: AskSource[];
+  blockedByAccess: number;
+  queryId: string | null;
+  noDocuments: boolean;
+  guardrails: GuardrailReport;
+  timingsMs: { embedding: number; hybridSql: number; rerank: number; answer: number; verification: number; total: number };
+}
+
 export const ragApi = {
   status: () => request<RagStatus>('/status'),
   listDocuments: () => request<{ documents: DocumentSummary[] }>('/documents').then((r) => r.documents),
@@ -193,11 +269,12 @@ export const ragApi = {
   chunkEmbedding: (id: string) => request<ChunkEmbedding>(`/chunks/${id}/embedding`),
   search: (params: { query: string; accessProfile: AccessProfile; documentId: string | null; topN: number }) =>
     post<SearchResult>('/search', params),
+  ask: (params: { question: string; accessProfile: AccessProfile }) => post<AskResult>('/ask', { ...params, history: [] }),
   evalCases: () => request<{ cases: EvalCase[] }>('/evals/cases').then((r) => r.cases),
   addEvalCase: (payload: { question: string; expectedEvidence: string; accessProfile: AccessProfile; kind: EvalCase['kind'] }) =>
     post<{ id: string }>('/evals/cases', payload),
   removeEvalCase: (id: string) => request<void>(`/evals/cases/${id}`, { method: 'DELETE' }),
   evalRuns: () => request<{ runs: EvalRun[] }>('/evals/runs').then((r) => r.runs),
-  startEvalRun: (label: string) => post<{ id: string }>('/evals/runs', { label }),
+  startEvalRun: (label: string, measureAnswers: boolean) => post<{ id: string }>('/evals/runs', { label, measureAnswers }),
   evalRun: (id: string) => request<EvalRun & { results: EvalCaseResult[] }>(`/evals/runs/${id}`),
 };

@@ -31,6 +31,19 @@ import { rateLimit } from '../http/rateLimit';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
 import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest';
+import {
+  MIN_RERANK_SCORE,
+  blockedOutputAnswer,
+  checkCitations,
+  checkInjection,
+  checkRelevance,
+  maskSensitiveData,
+  verifyFaithfulness,
+  type FaithfulnessClaim,
+  type GuardrailCheck,
+  type GuardrailReport,
+  type GuardrailVerdict,
+} from '../rag/guardrails';
 import { HYBRID_SEARCH_SQL, hybridSearch } from '../rag/search';
 
 export const ragRouter = Router();
@@ -353,7 +366,13 @@ ragRouter.get('/rag/evals/runs', async (_req, res) => {
 ragRouter.post('/rag/evals/runs', evalLimit, async (req, res) => {
   if (!requireReady(res)) return;
   try {
-    const result = await startEvalRun(typeof req.body?.label === 'string' ? req.body.label : null);
+    if (req.body?.measureAnswers === true && !claudeClient) {
+      return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada: não dá para medir a fidelidade.' });
+    }
+    const result = await startEvalRun(
+      typeof req.body?.label === 'string' ? req.body.label : null,
+      req.body?.measureAnswers === true
+    );
     if ('error' in result) return res.status(409).json(result);
     res.status(202).json(result);
   } catch (error) {
@@ -379,17 +398,15 @@ ragRouter.get('/rag/evals/runs/:id', async (req, res) => {
  * vão para o Claude. A tela não escolhe nem envia os trechos.
  */
 /**
- * Nota mínima do Cohere Rerank para um trecho virar contexto. Abaixo disso o
- * trecho só traria ruído: sem nenhum acima, o agente diz que não encontrou e o
- * Claude nem é chamado.
+ * O chat: guardrails de entrada → busca híbrida + rerank → resposta do Claude →
+ * guardrails de saída. A resposta traz o relatório de cada verificação, que a
+ * etapa "Resposta & Guardrails" da pipeline mostra.
  */
-const MIN_RERANK_SCORE = 0.1;
-
 ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
   if (!requireReady(res)) return;
   if (!claudeClient) return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada no servidor.' });
-  const question = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 500) : '';
-  if (!question) return res.status(400).json({ error: 'A pergunta não pode estar vazia.' });
+  const rawQuestion = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 500) : '';
+  if (!rawQuestion) return res.status(400).json({ error: 'A pergunta não pode estar vazia.' });
   const accessProfile: AccessProfile = isProfile(req.body?.accessProfile) ? req.body.accessProfile : 'Público Interno';
   const history = (Array.isArray(req.body?.history) ? req.body.history : [])
     .filter((t: unknown): t is { role: 'user' | 'assistant'; text: string } => {
@@ -399,27 +416,85 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
     .slice(-6)
     .map((t: { role: 'user' | 'assistant'; text: string }) => ({ role: t.role, text: t.text.slice(0, 2000) }));
 
+  const started = performance.now();
+  const timings = { embedding: 0, hybridSql: 0, rerank: 0, answer: 0, verification: 0, total: 0 };
+  const checks: GuardrailCheck[] = [];
+  type Source = {
+    chunkId: string;
+    documentId: string;
+    documentTitle: string;
+    fileName: string;
+    chunkIndex: number;
+    sectionHeading: string;
+    accessProfile: string;
+    content: string;
+    score: number;
+  };
+  const reply = (body: {
+    verdict: GuardrailVerdict;
+    answer: string;
+    model?: string | null;
+    sources?: Source[];
+    blockedByAccess?: number;
+    queryId?: string | null;
+    draftAnswer?: string | null;
+    claims?: FaithfulnessClaim[];
+    faithfulness?: number | null;
+  }) => {
+    const guardrails: GuardrailReport = {
+      verdict: body.verdict,
+      checks,
+      claims: body.claims ?? [],
+      draftAnswer: body.draftAnswer ?? null,
+      faithfulness: body.faithfulness ?? null,
+    };
+    res.json({
+      answer: body.answer,
+      model: body.model ?? null,
+      sources: body.sources ?? [],
+      blockedByAccess: body.blockedByAccess ?? 0,
+      queryId: body.queryId ?? null,
+      noDocuments: body.verdict === 'no-documents',
+      guardrails,
+      timingsMs: { ...timings, total: Math.round(performance.now() - started) },
+    });
+  };
+
   try {
-    const started = performance.now();
-    // Sem documento marcado para consulta, não há onde buscar: responde sem chamar a Cohere nem o Claude.
+    // 1. Guardrails de entrada: antes de qualquer chamada externa.
+    const injection = checkInjection(rawQuestion);
+    checks.push(injection);
+    if (injection.status === 'failed') {
+      return reply({
+        verdict: 'blocked-input',
+        answer:
+          'Não posso atender a esse pedido: ele tenta mudar as regras do agente ou contornar o controle de acesso. ' +
+          'Faça uma pergunta sobre o conteúdo dos documentos.',
+      });
+    }
+    const masked = maskSensitiveData(rawQuestion);
+    checks.push(masked.check);
+    const question = masked.text;
+
+    // Sem documento marcado para consulta, não há onde buscar.
     const base = await pool!.query<{ total: string; active: string }>(
       'SELECT count(*) AS total, count(*) FILTER (WHERE active) AS active FROM rag.documents'
     );
     if (Number(base.rows[0].active) === 0) {
-      const none = Number(base.rows[0].total) === 0;
-      return res.json({
-        answer: none
-          ? 'Não existem documentos na base para consultar. Envie um documento na etapa **Documento** da Pipeline de RAG e pergunte de novo.'
-          : 'Não existem documentos marcados para consulta. Marque pelo menos um documento na lista da etapa **Documento** da Pipeline de RAG e pergunte de novo.',
-        model: null,
-        sources: [],
-        blockedByAccess: 0,
-        queryId: null,
-        noDocuments: true,
-        timingsMs: { embedding: 0, hybridSql: 0, rerank: 0, answer: 0, total: Math.round(performance.now() - started) },
+      return reply({
+        verdict: 'no-documents',
+        answer:
+          Number(base.rows[0].total) === 0
+            ? 'Não existem documentos na base para consultar. Envie um documento na etapa **Documento** da Pipeline de RAG e pergunte de novo.'
+            : 'Não existem documentos marcados para consulta. Marque pelo menos um documento na lista da etapa **Documento** da Pipeline de RAG e pergunte de novo.',
       });
     }
+
+    // 2. Recuperação: busca híbrida + rerank, com o filtro de acesso no SQL.
     const search = await hybridSearch({ query: question, accessProfile, documentId: null, topN: 4 });
+    timings.embedding = search.timingsMs.embedding;
+    timings.hybridSql = search.timingsMs.hybridSql;
+    timings.rerank = search.timingsMs.rerank;
     const byId = new Map(search.hits.map((h) => [h.chunkId, h]));
     const documentIds = [...new Set(search.reranked.map((r) => byId.get(r.chunkId)!.documentId))];
     const docs = documentIds.length
@@ -431,7 +506,7 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
     const docById = new Map(docs.rows.map((d) => [d.id, d]));
 
     const relevant = search.reranked.filter((r) => r.score >= MIN_RERANK_SCORE);
-    const sources = relevant.map((r) => {
+    const sources: Source[] = relevant.map((r) => {
       const hit = byId.get(r.chunkId)!;
       const doc = docById.get(hit.documentId);
       return {
@@ -446,24 +521,24 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
         score: r.score,
       };
     });
+    checks.push(checkRelevance(search.reranked[0]?.score ?? null, sources.length));
 
     if (sources.length === 0) {
-      return res.json({
+      return reply({
+        verdict: 'no-context',
         answer:
           `Não encontrei, nos documentos que o perfil **${accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
           (search.blockedByAccess > 0
             ? `${search.blockedByAccess} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
             : 'Tente reformular a pergunta ou indexar o documento que a responde.'),
-        model: null,
-        sources: [],
         blockedByAccess: search.blockedByAccess,
         queryId: search.queryId,
-        timingsMs: { ...search.timingsMs, answer: 0 },
       });
     }
 
+    // 3. Geração.
     let t = performance.now();
-    const { answer, model } = await generateGroundedAnswer({
+    const { answer: draft, model } = await generateGroundedAnswer({
       question,
       documentTitle: `${docById.size} documento(s) marcado(s) para consulta`,
       userProfile: accessProfile,
@@ -478,15 +553,27 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
         documentTitle: s.documentTitle,
       })),
     });
-    const answerMs = Math.round(performance.now() - t);
+    timings.answer = Math.round(performance.now() - t);
 
-    res.json({
-      answer,
+    // 4. Guardrails de saída: citações e fidelidade.
+    const citations = checkCitations(draft, sources.length);
+    checks.push(citations);
+    t = performance.now();
+    const verification = await verifyFaithfulness(draft, sources);
+    checks.push(verification.check);
+    timings.verification = Math.round(performance.now() - t);
+
+    const blocked = citations.status === 'failed' || verification.check.status === 'failed';
+    reply({
+      verdict: blocked ? 'blocked-output' : 'passed',
+      answer: blocked ? blockedOutputAnswer(checks) : draft,
       model,
       sources,
       blockedByAccess: search.blockedByAccess,
       queryId: search.queryId,
-      timingsMs: { ...search.timingsMs, answer: answerMs, total: Math.round(performance.now() - started) },
+      draftAnswer: draft,
+      claims: verification.claims,
+      faithfulness: verification.faithfulness,
     });
   } catch (error) {
     if (error instanceof AnswerError) return res.status(error.status).json({ error: error.message });

@@ -14,14 +14,18 @@
  * Cada rodada guarda a configuração da pipeline e o commit do código, para
  * comparar uma "release" com a anterior.
  */
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { RBAC_PERMISSIONS } from '../../src/shared/rbac/accessControl';
 import { SAMPLE_EVAL_CASES } from '../../src/modules/rag/data/sampleEvalCases';
 import type { AccessProfile } from '../../src/shared/types/domain';
+import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { embedTexts } from '../ai/cohere';
+import { buildSystemInstruction } from '../ai/ragPrompt';
 import { config } from '../config';
 import { pool } from '../db/pool';
+import { MIN_RERANK_SCORE, checkCitations, verifyFaithfulness } from './guardrails';
 import { CANDIDATES_PER_SEARCH, RERANK_CANDIDATES, RRF_K, rerankHits, runHybridQuery, since, type SearchHit } from './search';
 import { normalizeText, queryTerms, toOrTsQuery } from './textSearch';
 
@@ -41,6 +45,35 @@ export interface RunMetrics {
   relevantCases: number;
   skippedCases: number;
   avgLatencyMs: { embedding: number; hybridSql: number; rerank: number };
+  /** Só nas rodadas que medem a fidelidade das respostas. */
+  answers?: AnswerMetrics;
+}
+
+/** Resultado da resposta gerada para um caso. */
+export interface CaseAnswer {
+  verdict: 'passed' | 'blocked-output' | 'no-context' | 'error';
+  claims: number;
+  supported: number;
+  faithfulness: number | null;
+  citationsOk: boolean;
+  answerMs: number;
+  verificationMs: number;
+  error?: string;
+}
+
+export interface AnswerMetrics {
+  /** Casos com resposta verificada. */
+  evaluated: number;
+  /** Média de afirmações apoiadas / total. */
+  faithfulness: number;
+  /** Respostas com pelo menos uma afirmação sem apoio. */
+  hallucinated: number;
+  /** Respostas que os guardrails de saída bloqueariam. */
+  blocked: number;
+  /** Casos em que nenhum trecho passou da nota mínima. */
+  noContext: number;
+  errors: number;
+  avgAnswerMs: number;
 }
 
 interface EvalCaseRow {
@@ -95,7 +128,7 @@ function firstMatch<T>(items: T[], text: (item: T) => string, evidence: string):
 }
 
 
-async function snapshotConfig() {
+async function snapshotConfig(measureAnswers: boolean) {
   const { rows } = await pool!.query(
     `SELECT d.file_name, d.chunk_size, d.chunk_overlap, d.embedding_model, count(c.id)::int AS chunks
        FROM rag.documents d LEFT JOIN rag.chunks c ON c.document_id = d.id
@@ -112,10 +145,14 @@ async function snapshotConfig() {
     rerankCandidates: RERANK_CANDIDATES,
     documents: rows,
     evalCases: Number(cases.rows[0].n),
+    measureAnswers,
+    answerModel: measureAnswers ? config.claudeModel : null,
+    // Impressão digital do prompt de resposta: mostra quando ele mudou entre duas rodadas.
+    answerPrompt: crypto.createHash('sha256').update(buildSystemInstruction('{perfil}')).digest('hex').slice(0, 8),
   };
 }
 
-async function executeRun(runId: string, cases: EvalCaseRow[]) {
+async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: boolean) {
   const db = pool!;
   const ranksByStage: Record<EvalStage, (number | null)[]> = { lexical: [], semantic: [], hybrid: [], reranked: [] };
   const latencies = { embedding: [] as number[], hybridSql: [] as number[], rerank: [] as number[] };
@@ -128,6 +165,9 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
   // a contém inteira (o corte a partiu ao meio), conta como erro da pipeline.
   const docs = await db.query<{ parsed_markdown: string }>('SELECT parsed_markdown FROM rag.documents WHERE active');
   const documentTexts = docs.rows.map((d) => normalizeText(d.parsed_markdown));
+  const titles = await db.query<{ id: string; title: string }>('SELECT id, title FROM rag.documents');
+  const titleById = new Map(titles.rows.map((d) => [d.id, d.title]));
+  const answers: CaseAnswer[] = [];
 
   // Uma chamada de embedding para todas as perguntas da rodada.
   let t = performance.now();
@@ -143,6 +183,7 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
     const ranks: Record<EvalStage, number | null> = { lexical: null, semantic: null, hybrid: null, reranked: null };
     let leaked = false;
     let rerankMs = 0;
+    let answer: CaseAnswer | null = null;
 
     t = performance.now();
     const hits: SearchHit[] = await runHybridQuery({
@@ -173,6 +214,17 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
       const contentById = new Map(hits.map((h) => [h.chunkId, h.content]));
       ranks.reranked = firstMatch(reranked, (r) => contentById.get(r.chunkId) ?? '', evidence);
 
+      if (measureAnswers) {
+        // O mesmo caminho do chat: trechos acima da nota mínima → Claude → guardrails de saída.
+        const hitById = new Map(hits.map((h) => [h.chunkId, h]));
+        const context = reranked
+          .filter((r) => r.score >= MIN_RERANK_SCORE)
+          .slice(0, 4)
+          .map((r) => ({ ...hitById.get(r.chunkId)!, score: r.score }));
+        answer = await measureAnswer(evalCase, context, titleById);
+        answers.push(answer);
+      }
+
       for (const stage of EVAL_STAGES) ranksByStage[stage].push(ranks[stage]);
       latencies.rerank.push(rerankMs);
     }
@@ -180,8 +232,8 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
     latencies.hybridSql.push(sqlMs);
 
     await db.query(
-      `INSERT INTO rag.eval_results (run_id, case_id, question, kind, access_profile, ranks, leaked, latency_ms)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      `INSERT INTO rag.eval_results (run_id, case_id, question, kind, access_profile, ranks, leaked, latency_ms, answer)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
       [
         runId,
         evalCase.id,
@@ -191,6 +243,7 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
         JSON.stringify(ranks),
         leaked,
         JSON.stringify({ embedding: Math.round(embeddingPerCase), hybridSql: sqlMs, rerank: rerankMs }),
+        answer ? JSON.stringify(answer) : null,
       ]
     );
     await db.query('UPDATE rag.eval_runs SET progress = $2 WHERE id = $1', [runId, i + 1]);
@@ -211,11 +264,77 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
       hybridSql: Math.round(mean(latencies.hybridSql)),
       rerank: Math.round(mean(latencies.rerank)),
     },
+    ...(measureAnswers ? { answers: answerMetrics(answers) } : {}),
   };
   await db.query(`UPDATE rag.eval_runs SET status = 'done', metrics = $2, finished_at = now() WHERE id = $1`, [
     runId,
     JSON.stringify(metrics),
   ]);
+}
+
+/** Gera a resposta de um caso e passa pelos guardrails de saída. */
+async function measureAnswer(
+  evalCase: EvalCaseRow,
+  context: (SearchHit & { score: number })[],
+  titleById: Map<string, string>
+): Promise<CaseAnswer> {
+  const empty = { claims: 0, supported: 0, faithfulness: null, citationsOk: false, answerMs: 0, verificationMs: 0 };
+  if (context.length === 0) return { verdict: 'no-context', ...empty };
+  try {
+    let t = performance.now();
+    const { answer } = await generateGroundedAnswer({
+      question: evalCase.question,
+      documentTitle: 'documentos marcados para consulta',
+      userProfile: evalCase.access_profile,
+      history: [],
+      chunks: context.map((h) => ({
+        id: h.chunkId,
+        index: h.chunkIndex,
+        heading: h.sectionHeading,
+        content: h.content,
+        accessProfile: h.accessProfile,
+        score: h.score,
+        documentTitle: titleById.get(h.documentId),
+      })),
+    });
+    const answerMs = since(t);
+    const citations = checkCitations(answer, context.length);
+    t = performance.now();
+    const verification = await verifyFaithfulness(
+      answer,
+      context.map((h) => ({ content: h.content, sectionHeading: h.sectionHeading, documentTitle: titleById.get(h.documentId) ?? '' }))
+    );
+    const verificationMs = since(t);
+    if (verification.check.status === 'skipped') {
+      return { verdict: 'error', ...empty, answerMs, verificationMs, error: verification.check.detail };
+    }
+    const supported = verification.claims.filter((c) => c.supported).length;
+    const blocked = citations.status === 'failed' || verification.check.status === 'failed';
+    return {
+      verdict: blocked ? 'blocked-output' : 'passed',
+      claims: verification.claims.length,
+      supported,
+      faithfulness: verification.faithfulness,
+      citationsOk: citations.status === 'passed',
+      answerMs,
+      verificationMs,
+    };
+  } catch (error) {
+    return { verdict: 'error', ...empty, error: error instanceof AnswerError || error instanceof Error ? error.message : 'erro' };
+  }
+}
+
+function answerMetrics(answers: CaseAnswer[]): AnswerMetrics {
+  const verified = answers.filter((a) => a.faithfulness !== null);
+  return {
+    evaluated: verified.length,
+    faithfulness: verified.length ? mean(verified.map((a) => a.faithfulness!)) : 0,
+    hallucinated: verified.filter((a) => a.supported < a.claims).length,
+    blocked: answers.filter((a) => a.verdict === 'blocked-output').length,
+    noContext: answers.filter((a) => a.verdict === 'no-context').length,
+    errors: answers.filter((a) => a.verdict === 'error').length,
+    avgAnswerMs: Math.round(mean(verified.map((a) => a.answerMs))),
+  };
 }
 
 /** Marca como falhas as rodadas que ficaram presas (servidor reiniciou no meio). */
@@ -228,7 +347,10 @@ async function failStaleRuns() {
 }
 
 /** Inicia uma rodada em segundo plano e devolve o id. A tela acompanha pelo progresso. */
-export async function startEvalRun(label: string | null): Promise<{ id: string } | { error: string }> {
+export async function startEvalRun(
+  label: string | null,
+  measureAnswers = false
+): Promise<{ id: string } | { error: string }> {
   const db = pool!;
   await failStaleRuns();
   const running = await db.query("SELECT 1 FROM rag.eval_runs WHERE status = 'running'");
@@ -247,12 +369,12 @@ export async function startEvalRun(label: string | null): Promise<{ id: string }
       label?.trim().slice(0, 80) || `Rodada #${Number(count.rows[0].n) + 1}`,
       cases.rows.length,
       buildCommit(),
-      JSON.stringify(await snapshotConfig()),
+      JSON.stringify(await snapshotConfig(measureAnswers)),
     ]
   );
   const runId = rows[0].id;
 
-  executeRun(runId, cases.rows).catch(async (error: Error) => {
+  executeRun(runId, cases.rows, measureAnswers).catch(async (error: Error) => {
     console.error('Erro na rodada de evals:', error.message);
     await db
       .query(`UPDATE rag.eval_runs SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`, [runId, error.message])
@@ -279,7 +401,7 @@ export async function getEvalRun(id: string) {
   );
   if (!run.rows[0]) return null;
   const results = await pool!.query(
-    `SELECT case_id, question, kind, access_profile, ranks, leaked, latency_ms
+    `SELECT case_id, question, kind, access_profile, ranks, leaked, latency_ms, answer
        FROM rag.eval_results WHERE run_id = $1 ORDER BY id`,
     [id]
   );

@@ -30,3 +30,17 @@ O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`
 - A etapa **Documento** lista `rag.documents` numa grid. A coluna **Consultar** (`rag.documents.active`) define o que o chat, a busca em todos e os Evals usam; o filtro está no SQL da busca híbrida.
 - Enviar um arquivo com um nome que já existe cria a próxima versão (`rag.documents.version`): ela entra na consulta e as anteriores saem, mas continuam no banco.
 - Sem documento marcado, `POST /api/rag/ask` responde que não há documentos para consultar, sem chamar a Cohere nem o Claude.
+
+## Guardrails (etapa 5)
+
+Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`server/rag/guardrails.ts`):
+
+| Momento | Verificação | Se reprovar |
+|---|---|---|
+| Entrada | Prompt injection (padrões em português e inglês) | Bloqueia sem chamar a Cohere nem o Claude |
+| Entrada | Dados pessoais (CPF, cartão, e-mail) | Mascara antes da busca, do modelo e do log |
+| Recuperação | Nota mínima do rerank (0,10) | O agente diz que não encontrou |
+| Saída | Citações `[Fonte N]` existentes | A resposta não é entregue |
+| Saída | Fidelidade: um segundo Claude confere cada afirmação contra os trechos | A resposta não é entregue |
+
+Os Evals podem medir a fidelidade (opção "Medir também a fidelidade das respostas") e gravam a impressão digital do prompt de resposta, para mostrar quando ele mudou entre duas rodadas.
