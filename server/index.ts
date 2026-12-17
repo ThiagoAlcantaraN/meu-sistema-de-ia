@@ -1,7 +1,7 @@
 /**
  * Ponto de entrada do servidor Express (porta 3000 por padrão).
  *
- * - /api/*: rotas do backend (health e chat do agente com Gemini).
+ * - /api/*: rotas do backend (health, chat do agente com Gemini e rerank com Cohere).
  * - Desenvolvimento: monta o Vite como middleware (hot reload do front-end).
  * - Produção: serve o build estático de dist/ com fallback de SPA.
  */
@@ -11,6 +11,7 @@ import path from 'path';
 import { config } from './config';
 import { agentChatRouter } from './routes/agentChat';
 import { healthRouter } from './routes/health';
+import { rerankRouter } from './routes/rerank';
 
 async function startServer() {
   const app = express();
@@ -18,6 +19,7 @@ async function startServer() {
 
   app.use('/api', healthRouter);
   app.use('/api', agentChatRouter);
+  app.use('/api', rerankRouter);
 
   if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');

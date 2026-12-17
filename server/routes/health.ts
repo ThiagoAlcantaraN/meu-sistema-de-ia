@@ -13,5 +13,6 @@ healthRouter.get('/health', (_req, res) => {
     ok: true,
     geminiConfigured: Boolean(geminiClient),
     model: config.geminiModel,
+    cohereConfigured: Boolean(config.cohereApiKey),
   });
 });

@@ -31,6 +31,6 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
   - `readme/ReadmeModuleView.tsx`: documentação navegável dentro da aplicação.
   - `task-management/`: `TaskManagementView.tsx` (página) e `components/` (Kanban, Roadmap, estrutura e detalhe da história).
   - `architecture-specdrive/`: `architectureData.ts` (ADR e stack) e `sections/` (uma seção da tela por arquivo).
-  - `rag/`: `RagModuleView.tsx`; `components/` (`RagPipelineView`, `pipeline/` com as etapas, `AgentChatView`); `engine/` (`chunkingEngine`, `documentParser`, `retrievalEngine`, `agentConnector`); `data/sampleDocuments.ts`.
+  - `rag/`: `RagModuleView.tsx`; `components/` (`RagPipelineView`, `pipeline/` com as etapas, `AgentChatView`); `engine/` (`chunkingEngine`, `documentParser`, `hybridSearch`, `rerankConnector`, `retrievalEngine`, `agentConnector`); `data/sampleDocuments.ts`.
   - `mcp/`: `McpModuleView.tsx` e o catálogo `mcpTools.ts`.
   - `fine-tuning/`: `FineTuningModuleView.tsx` e o dataset ilustrativo `fineTuningSamples.ts`.

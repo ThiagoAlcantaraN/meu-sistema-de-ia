@@ -582,6 +582,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('90f8f8e'), file('src/modules/rag/components/RagPipelineView.tsx', 'RagPipelineView.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-26',
+    featureId: 'FT-03.5',
+    title: 'Ver overlap, embeddings, busca híbrida e reranking',
+    asA: 'avaliador técnico',
+    iWant: 'seguir a pipeline de RAG do chunking até o reranking, vendo o resultado de cada etapa',
+    soThat: 'eu entenda por que a busca combina palavras e vetores e por que reordenar com um reranker',
+    acceptanceCriteria: [
+      'O Chunking mostra o overlap entre dois chunks e o embedding de cada chunk, com os chunks mais parecidos',
+      'A Busca híbrida mostra a busca lexical (BM25), a busca por embeddings e a fusão das duas (RRF), depois do filtro RBAC',
+      'O Reranking reordena os candidatos com o Cohere Rerank pelo servidor, sem expor a chave',
+      'Sem COHERE_API_KEY, a etapa usa um reranker local e avisa o motivo',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Defini as etapas: overlap e embedding no chunking, busca híbrida lexical + embeddings e reranking com a Cohere.',
+      ai: 'Implementou embeddings locais, BM25, fusão RRF, a rota /api/rerank com a Cohere e as telas de cada etapa.',
+    },
+    aiTool: 'Claude Code',
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

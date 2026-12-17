@@ -81,7 +81,7 @@ export const TECH_STACK: StackLayer[] = [
     layer: 'Back-end',
     items: [
       { name: 'Node.js 24 LTS', why: 'Mesma linguagem do front-end e suporte de longo prazo no Azure.' },
-      { name: 'Express', why: 'API enxuta (/api/health e /api/agent/chat) que também entrega a interface.' },
+      { name: 'Express', why: 'API enxuta (/api/health, /api/agent/chat e /api/rerank) que também entrega a interface e guarda as chaves de IA.' },
       { name: 'esbuild', why: 'Empacota o servidor num único arquivo para o deploy.' },
     ],
   },
