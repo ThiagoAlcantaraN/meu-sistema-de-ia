@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, ShieldCheck, ShieldX, Trash2, XCircle } from 'lucide-react';
+import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, ShieldCheck, ShieldX, Trash2, XCircle } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import {
@@ -12,7 +12,6 @@ import {
   type EvalStage,
   type StageMetrics,
 } from '../../api/ragApi';
-import { StageSection } from './StageSection';
 
 type Metric = keyof StageMetrics;
 
@@ -46,97 +45,13 @@ const when = (iso: string) =>
 /* ------------------------------------------------------------------ gráficos */
 
 const CHART_W = 640;
-const CHART_H = 240;
-const PAD = { top: 24, right: 12, bottom: 34, left: 40 };
+const PAD = { right: 12, left: 40 };
 const PLOT_W = CHART_W - PAD.left - PAD.right;
-const PLOT_H = CHART_H - PAD.top - PAD.bottom;
-const y = (v: number) => PAD.top + PLOT_H * (1 - v);
-const TICKS = [0, 0.25, 0.5, 0.75, 1];
-
-const Axis: React.FC<{ metric: Metric }> = ({ metric }) => (
-  <>
-    {TICKS.map((t) => (
-      <g key={t}>
-        <line x1={PAD.left} x2={CHART_W - PAD.right} y1={y(t)} y2={y(t)} stroke="#e2e8f0" strokeWidth={1} />
-        <text x={PAD.left - 6} y={y(t)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-[10px]">
-          {fmt(metric, t)}
-        </text>
-      </g>
-    ))}
-  </>
-);
-
-/** Barras agrupadas: as 4 etapas da pipeline, rodada anterior × rodada nova. */
-const ComparisonChart: React.FC<{ baseline: EvalRun | null; candidate: EvalRun; metric: Metric }> = ({
-  baseline,
-  candidate,
-  metric,
-}) => {
-  const [hover, setHover] = useState<EvalStage | null>(null);
-  const band = PLOT_W / STAGES.length;
-  const barW = 24;
-  const runs = baseline ? [baseline, candidate] : [candidate];
-  const colors = baseline ? [BASELINE_COLOR, CANDIDATE_COLOR] : [CANDIDATE_COLOR];
-
-  return (
-    <div className="relative">
-      <svg viewBox={`0 0 ${CHART_W} ${CHART_H}`} className="w-full" role="img" aria-label={`Comparação de ${metric} por etapa`}>
-        <Axis metric={metric} />
-        {STAGES.map((stage, i) => {
-          const cx = PAD.left + band * i + band / 2;
-          const groupW = runs.length * barW + (runs.length - 1) * 2;
-          return (
-            <g key={stage} onMouseEnter={() => setHover(stage)} onMouseLeave={() => setHover(null)}>
-              {/* Alvo de hover maior que as barras */}
-              <rect x={cx - band / 2} y={PAD.top} width={band} height={PLOT_H} fill={hover === stage ? '#f8fafc' : 'transparent'} />
-              {runs.map((run, r) => {
-                const value = run.metrics?.stages[stage][metric] ?? 0;
-                const x = cx - groupW / 2 + r * (barW + 2);
-                const top = y(value);
-                const h = Math.max(0, y(0) - top);
-                const radius = Math.min(4, h);
-                const isCandidate = run === candidate;
-                return (
-                  <g key={run.id}>
-                    <path
-                      d={`M${x},${y(0)} V${top + radius} Q${x},${top} ${x + radius},${top} H${x + barW - radius} Q${x + barW},${top} ${x + barW},${top + radius} V${y(0)} Z`}
-                      fill={colors[r]}
-                    />
-                    {isCandidate && (
-                      <text x={x + barW / 2} y={top - 5} textAnchor="middle" className="fill-slate-700 text-[10px] font-semibold">
-                        {fmt(metric, value)}
-                      </text>
-                    )}
-                  </g>
-                );
-              })}
-              <text x={cx} y={CHART_H - PAD.bottom + 16} textAnchor="middle" className="fill-slate-600 text-[11px]">
-                {STAGE_LABELS[stage]}
-              </text>
-            </g>
-          );
-        })}
-        <line x1={PAD.left} x2={CHART_W - PAD.right} y1={y(0)} y2={y(0)} stroke="#cbd5e1" strokeWidth={1} />
-      </svg>
-      {hover && (
-        <div className="pointer-events-none absolute right-2 top-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-[11px] shadow-md">
-          <p className="font-semibold text-slate-900">{STAGE_LABELS[hover]}</p>
-          {runs.map((run, r) => (
-            <p key={run.id} className="flex items-center gap-1.5 text-slate-700">
-              <span className="h-2 w-2 rounded-sm" style={{ background: colors[r] }} />
-              {run.label}: <span className="font-mono font-semibold">{fmt(metric, run.metrics?.stages[hover][metric] ?? 0)}</span>
-            </p>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-};
 
 /** Linha do histórico: a métrica depois do rerank em cada rodada concluída. */
 const HistoryChart: React.FC<{ runs: EvalRun[]; metric: Metric; highlight: string[] }> = ({ runs, metric, highlight }) => {
   const [hover, setHover] = useState<number | null>(null);
-  const H = 150;
+  const H = 120;
   const top = 18;
   const bottom = 26;
   const plotH = H - top - bottom;
@@ -172,7 +87,7 @@ const HistoryChart: React.FC<{ runs: EvalRun[]; metric: Metric; highlight: strin
               strokeWidth={2}
             />
             <text x={xx(i)} y={H - 8} textAnchor="middle" className="fill-slate-500 font-mono text-[9px]">
-              {run.build_commit}
+              {when(run.started_at)}
             </text>
           </g>
         ))}
@@ -215,73 +130,131 @@ const AnswerCell: React.FC<{ answer: CaseAnswer | null }> = ({ answer }) => {
   );
 };
 
-/** Quadro de fidelidade: anterior × nova, quando as rodadas mediram as respostas. */
-const AnswerComparison: React.FC<{ baseline: EvalRun | null; candidate: EvalRun }> = ({ baseline, candidate }) => {
+/** Número principal da rodada nova, com a variação em relação à anterior. */
+const Kpi: React.FC<{
+  label: string;
+  help: string;
+  value: string;
+  before: string | null;
+  delta: number | null;
+  format: (d: number) => string;
+  lowerIsBetter?: boolean;
+  bad?: boolean;
+}> = ({ label, help, value, before, delta, format, lowerIsBetter, bad }) => {
+  const tiny = delta === null || Math.abs(delta) < 0.005;
+  const better = delta !== null && (lowerIsBetter ? delta < 0 : delta > 0);
+  return (
+    <div className="rounded-lg border border-slate-200 p-3">
+      <p className="text-[11px] font-medium text-slate-700">{label}</p>
+      <p className={`mt-0.5 font-mono text-xl font-semibold tabular-nums ${bad ? 'text-rose-700' : 'text-slate-900'}`}>{value}</p>
+      <p className="text-[10px] leading-snug text-slate-500">
+        {before !== null && (
+          <>
+            antes {before}
+            {' · '}
+            <span className={tiny ? '' : better ? 'font-medium text-emerald-700' : 'font-medium text-rose-700'}>
+              {tiny ? 'igual' : `${delta! > 0 ? '+' : ''}${format(delta!)}`}
+            </span>
+            <br />
+          </>
+        )}
+        {help}
+      </p>
+    </div>
+  );
+};
+
+/** Barras finas por etapa: rodada anterior (laranja) e nova (azul), com os valores ao lado. */
+const StageBars: React.FC<{ baseline: EvalRun | null; candidate: EvalRun; metric: Metric }> = ({ baseline, candidate, metric }) => (
+  <div className="mt-4">
+    <div className="mb-2 flex flex-wrap gap-3 text-[10px] text-slate-600">
+      {baseline && (
+        <span className="inline-flex items-center gap-1">
+          <span className="h-2 w-2 rounded-sm" style={{ background: BASELINE_COLOR }} /> {baseline.label}
+        </span>
+      )}
+      <span className="inline-flex items-center gap-1">
+        <span className="h-2 w-2 rounded-sm" style={{ background: CANDIDATE_COLOR }} /> {candidate.label}
+      </span>
+    </div>
+    <ul className="space-y-2.5">
+      {STAGES.map((stage) => {
+        const now = candidate.metrics!.stages[stage][metric];
+        const before = baseline?.metrics?.stages[stage][metric];
+        const delta = before === undefined ? null : now - before;
+        const tiny = delta === null || Math.abs(delta) < 0.005;
+        return (
+          <li key={stage} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3 sm:grid-cols-[7rem_1fr_9rem]">
+            <span className="text-[11px] text-slate-700">{STAGE_LABELS[stage]}</span>
+            <div className="space-y-[2px]">
+              {before !== undefined && (
+                <div className="h-2 rounded-full bg-slate-100" title={`${baseline!.label}: ${fmt(metric, before)}`}>
+                  <div className="h-2 rounded-full" style={{ width: `${before * 100}%`, background: BASELINE_COLOR }} />
+                </div>
+              )}
+              <div className="h-2 rounded-full bg-slate-100" title={`${candidate.label}: ${fmt(metric, now)}`}>
+                <div className="h-2 rounded-full" style={{ width: `${now * 100}%`, background: CANDIDATE_COLOR }} />
+              </div>
+            </div>
+            <span className="text-right font-mono text-[11px] tabular-nums">
+              {before !== undefined && <span className="text-slate-500">{fmt(metric, before)} → </span>}
+              <span className="font-semibold text-slate-900">{fmt(metric, now)}</span>
+              {!tiny && (
+                <span className={`ml-1 ${delta! > 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                  {delta! > 0 ? '▲' : '▼'}
+                </span>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+  </div>
+);
+
+/** Fidelidade das respostas: anterior → nova, em linhas curtas. */
+const AnswerSummary: React.FC<{ baseline: EvalRun | null; candidate: EvalRun }> = ({ baseline, candidate }) => {
   const now = candidate.metrics?.answers;
   const before = baseline?.metrics?.answers;
   if (!now && !before) {
     return (
-      <p className="mt-4 rounded-lg border border-dashed border-slate-200 p-3 text-[11px] text-slate-500">
-        Estas rodadas mediram só a recuperação. Para ver a fidelidade das respostas (alucinação), marque “Medir também a
-        fidelidade das respostas” ao rodar.
+      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+        Estas rodadas mediram só a busca. Marque “Medir também a fidelidade das respostas” para ver se o agente alucina.
       </p>
     );
   }
-  const rows: { label: string; help: string; get: (m: AnswerMetrics) => number; format: (v: number) => string; higherIsBetter: boolean }[] = [
-    {
-      label: 'Fidelidade média',
-      help: 'afirmações apoiadas pelos trechos / total',
-      get: (m) => m.faithfulness,
-      format: (v) => `${Math.round(v * 100)}%`,
-      higherIsBetter: true,
-    },
-    { label: 'Respostas com alucinação', help: 'ao menos uma afirmação sem apoio', get: (m) => m.hallucinated, format: String, higherIsBetter: false },
-    { label: 'Bloqueadas pelos guardrails', help: 'o usuário receberia um aviso', get: (m) => m.blocked, format: String, higherIsBetter: false },
-    { label: 'Sem contexto', help: 'nenhum trecho acima da nota mínima', get: (m) => m.noContext, format: String, higherIsBetter: false },
-    { label: 'Tempo médio da resposta', help: 'só a geração', get: (m) => m.avgAnswerMs, format: (v) => `${Math.round(v)} ms`, higherIsBetter: false },
+  const rows: { label: string; get: (m: AnswerMetrics) => number; format: (v: number) => string; higherIsBetter?: boolean }[] = [
+    { label: 'Fidelidade média', get: (m) => m.faithfulness, format: pct, higherIsBetter: true },
+    { label: 'Com alucinação', get: (m) => m.hallucinated, format: String },
+    { label: 'Bloqueadas pelos guardrails', get: (m) => m.blocked, format: String },
+    { label: 'Sem contexto', get: (m) => m.noContext, format: String },
+    { label: 'Tempo médio da resposta', get: (m) => m.avgAnswerMs, format: (v) => `${(v / 1000).toFixed(1)} s` },
   ];
   return (
-    <div className="mt-4 rounded-lg border border-slate-200 p-3">
-      <p className="text-[11px] font-semibold text-slate-800">Fidelidade das respostas (guardrails de saída)</p>
-      <p className="text-[11px] text-slate-500">
-        {now ? `${now.evaluated} resposta(s) verificada(s) na rodada nova${now.errors ? `, ${now.errors} sem verificação` : ''}.` : 'A rodada nova não mediu as respostas.'}
+    <>
+      <p className="mt-0.5 text-[11px] text-slate-500">
+        {now ? `${now.evaluated} respostas conferidas pelos guardrails de saída.` : 'A rodada nova não mediu as respostas.'}
       </p>
-      <div className="mt-2 overflow-x-auto">
-        <table className="w-full min-w-[480px] text-left text-[11px]">
-          <thead className="border-b border-slate-200 text-slate-500">
-            <tr>
-              <th className="py-1.5 pr-2 font-medium">Métrica</th>
-              {baseline && <th className="py-1.5 pr-2 font-medium">Anterior</th>}
-              <th className="py-1.5 pr-2 font-medium">Nova</th>
-              {baseline && <th className="py-1.5 font-medium">Variação</th>}
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100">
-            {rows.map((row) => {
-              const a = before ? row.get(before) : null;
-              const b = now ? row.get(now) : null;
-              const delta = a !== null && b !== null ? b - a : null;
-              const tiny = delta !== null && Math.abs(delta) < (row.format(1) === '100%' ? 0.005 : 0.5);
-              const better = delta !== null && (row.higherIsBetter ? delta > 0 : delta < 0);
-              return (
-                <tr key={row.label}>
-                  <td className="py-1.5 pr-2 text-slate-700">
-                    {row.label} <span className="text-slate-400">· {row.help}</span>
-                  </td>
-                  {baseline && <td className="py-1.5 pr-2 font-mono tabular-nums text-slate-700">{a === null ? '—' : row.format(a)}</td>}
-                  <td className="py-1.5 pr-2 font-mono font-semibold tabular-nums text-slate-900">{b === null ? '—' : row.format(b)}</td>
-                  {baseline && (
-                    <td className={`py-1.5 font-mono tabular-nums ${delta === null || tiny ? 'text-slate-500' : better ? 'text-emerald-700' : 'text-rose-700'}`}>
-                      {delta === null ? '—' : tiny ? '=' : `${delta > 0 ? '+' : ''}${row.format(delta)} · ${better ? 'melhorou' : 'piorou'}`}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </div>
-    </div>
+      <dl className="mt-3 divide-y divide-slate-100 text-[11px]">
+        {rows.map((row) => {
+          const a = before ? row.get(before) : null;
+          const b = now ? row.get(now) : null;
+          const delta = a !== null && b !== null ? b - a : null;
+          const tiny = delta === null || Math.abs(delta) < 0.005;
+          const better = delta !== null && (row.higherIsBetter ? delta > 0 : delta < 0);
+          return (
+            <div key={row.label} className="flex items-center justify-between gap-2 py-1.5">
+              <dt className="text-slate-600">{row.label}</dt>
+              <dd className="font-mono tabular-nums">
+                {a !== null && <span className="text-slate-500">{row.format(a)} → </span>}
+                <span className="font-semibold text-slate-900">{b === null ? '—' : row.format(b)}</span>
+                {!tiny && <span className={`ml-1 ${better ? 'text-emerald-700' : 'text-rose-700'}`}>{better ? '▲' : '▼'}</span>}
+              </dd>
+            </div>
+          );
+        })}
+      </dl>
+    </>
   );
 };
 
@@ -360,7 +333,7 @@ interface EvalsStageProps {
 }
 
 /**
- * Etapa 5 da pipeline: avaliação contínua. Um conjunto fixo de perguntas com a
+ * Etapa 6 da pipeline: avaliação contínua. Um conjunto fixo de perguntas com a
  * evidência esperada roda contra a pipeline real; cada rodada fica gravada com
  * a versão do código e a configuração, para comparar a release nova com a
  * anterior depois de subir um documento ou mudar qualquer parâmetro.
@@ -377,6 +350,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
   const [candidateId, setCandidateId] = useState<string | null>(null);
   const [details, setDetails] = useState<Record<string, EvalCaseResult[]>>({});
   const [showCases, setShowCases] = useState(false);
+  const [showResults, setShowResults] = useState(false);
   const [draft, setDraft] = useState({ question: '', expectedEvidence: '', accessProfile: 'Diretoria & Segurança' as AccessProfile, kind: 'relevant' as EvalCase['kind'] });
 
   const refresh = useCallback(async () => {
@@ -465,35 +439,363 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
   const changes = candidate && baseline ? configChanges(baseline, candidate) : [];
   const metricInfo = METRICS.find((m) => m.id === metric)!;
 
+  const now = candidate?.metrics ?? null;
+  const before = baseline?.metrics ?? null;
+  const answersNow = now?.answers;
+  const answersBefore = before?.answers;
+  const relevantResults = candidateResults?.filter((r) => r.kind === 'relevant') ?? [];
+  const hits = relevantResults.filter((r) => hit(r)).length;
+
+  // Uma frase com o veredito da rodada nova.
+  const verdict = !now
+    ? null
+    : regressions > 0 || now.access.leaks > 0
+      ? {
+          tone: 'border-rose-200 bg-rose-50 text-rose-900',
+          Icon: AlertTriangle,
+          text: [
+            regressions > 0 ? `${regressions} pergunta(s) que acertavam passaram a errar` : '',
+            now.access.leaks > 0 ? `${now.access.leaks} vazamento(s) de acesso` : '',
+          ]
+            .filter(Boolean)
+            .join(' e ')
+            .concat('. Veja o detalhe por pergunta abaixo.'),
+        }
+      : answersNow && answersNow.hallucinated > 0
+        ? {
+            tone: 'border-amber-200 bg-amber-50 text-amber-900',
+            Icon: AlertTriangle,
+            text: `A recuperação está boa, mas ${answersNow.hallucinated} resposta(s) tiveram afirmações sem apoio nos trechos.`,
+          }
+        : {
+            tone: 'border-emerald-200 bg-emerald-50 text-emerald-900',
+            Icon: ShieldCheck,
+            text: baseline
+              ? `${answersNow ? 'Nenhuma regressão, nenhum vazamento e nenhuma alucinação' : 'Nenhuma regressão e nenhum vazamento'}: a rodada nova está igual ou melhor que a anterior.`
+              : 'Primeira rodada: ela vira a linha de base para as próximas.',
+          };
+
   return (
-    <div className="space-y-5">
-      {/* 6.1 O que é medido */}
-      <StageSection
-        step="6.1"
-        title="Conjunto de avaliação"
-        description="Perguntas fixas, cada uma com o trecho do documento que a responde. A rodada faz a busca de verdade e mede em que posição esse trecho chegou em cada etapa. Os casos de acesso restrito verificam o contrário: o perfil não pode receber o trecho. Assim dá para subir um documento novo ou mudar um parâmetro e ver, com número, se a pipeline continua boa."
-        aside={
+    <div className="space-y-4">
+      {/* 6.1 Rodada e resultado */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <p className="font-mono text-[11px] font-semibold text-blue-700">6.1</p>
+            <h2 className="text-sm font-semibold text-slate-900">Avaliação contínua</h2>
+            <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
+              {cases.length} perguntas fixas rodam contra a pipeline real. Depois de subir um documento ou mudar um parâmetro,
+              rode de novo e compare com a rodada anterior.
+            </p>
+          </div>
+          <div className="w-full lg:w-[26rem]">
+            <div className="flex gap-2">
+              <input
+                value={label}
+                onChange={(e) => setLabel(e.target.value)}
+                maxLength={80}
+                placeholder="O que mudou? Ex.: contrato novo"
+                aria-label="Nome da rodada"
+                className="min-w-0 flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs focus:border-blue-600 focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={startRun}
+                disabled={!ready || starting || !!running || cases.length === 0}
+                className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
+              >
+                {running || starting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                Rodar nova rodada
+              </button>
+            </div>
+            <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600">
+              <input
+                type="checkbox"
+                checked={measureAnswers}
+                onChange={(e) => setMeasureAnswers(e.target.checked)}
+                className="h-3.5 w-3.5 accent-blue-600"
+              />
+              Medir também a fidelidade das respostas (≈ 1 min a mais)
+            </label>
+          </div>
+        </header>
+
+        {running && (
+          <div className="mt-3">
+            <div className="flex justify-between text-[11px] text-slate-600">
+              <span>{running.label}: avaliando as perguntas…</span>
+              <span className="font-mono tabular-nums">
+                {running.progress}/{running.total}
+              </span>
+            </div>
+            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${(running.progress / Math.max(1, running.total)) * 100}%` }} />
+            </div>
+          </div>
+        )}
+        {failedRun && (
+          <p className="mt-3 flex items-center gap-1.5 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+            <XCircle className="h-3.5 w-3.5" /> {failedRun.label} falhou: {failedRun.error}
+          </p>
+        )}
+        {error && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
+
+        {!candidate || !now ? (
+          <p className="mt-4 rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
+            Ainda não há rodadas concluídas. Rode a primeira para ter a linha de base.
+          </p>
+        ) : (
+          <>
+            {/* Quais rodadas comparar */}
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
+              {[
+                { color: BASELINE_COLOR, title: 'Anterior', run: baseline, set: setBaselineId },
+                { color: CANDIDATE_COLOR, title: 'Nova', run: candidate, set: setCandidateId },
+              ].map(({ color, title, run, set }, i) => (
+                <React.Fragment key={title}>
+                  {i === 1 && <ArrowRight className="h-3.5 w-3.5 text-slate-400" aria-hidden="true" />}
+                  <label className="flex min-w-0 max-w-full items-center gap-1.5 rounded-md border border-slate-200 px-2 py-1">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: color }} />
+                    <span className="shrink-0 font-medium text-slate-700">{title}</span>
+                    <select
+                      value={run?.id ?? ''}
+                      onChange={(e) => set(e.target.value)}
+                      className="min-w-0 max-w-[16rem] truncate bg-transparent text-slate-900 focus:outline-none"
+                    >
+                      {!run && <option value="">Nenhuma</option>}
+                      {done.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.label} · {when(r.started_at)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </React.Fragment>
+              ))}
+            </div>
+
+            {/* Números da rodada nova */}
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+              <Kpi
+                label="Acerto da busca"
+                help="trecho certo entre os 3 primeiros"
+                value={pct(now.stages.reranked.hitAt3)}
+                before={before ? pct(before.stages.reranked.hitAt3) : null}
+                delta={before ? now.stages.reranked.hitAt3 - before.stages.reranked.hitAt3 : null}
+                format={(d) => `${Math.round(d * 100)} p.p.`}
+              />
+              <Kpi
+                label="MRR"
+                help="1/posição do trecho certo"
+                value={now.stages.reranked.mrr.toFixed(2)}
+                before={before ? before.stages.reranked.mrr.toFixed(2) : null}
+                delta={before ? now.stages.reranked.mrr - before.stages.reranked.mrr : null}
+                format={(d) => d.toFixed(2)}
+              />
+              <Kpi
+                label="Fidelidade"
+                help="afirmações com apoio nos trechos"
+                value={answersNow ? pct(answersNow.faithfulness) : 'não medida'}
+                before={answersBefore ? pct(answersBefore.faithfulness) : null}
+                delta={answersNow && answersBefore ? answersNow.faithfulness - answersBefore.faithfulness : null}
+                format={(d) => `${Math.round(d * 100)} p.p.`}
+              />
+              <Kpi
+                label="Vazamentos de acesso"
+                help="trecho restrito entregue"
+                value={`${now.access.leaks}/${now.access.restrictedCases}`}
+                before={before ? `${before.access.leaks}/${before.access.restrictedCases}` : null}
+                delta={before ? now.access.leaks - before.access.leaks : null}
+                format={(d) => String(d)}
+                lowerIsBetter
+                bad={now.access.leaks > 0}
+              />
+              <Kpi
+                label="Regressões"
+                help="acertava e passou a errar"
+                value={baseline ? String(regressions) : '—'}
+                before={null}
+                delta={null}
+                format={String}
+                bad={regressions > 0}
+              />
+            </div>
+
+            {verdict && (
+              <p className={`mt-3 flex items-start gap-2 rounded-lg border px-3 py-2 text-xs ${verdict.tone}`} role="status">
+                <verdict.Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                {verdict.text}
+              </p>
+            )}
+          </>
+        )}
+      </section>
+
+      {/* 6.2 Onde mudou */}
+      {candidate && now && (
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
+          <section className="rounded-xl border border-slate-200 bg-white p-5">
+            <header className="flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <p className="font-mono text-[11px] font-semibold text-blue-700">6.2</p>
+                <h2 className="text-sm font-semibold text-slate-900">Por etapa da pipeline</h2>
+                <p className="mt-0.5 text-[11px] text-slate-500">{metricInfo.help}.</p>
+              </div>
+              <div className="flex shrink-0 rounded-md border border-slate-200 p-0.5" role="group" aria-label="Métrica">
+                {METRICS.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setMetric(m.id)}
+                    aria-pressed={metric === m.id}
+                    className={`rounded px-2 py-0.5 font-mono text-[11px] ${metric === m.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                  >
+                    {m.label}
+                  </button>
+                ))}
+              </div>
+            </header>
+            <StageBars baseline={baseline} candidate={candidate} metric={metric} />
+            {done.length > 1 && (
+              <div className="mt-4 border-t border-slate-100 pt-3">
+                <p className="text-[11px] font-medium text-slate-700">
+                  Histórico de {metricInfo.label} depois do reranking ({done.length} rodadas)
+                </p>
+                <HistoryChart runs={[...done].reverse()} metric={metric} highlight={[candidate.id, baseline?.id ?? '']} />
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white p-5">
+            <p className="font-mono text-[11px] font-semibold text-blue-700">6.3</p>
+            <h2 className="text-sm font-semibold text-slate-900">Respostas e o que mudou</h2>
+            <AnswerSummary baseline={baseline} candidate={candidate} />
+            <div className="mt-4 border-t border-slate-100 pt-3 text-[11px]">
+              <p className="font-medium text-slate-700">O que mudou entre as rodadas</p>
+              {!baseline ? (
+                <p className="mt-1 text-slate-500">Sem rodada anterior para comparar.</p>
+              ) : changes.length ? (
+                <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600">
+                  {changes.map((c) => (
+                    <li key={c}>{c}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-1 text-slate-500">Mesmo código, documentos e parâmetros: a diferença, se houver, vem só dos modelos.</p>
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* 6.4 Por pergunta */}
+      {candidate && (
+        <section className="rounded-xl border border-slate-200 bg-white">
           <button
             type="button"
-            onClick={() => setShowCases((v) => !v)}
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+            onClick={() => setShowResults((v) => !v)}
+            aria-expanded={showResults}
+            className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
-            {showCases ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-            Ver os {cases.length} casos
+            <span>
+              <span className="font-mono text-[11px] font-semibold text-blue-700">6.4 </span>
+              <span className="text-sm font-semibold text-slate-900">Resultado por pergunta</span>
+              {candidateResults && (
+                <span className="ml-2 text-[11px] text-slate-500">
+                  {hits}/{relevantResults.length} acertos
+                  {regressions > 0 ? ` · ${regressions} regressão(ões)` : ''} · rodada “{candidate.label}”
+                </span>
+              )}
+            </span>
+            {showResults ? <ChevronDown className="h-4 w-4 text-slate-500" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
           </button>
-        }
-      >
-        <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 md:grid-cols-4">
-          {METRICS.map((m) => (
-            <div key={m.id} className="rounded-lg bg-slate-50 p-2.5">
-              <p className="font-mono font-semibold text-slate-800">{m.label}</p>
-              <p>{m.help}</p>
+          {showResults && (
+            <div className="border-t border-slate-100 px-5 pb-5 pt-3">
+              <p className="mb-2 text-[11px] text-slate-500">
+                Posição do trecho certo em cada etapa. Acerto é o trecho entre os {HIT_CUTOFF} primeiros depois do reranking,
+                que é o que vai para o prompt.
+              </p>
+              {!candidateResults ? (
+                <p className="text-[11px] text-slate-500">Carregando…</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[720px] text-left text-[11px]">
+                    <thead className="border-b border-slate-200 text-slate-500">
+                      <tr>
+                        <th className="py-1.5 pr-2 font-medium">Pergunta</th>
+                        <th className="py-1.5 pr-2 font-medium">Resultado</th>
+                        {candidate.config.measureAnswers && <th className="py-1.5 pr-2 font-medium">Fidelidade</th>}
+                        {STAGES.map((s) => (
+                          <th key={s} className="py-1.5 pr-2 font-medium">
+                            {STAGE_LABELS[s]}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {candidateResults.map((r) => (
+                        <tr key={r.question}>
+                          <td className="max-w-[22rem] py-1.5 pr-2">
+                            <p className="text-slate-800">{r.question}</p>
+                            <p className="text-[10px] text-slate-500">Perfil {r.access_profile}</p>
+                          </td>
+                          <td className="whitespace-nowrap py-1.5 pr-2">
+                            <CaseVerdict result={r} previous={baselineByQuestion.get(r.question)} />
+                          </td>
+                          {candidate.config.measureAnswers && (
+                            <td className="whitespace-nowrap py-1.5 pr-2">
+                              <AnswerCell answer={r.answer} />
+                            </td>
+                          )}
+                          {r.kind === 'restricted' ? (
+                            <td colSpan={4} className="py-1.5 pr-2 text-slate-500">
+                              Caso de acesso: o trecho não pode aparecer para este perfil
+                            </td>
+                          ) : (
+                            STAGES.map((s) => (
+                              <td key={s} className="py-1.5 pr-2 font-mono tabular-nums">
+                                {rankCell(r.ranks[s])}
+                              </td>
+                            ))
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
-          ))}
-        </div>
+          )}
+        </section>
+      )}
 
+      {/* 6.5 Conjunto de avaliação */}
+      <section className="rounded-xl border border-slate-200 bg-white">
+        <button
+          type="button"
+          onClick={() => setShowCases((v) => !v)}
+          aria-expanded={showCases}
+          className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
+        >
+          <span>
+            <span className="font-mono text-[11px] font-semibold text-blue-700">6.5 </span>
+            <span className="text-sm font-semibold text-slate-900">Conjunto de avaliação</span>
+            <span className="ml-2 text-[11px] text-slate-500">
+              {cases.filter((c) => c.kind === 'relevant').length} tem que achar ·{' '}
+              {cases.filter((c) => c.kind === 'restricted').length} não pode ver · cadastre perguntas sobre um documento novo
+            </span>
+          </span>
+          {showCases ? <ChevronDown className="h-4 w-4 text-slate-500" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
+        </button>
         {showCases && (
-          <div className="mt-4 space-y-3">
+          <div className="space-y-3 border-t border-slate-100 px-5 pb-5 pt-3">
+            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 md:grid-cols-4">
+              {METRICS.map((m) => (
+                <div key={m.id} className="rounded-lg bg-slate-50 p-2">
+                  <span className="font-mono font-semibold text-slate-800">{m.label}</span>: {m.help}
+                </div>
+              ))}
+            </div>
             <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-[11px]">
               {cases.map((c) => (
                 <li key={c.id} className="flex items-start gap-3 px-3 py-2">
@@ -502,7 +804,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
                       c.kind === 'restricted' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'
                     }`}
                   >
-                    {c.kind === 'restricted' ? 'Acesso restrito' : 'Relevância'}
+                    {c.kind === 'restricted' ? 'Não pode ver' : 'Tem que achar'}
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-slate-900">{c.question}</p>
@@ -558,282 +860,12 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
                 disabled={!ready || !draft.question.trim() || draft.expectedEvidence.trim().length < 4}
                 className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white disabled:opacity-40"
               >
-                Adicionar
+                Adicionar caso
               </button>
             </form>
           </div>
         )}
-      </StageSection>
-
-      {/* 6.2 Rodadas */}
-      <StageSection
-        step="6.2"
-        title="Rodar uma nova avaliação"
-        description="A rodada usa os documentos e os parâmetros que estão no banco agora e grava o commit do código. Dê um nome que diga o que mudou, por exemplo “depois do contrato novo” ou “overlap 140”."
-      >
-        <div className="flex flex-col gap-2 sm:flex-row">
-          <input
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            maxLength={80}
-            placeholder={`Rodada #${runs.length + 1}`}
-            aria-label="Nome da rodada"
-            className="flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none"
-          />
-          <button
-            type="button"
-            onClick={startRun}
-            disabled={!ready || starting || !!running || cases.length === 0}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
-          >
-            {running || starting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
-            Rodar nova rodada
-          </button>
-        </div>
-        <label className="mt-2 flex items-start gap-2 text-[11px] text-slate-600">
-          <input
-            type="checkbox"
-            checked={measureAnswers}
-            onChange={(e) => setMeasureAnswers(e.target.checked)}
-            className="mt-0.5 h-3.5 w-3.5 accent-blue-600"
-          />
-          <span>
-            <strong className="font-medium text-slate-800">Medir também a fidelidade das respostas.</strong> Em cada pergunta o
-            Claude responde e os guardrails de saída conferem a resposta, como no chat. Mostra se a mudança aumentou a
-            alucinação. Leva cerca de 1 minuto a mais.
-          </span>
-        </label>
-        {running && (
-          <div className="mt-3">
-            <div className="flex justify-between text-[11px] text-slate-600">
-              <span>{running.label}: avaliando as perguntas…</span>
-              <span className="font-mono tabular-nums">
-                {running.progress}/{running.total}
-              </span>
-            </div>
-            <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
-              <div className="h-full rounded-full bg-blue-600 transition-all" style={{ width: `${(running.progress / Math.max(1, running.total)) * 100}%` }} />
-            </div>
-          </div>
-        )}
-        {failedRun && (
-          <p className="mt-3 flex items-center gap-1.5 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
-            <XCircle className="h-3.5 w-3.5" /> {failedRun.label} falhou: {failedRun.error}
-          </p>
-        )}
-        {error && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
-      </StageSection>
-
-      {/* 6.3 Comparação */}
-      <StageSection
-        step="6.3"
-        title="Comparação entre rodadas"
-        description={
-          candidate
-            ? `${metricInfo.label}: ${metricInfo.help}, em cada etapa da pipeline.`
-            : 'Ainda não há rodadas concluídas. Rode a primeira para ter a linha de base.'
-        }
-        aside={
-          candidate ? (
-            <div className="flex shrink-0 rounded-md border border-slate-200 p-0.5" role="group" aria-label="Métrica">
-              {METRICS.map((m) => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setMetric(m.id)}
-                  aria-pressed={metric === m.id}
-                  className={`rounded px-2 py-1 font-mono text-[11px] ${metric === m.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
-                >
-                  {m.label}
-                </button>
-              ))}
-            </div>
-          ) : undefined
-        }
-      >
-        {candidate && candidate.metrics && (
-          <>
-            <div className="mb-3 grid grid-cols-1 gap-2 text-[11px] sm:grid-cols-2">
-              {[
-                { color: BASELINE_COLOR, title: 'Rodada anterior', run: baseline, set: setBaselineId },
-                { color: CANDIDATE_COLOR, title: 'Rodada nova', run: candidate, set: setCandidateId },
-              ].map(({ color, title, run, set }) => (
-                <label key={title} className="flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5">
-                  <span className="h-3 w-3 shrink-0 rounded-sm" style={{ background: color }} />
-                  <span className="shrink-0 font-medium text-slate-700">{title}</span>
-                  <select
-                    value={run?.id ?? ''}
-                    onChange={(e) => set(e.target.value)}
-                    className="min-w-0 flex-1 bg-transparent text-slate-900 focus:outline-none"
-                  >
-                    {!run && <option value="">Nenhuma</option>}
-                    {done.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.label} · {r.build_commit} · {when(r.started_at)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-            </div>
-
-            <ComparisonChart baseline={baseline} candidate={candidate} metric={metric} />
-
-            {/* Tabela: a mesma informação do gráfico, com a variação */}
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full min-w-[480px] text-left text-[11px]">
-                <thead className="border-b border-slate-200 text-slate-500">
-                  <tr>
-                    <th className="py-1.5 pr-2 font-medium">Etapa</th>
-                    {baseline && <th className="py-1.5 pr-2 font-medium">Anterior</th>}
-                    <th className="py-1.5 pr-2 font-medium">Nova</th>
-                    {baseline && <th className="py-1.5 font-medium">Variação</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {STAGES.map((stage) => {
-                    const now = candidate.metrics!.stages[stage][metric];
-                    const before = baseline?.metrics?.stages[stage][metric];
-                    const delta = before === undefined ? 0 : now - before;
-                    return (
-                      <tr key={stage}>
-                        <td className="py-1.5 pr-2 text-slate-700">{STAGE_LABELS[stage]}</td>
-                        {baseline && <td className="py-1.5 pr-2 font-mono tabular-nums text-slate-700">{fmt(metric, before ?? 0)}</td>}
-                        <td className="py-1.5 pr-2 font-mono font-semibold tabular-nums text-slate-900">{fmt(metric, now)}</td>
-                        {baseline && (
-                          <td
-                            className={`py-1.5 font-mono tabular-nums ${
-                              Math.abs(delta) < 0.005 ? 'text-slate-500' : delta > 0 ? 'text-emerald-700' : 'text-rose-700'
-                            }`}
-                          >
-                            {Math.abs(delta) < 0.005 ? '=' : `${delta > 0 ? '▲ +' : '▼ '}${metric === 'mrr' ? delta.toFixed(2) : `${Math.round(delta * 100)} p.p.`}`}
-                          </td>
-                        )}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-
-            {/* Resumo da rodada nova */}
-            <div className="mt-4 grid grid-cols-2 gap-2 text-[11px] md:grid-cols-4">
-              <div className="rounded-lg bg-slate-50 p-2.5">
-                <p className="text-slate-500">Perguntas avaliadas</p>
-                <p className="font-mono text-base font-semibold text-slate-900">{candidate.metrics.relevantCases}</p>
-                {candidate.metrics.skippedCases > 0 && (
-                  <p className="text-slate-500">{candidate.metrics.skippedCases} sem o documento no banco</p>
-                )}
-              </div>
-              <div className="rounded-lg bg-slate-50 p-2.5">
-                <p className="text-slate-500">Vazamentos de acesso</p>
-                <p className={`inline-flex items-center gap-1 font-mono text-base font-semibold ${candidate.metrics.access.leaks ? 'text-rose-700' : 'text-slate-900'}`}>
-                  {candidate.metrics.access.leaks ? <ShieldX className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4 text-emerald-600" />}
-                  {candidate.metrics.access.leaks}/{candidate.metrics.access.restrictedCases}
-                </p>
-              </div>
-              <div className="rounded-lg bg-slate-50 p-2.5">
-                <p className="text-slate-500">Regressões</p>
-                <p className={`inline-flex items-center gap-1 font-mono text-base font-semibold ${regressions ? 'text-rose-700' : 'text-slate-900'}`}>
-                  {regressions > 0 && <AlertTriangle className="h-4 w-4" />}
-                  {baseline ? regressions : '—'}
-                </p>
-              </div>
-              <div className="rounded-lg bg-slate-50 p-2.5">
-                <p className="text-slate-500">Latência média por pergunta</p>
-                <p className="font-mono text-[11px] text-slate-800">
-                  SQL {candidate.metrics.avgLatencyMs.hybridSql} ms · rerank {candidate.metrics.avgLatencyMs.rerank} ms
-                </p>
-              </div>
-            </div>
-
-            <AnswerComparison baseline={baseline} candidate={candidate} />
-
-            {baseline && (
-              <div className="mt-4 rounded-lg border border-slate-200 p-3 text-[11px]">
-                <p className="font-semibold text-slate-800">O que mudou entre as duas rodadas</p>
-                {changes.length ? (
-                  <ul className="mt-1 list-disc space-y-0.5 pl-4 text-slate-600">
-                    {changes.map((c) => (
-                      <li key={c}>{c}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-1 text-slate-500">Mesmo código, documentos e parâmetros: a diferença, se houver, vem só dos modelos.</p>
-                )}
-              </div>
-            )}
-          </>
-        )}
-      </StageSection>
-
-      {/* 6.4 Por pergunta e histórico */}
-      {candidate && (
-        <StageSection
-          step="6.4"
-          title="Resultado por pergunta"
-          description={`Posição do trecho certo em cada etapa da rodada “${candidate.label}”. Acerto é o trecho entre os ${HIT_CUTOFF} primeiros depois do reranking, que é o que vai para o prompt.`}
-        >
-          {!candidateResults ? (
-            <p className="text-[11px] text-slate-500">Carregando…</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[720px] text-left text-[11px]">
-                <thead className="border-b border-slate-200 text-slate-500">
-                  <tr>
-                    <th className="py-1.5 pr-2 font-medium">Pergunta</th>
-                    <th className="py-1.5 pr-2 font-medium">Resultado</th>
-                    {candidate.config.measureAnswers && <th className="py-1.5 pr-2 font-medium">Fidelidade</th>}
-                    {STAGES.map((s) => (
-                      <th key={s} className="py-1.5 pr-2 font-medium">
-                        {STAGE_LABELS[s]}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {candidateResults.map((r) => (
-                    <tr key={r.question}>
-                      <td className="max-w-[22rem] py-1.5 pr-2">
-                        <p className="text-slate-800">{r.question}</p>
-                        <p className="text-[10px] text-slate-500">Perfil {r.access_profile}</p>
-                      </td>
-                      <td className="whitespace-nowrap py-1.5 pr-2">
-                        <CaseVerdict result={r} previous={baselineByQuestion.get(r.question)} />
-                      </td>
-                      {candidate.config.measureAnswers && (
-                        <td className="whitespace-nowrap py-1.5 pr-2">
-                          <AnswerCell answer={r.answer} />
-                        </td>
-                      )}
-                      {r.kind === 'restricted' ? (
-                        <td colSpan={4} className="py-1.5 pr-2 text-slate-500">
-                          Caso de acesso: o trecho não pode aparecer para este perfil
-                        </td>
-                      ) : (
-                        STAGES.map((s) => (
-                          <td key={s} className="py-1.5 pr-2 font-mono tabular-nums">
-                            {rankCell(r.ranks[s])}
-                          </td>
-                        ))
-                      )}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          {done.length > 1 && (
-            <div className="mt-5">
-              <p className="text-[11px] font-semibold text-slate-800">
-                Histórico: {metricInfo.label} depois do reranking, por rodada (commit embaixo)
-              </p>
-              <HistoryChart runs={[...done].reverse()} metric={metric} highlight={[candidate.id, baseline?.id ?? '']} />
-            </div>
-          )}
-        </StageSection>
-      )}
+      </section>
     </div>
   );
 };
