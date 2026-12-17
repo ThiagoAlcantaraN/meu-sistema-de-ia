@@ -506,6 +506,7 @@ export const USER_STORIES: UserStory[] = [
     },
     aiTool: 'Claude Code',
     businessDriver: 'engajamento',
+    evidence: [commit('ac7fa2d'), file('src/modules/agent-tai/OwlAssistant.tsx', 'OwlAssistant.tsx')],
     completedAt: '2026-12-17',
   },
 
@@ -554,6 +555,7 @@ export const USER_STORIES: UserStory[] = [
     },
     aiTool: 'Claude Code',
     businessDriver: 'receita',
+    evidence: [commit('ac7fa2d'), file('src/modules/profile/profileData.ts', 'profileData.ts')],
     completedAt: '2026-12-17',
   },
 
