@@ -52,15 +52,28 @@ if [ -z "$CLIENT_ID" ]; then
 fi
 az ad sp show --id "$CLIENT_ID" -o none 2>/dev/null || az ad sp create --id "$CLIENT_ID" -o none
 
-SUBJECT="repo:${GH_REPO}:environment:${GH_ENVIRONMENT}"
-if ! az ad app federated-credential list --id "$CLIENT_ID" --query "[?subject=='${SUBJECT}']" -o tsv | grep -q .; then
-  az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
-    \"name\": \"github-${GH_ENVIRONMENT}\",
-    \"issuer\": \"https://token.actions.githubusercontent.com\",
-    \"subject\": \"${SUBJECT}\",
-    \"audiences\": [\"api://AzureADTokenExchange\"]
-  }"
-fi
+# O GitHub pode emitir o "sub" do token OIDC em dois formatos:
+#   legado:     repo:<owner>/<repo>:environment:<env>
+#   imutável:   repo:<owner>@<owner_id>/<repo>@<repo_id>:environment:<env>
+# Registra os dois para funcionar em qualquer um.
+GH_OWNER="${GH_REPO%%/*}"; GH_REPO_NAME="${GH_REPO#*/}"
+GH_OWNER_ID="$(gh api "repos/${GH_REPO}" -q .owner.id)"
+GH_REPO_ID="$(gh api "repos/${GH_REPO}" -q .id)"
+add_federated_credential() {
+  local name="$1" subject="$2"
+  if ! az ad app federated-credential list --id "$CLIENT_ID" --query "[?subject=='${subject}'].name" -o tsv | grep -q .; then
+    az ad app federated-credential create --id "$CLIENT_ID" -o none --parameters "{
+      \"name\": \"${name}\",
+      \"issuer\": \"https://token.actions.githubusercontent.com\",
+      \"subject\": \"${subject}\",
+      \"audiences\": [\"api://AzureADTokenExchange\"]
+    }"
+  fi
+}
+add_federated_credential "github-${GH_ENVIRONMENT}" \
+  "repo:${GH_REPO}:environment:${GH_ENVIRONMENT}"
+add_federated_credential "github-${GH_ENVIRONMENT}-ids" \
+  "repo:${GH_OWNER}@${GH_OWNER_ID}/${GH_REPO_NAME}@${GH_REPO_ID}:environment:${GH_ENVIRONMENT}"
 
 # Permissão mínima: Website Contributor apenas no Web App (não na assinatura inteira).
 WEBAPP_ID="$(az webapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query id -o tsv)"
