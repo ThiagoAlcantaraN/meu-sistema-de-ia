@@ -711,7 +711,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Criou a migração de versões, o filtro dos marcados na busca e nos Evals, a rota de marcar/desmarcar e a grid na etapa Documento.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('db/migrations/003_document_versions.sql', '003_document_versions.sql'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
+    evidence: [commit('314b0e9'), file('db/migrations/003_document_versions.sql', '003_document_versions.sql'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
     completedAt: '2026-12-17',
   },
 
