@@ -603,6 +603,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou embeddings locais, BM25, fusão RRF, a rota /api/rerank com a Cohere e as telas de cada etapa.',
     },
     aiTool: 'Claude Code',
+    evidence: [commit('7ad4e18'), file('server/routes/rerank.ts', 'rerank.ts'), file('src/modules/rag/engine/hybridSearch.ts', 'hybridSearch.ts')],
     completedAt: '2026-12-17',
   },
 
