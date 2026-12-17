@@ -1,17 +1,18 @@
 import React, { useEffect } from 'react';
 import { CheckCircle2, Circle, ExternalLink, Sparkles, User, X } from 'lucide-react';
 import { RELEASES } from '../../../shared/specdrive/backlog';
-import { epicOf, featureOf } from '../../../shared/specdrive/metrics';
-import type { UserStory } from '../../../shared/specdrive/types';
+import { STATUS_COLUMNS, epicOf, featureOf } from '../../../shared/specdrive/metrics';
+import type { SpecStatus, UserStory } from '../../../shared/specdrive/types';
 import { DRIVER_STYLES, EPIC_STYLES, PRIORITY_STYLES, STATUS_STYLES } from './specStyles';
 
 interface StoryDetailModalProps {
   story: UserStory;
   onClose: () => void;
+  onMoveStory: (storyId: string, status: SpecStatus) => void;
 }
 
 /** Detalhe completo de uma história: narrativa, critérios, divisão Eu × IA e evidências. */
-export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClose }) => {
+export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClose, onMoveStory }) => {
   const epic = epicOf(story);
   const feature = featureOf(story);
   const release = RELEASES.find((r) => r.id === epic.releaseId);
@@ -85,6 +86,29 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
                 Entregue em {new Date(`${story.completedAt}T12:00:00`).toLocaleDateString('pt-BR')}
               </span>
             )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mover para a coluna">
+            <span className="mr-1 text-[11px] font-medium text-slate-500">Mover para:</span>
+            {STATUS_COLUMNS.map((column) => {
+              const current = column.id === story.status;
+              return (
+                <button
+                  key={column.id}
+                  type="button"
+                  disabled={current}
+                  aria-pressed={current}
+                  onClick={() => onMoveStory(story.id, column.id)}
+                  className={`rounded-md px-2 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                    current
+                      ? 'cursor-default bg-slate-900 text-white ring-slate-900'
+                      : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-400'
+                  }`}
+                >
+                  {column.label}
+                </button>
+              );
+            })}
           </div>
 
           <section className="rounded-lg border border-slate-200 bg-slate-50 p-4 leading-relaxed text-slate-800">

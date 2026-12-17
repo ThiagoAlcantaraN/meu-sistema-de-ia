@@ -9,6 +9,7 @@ import {
   Network,
 } from 'lucide-react';
 import { BACKLOG_SUMMARY } from '../../shared/specdrive/metrics';
+import { ProfileAvatar } from '../profile/ProfileAvatar';
 import type { AccessProfile, AppView } from '../../shared/types/domain';
 
 interface HomeViewProps {
@@ -107,14 +108,27 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div className="space-y-8">
       {/* Cabeçalho principal da Home */}
       <header className="border-b border-slate-200 pb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="space-y-1.5 max-w-2xl">
-          <div className="text-xs text-slate-500">Workspace / Home</div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
-            Meu sistema de IA
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-600">
-            Selecione um dos módulos abaixo para explorar o funcionamento técnico ao vivo ou utilize o botão flutuante do robô para conversar com TAI.
-          </p>
+        <div className="flex max-w-2xl items-start gap-4">
+          <button
+            type="button"
+            onClick={() => onSelectModule('profile')}
+            className="group flex shrink-0 flex-col items-center gap-1.5 rounded-xl p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            aria-label="Quem sou eu: abrir histórico profissional"
+          >
+            <span className="rounded-full p-[3px] bg-gradient-to-tr from-blue-600 via-sky-400 to-emerald-400 transition-transform group-hover:scale-105">
+              <ProfileAvatar size="md" />
+            </span>
+            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-blue-700">Quem sou eu</span>
+          </button>
+          <div className="space-y-1.5">
+            <div className="text-xs text-slate-500">Workspace / Home</div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">
+              Meu sistema de IA
+            </h1>
+            <p className="text-sm leading-relaxed text-slate-600">
+              Selecione um dos módulos abaixo para explorar o funcionamento técnico ao vivo ou utilize o botão flutuante do robô para conversar com TAI.
+            </p>
+          </div>
         </div>
 
         <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">

@@ -4,6 +4,7 @@ import { FineTuningModuleView } from '../modules/fine-tuning/FineTuningModuleVie
 import { FloatingRobotChat } from '../modules/agent-tai/FloatingRobotChat';
 import { HomeView } from '../modules/home/HomeView';
 import { McpModuleView } from '../modules/mcp/McpModuleView';
+import { ProfileView } from '../modules/profile/ProfileView';
 import { RagModuleView } from '../modules/rag/RagModuleView';
 import { ReadmeModuleView } from '../modules/readme/ReadmeModuleView';
 import { Sidebar } from './layout/Sidebar';
@@ -645,6 +646,10 @@ export default function App() {
 
           {activeView === 'tasks' && (
             <TaskManagementView onBackHome={() => setActiveView('home')} />
+          )}
+
+          {activeView === 'profile' && (
+            <ProfileView onBackHome={() => setActiveView('home')} onNavigate={setActiveView} />
           )}
         </div>
       </main>

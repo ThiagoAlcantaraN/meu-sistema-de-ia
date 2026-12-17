@@ -67,6 +67,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 │   ├── app/                      #   App.tsx (estado e navegação) e layout/Sidebar
 │   ├── modules/                  #   um diretório por módulo da aplicação
 │   │   ├── home/                 #     tela inicial
+│   │   ├── profile/              #     "Quem sou eu": foto e histórico profissional
 │   │   ├── agent-tai/            #     agente conversacional flutuante
 │   │   ├── readme/               #     documentação dentro da aplicação
 │   │   ├── architecture-specdrive/
@@ -74,6 +75,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 │   │   ├── rag/                  #     components/ · engine/ · data/
 │   │   ├── mcp/
 │   │   └── fine-tuning/
+│   ├── assets/                   #   imagens (foto de perfil)
 │   └── shared/                   #   código usado por vários módulos
 │       ├── types/domain.ts       #     contratos de domínio
 │       ├── rbac/accessControl.ts #     perfis e regras de acesso

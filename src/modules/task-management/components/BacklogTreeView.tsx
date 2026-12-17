@@ -15,7 +15,7 @@ export const BacklogTreeView: React.FC<BacklogTreeViewProps> = ({ epics, stories
   <div className="space-y-4">
     {epics.map((epic) => {
       const style = EPIC_STYLES[epic.color];
-      const progress = progressOf(storiesOfEpic(epic.id));
+      const progress = progressOf(storiesOfEpic(epic.id, stories));
       const features = FEATURES.filter((f) => f.epicId === epic.id);
       return (
         <section key={epic.id} className="overflow-hidden rounded-xl border border-slate-200 bg-white">

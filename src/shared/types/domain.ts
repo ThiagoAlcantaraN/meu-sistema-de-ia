@@ -6,6 +6,7 @@
 
 export type AppView =
   | 'home'
+  | 'profile'
   | 'readme'
   | 'architecture'
   | 'tasks'

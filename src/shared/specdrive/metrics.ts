@@ -21,9 +21,9 @@ export function epicOf(story: UserStory): Epic {
   return EPICS.find((e) => e.id === feature.epicId)!;
 }
 
-export function storiesOfEpic(epicId: string): UserStory[] {
+export function storiesOfEpic(epicId: string, stories: UserStory[] = USER_STORIES): UserStory[] {
   const featureIds = new Set(FEATURES.filter((f) => f.epicId === epicId).map((f) => f.id));
-  return USER_STORIES.filter((s) => featureIds.has(s.featureId));
+  return stories.filter((s) => featureIds.has(s.featureId));
 }
 
 export interface Progress {
@@ -47,14 +47,17 @@ export function progressOf(stories: UserStory[]): Progress {
   };
 }
 
-export function releaseStatus(releaseId: string): 'done' | 'current' | 'planned' {
+export function releaseStatus(
+  releaseId: string,
+  allStories: UserStory[] = USER_STORIES
+): 'done' | 'current' | 'planned' {
   const stories = EPICS.filter((e) => e.releaseId === releaseId).flatMap((e) =>
-    storiesOfEpic(e.id)
+    storiesOfEpic(e.id, allStories)
   );
   if (stories.length > 0 && stories.every((s) => s.status === 'done')) return 'done';
   const firstOpen = RELEASES.find((r) =>
     EPICS.filter((e) => e.releaseId === r.id)
-      .flatMap((e) => storiesOfEpic(e.id))
+      .flatMap((e) => storiesOfEpic(e.id, allStories))
       .some((s) => s.status !== 'done')
   );
   return firstOpen?.id === releaseId ? 'current' : 'planned';

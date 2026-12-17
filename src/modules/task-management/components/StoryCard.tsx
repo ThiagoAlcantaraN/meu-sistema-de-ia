@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link2, Sparkles, User } from 'lucide-react';
+import { GripVertical, Link2, Sparkles, User } from 'lucide-react';
 import { epicOf, featureOf } from '../../../shared/specdrive/metrics';
 import type { BusinessDriver, UserStory } from '../../../shared/specdrive/types';
 import { PrioritizeControl } from './PrioritizeControl';
@@ -9,14 +9,25 @@ interface StoryCardProps {
   story: UserStory;
   onOpen: (story: UserStory) => void;
   onChangeDriver: (storyId: string, driver: BusinessDriver | null) => void;
+  isDragging?: boolean;
+  onDragStart?: (event: React.DragEvent) => void;
+  onDragEnd?: () => void;
 }
 
 /**
  * Cartão de uma história de usuário no Kanban.
  * O cartão inteiro abre o detalhe; o botão "Priorizar" fica por cima e funciona
  * de forma independente. Cartões priorizados ganham a cor do objetivo de negócio.
+ * O cartão pode ser arrastado para outra coluna do Kanban.
  */
-export const StoryCard: React.FC<StoryCardProps> = ({ story, onOpen, onChangeDriver }) => {
+export const StoryCard: React.FC<StoryCardProps> = ({
+  story,
+  onOpen,
+  onChangeDriver,
+  isDragging = false,
+  onDragStart,
+  onDragEnd,
+}) => {
   const epic = epicOf(story);
   const feature = featureOf(story);
   const epicStyle = EPIC_STYLES[epic.color];
@@ -25,21 +36,43 @@ export const StoryCard: React.FC<StoryCardProps> = ({ story, onOpen, onChangeDri
 
   return (
     <article
-      className={`relative rounded-lg border p-3 shadow-sm transition hover:shadow ${
+      draggable={Boolean(onDragStart)}
+      onDragStart={onDragStart}
+      onDragEnd={onDragEnd}
+      className={`group relative rounded-lg border p-3 shadow-sm transition hover:shadow ${
+        onDragStart ? 'cursor-grab active:cursor-grabbing' : ''
+      } ${isDragging ? 'opacity-40' : ''} ${
         driverStyle ? driverStyle.card : 'border-slate-200 bg-white hover:border-slate-300'
       }`}
     >
-      {/* Área clicável do cartão inteiro (abre o detalhe da história) */}
-      <button
-        type="button"
+      {/* Área clicável do cartão inteiro (abre o detalhe da história).
+          É um div com role="button" e não um <button>: o Firefox não inicia o
+          arrastar a partir de um botão, e o cartão precisa ser arrastável. */}
+      <div
+        role="button"
+        tabIndex={0}
         onClick={() => onOpen(story)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            onOpen(story);
+          }
+        }}
         aria-label={`Abrir ${story.id}: ${story.title}`}
-        className="absolute inset-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        className="absolute inset-0 cursor-[inherit] rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
       />
 
       <div className="pointer-events-none relative">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-semibold text-slate-500">{story.id}</span>
+          <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold text-slate-500">
+            {onDragStart && (
+              <GripVertical
+                className="-ml-1 h-3.5 w-3.5 text-slate-300 transition-colors group-hover:text-slate-500"
+                aria-hidden="true"
+              />
+            )}
+            {story.id}
+          </span>
           <span
             className={`rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${epicStyle.badge}`}
             title={epic.title}

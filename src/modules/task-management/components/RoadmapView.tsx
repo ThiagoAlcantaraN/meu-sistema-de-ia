@@ -2,6 +2,7 @@ import React from 'react';
 import { CheckCircle2, CircleDot, Circle } from 'lucide-react';
 import { EPICS, RELEASES } from '../../../shared/specdrive/backlog';
 import { progressOf, releaseStatus, storiesOfEpic } from '../../../shared/specdrive/metrics';
+import type { UserStory } from '../../../shared/specdrive/types';
 import { EPIC_STYLES } from './specStyles';
 
 const RELEASE_BADGE = {
@@ -10,11 +11,15 @@ const RELEASE_BADGE = {
   planned: { label: 'Planejada', className: 'bg-slate-100 text-slate-600', Icon: Circle },
 } as const;
 
+interface RoadmapViewProps {
+  stories: UserStory[];
+}
+
 /** Roadmap por release: o que cada marco entrega e o progresso dos épicos. */
-export const RoadmapView: React.FC = () => (
+export const RoadmapView: React.FC<RoadmapViewProps> = ({ stories }) => (
   <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
     {RELEASES.map((release) => {
-      const status = releaseStatus(release.id);
+      const status = releaseStatus(release.id, stories);
       const badge = RELEASE_BADGE[status];
       const epics = EPICS.filter((e) => e.releaseId === release.id);
       return (
@@ -36,7 +41,7 @@ export const RoadmapView: React.FC = () => (
 
           <div className="mt-4 space-y-3 border-t border-slate-100 pt-3">
             {epics.map((epic) => {
-              const progress = progressOf(storiesOfEpic(epic.id));
+              const progress = progressOf(storiesOfEpic(epic.id, stories));
               const style = EPIC_STYLES[epic.color];
               return (
                 <div key={epic.id}>

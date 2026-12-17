@@ -1,8 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Columns3, Flag, ListTree, Map as MapIcon, Sparkles, User } from 'lucide-react';
 import { EPICS, FEATURES, RELEASES, USER_STORIES } from '../../shared/specdrive/backlog';
-import { BACKLOG_SUMMARY, releaseStatus } from '../../shared/specdrive/metrics';
-import type { BusinessDriver, UserStory } from '../../shared/specdrive/types';
+import { progressOf, releaseStatus } from '../../shared/specdrive/metrics';
+import type { BusinessDriver, SpecStatus, UserStory } from '../../shared/specdrive/types';
 import { BacklogTreeView } from './components/BacklogTreeView';
 import { KanbanBoard } from './components/KanbanBoard';
 import { RoadmapView } from './components/RoadmapView';
@@ -32,19 +32,32 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
   const [openStoryId, setOpenStoryId] = useState<string | null>(null);
   // Priorizações feitas nesta sessão; sem alteração, vale o que está no backlog.
   const [driverOverrides, setDriverOverrides] = useState<Record<string, BusinessDriver | null>>({});
+  // Movimentações feitas nesta sessão (arrastar entre colunas ou "Mover para").
+  const [statusOverrides, setStatusOverrides] = useState<Record<string, SpecStatus>>({});
 
   const stories = useMemo(
     () =>
-      USER_STORIES.map((story) =>
-        story.id in driverOverrides
-          ? { ...story, businessDriver: driverOverrides[story.id] ?? undefined }
-          : story
-      ),
-    [driverOverrides]
+      USER_STORIES.map((story) => ({
+        ...story,
+        status: statusOverrides[story.id] ?? story.status,
+        businessDriver:
+          story.id in driverOverrides ? driverOverrides[story.id] ?? undefined : story.businessDriver,
+      })),
+    [driverOverrides, statusOverrides]
   );
 
   const handleChangeDriver = (storyId: string, driver: BusinessDriver | null) =>
     setDriverOverrides((prev) => ({ ...prev, [storyId]: driver }));
+
+  const handleMoveStory = (storyId: string, status: SpecStatus) =>
+    setStatusOverrides((prev) => ({ ...prev, [storyId]: status }));
+
+  const hasSessionChanges =
+    Object.keys(statusOverrides).length > 0 || Object.keys(driverOverrides).length > 0;
+  const resetSessionChanges = () => {
+    setStatusOverrides({});
+    setDriverOverrides({});
+  };
 
   const filteredStories = useMemo(() => {
     if (epicFilter === 'all') return stories;
@@ -56,13 +69,14 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
   const openStoryById = (story: UserStory) => setOpenStoryId(story.id);
 
   const filteredEpics = epicFilter === 'all' ? EPICS : EPICS.filter((e) => e.id === epicFilter);
-  const releasesDone = RELEASES.filter((r) => releaseStatus(r.id) === 'done').length;
+  const releasesDone = RELEASES.filter((r) => releaseStatus(r.id, stories) === 'done').length;
+  const progress = progressOf(stories);
 
   const metrics = [
-    { label: 'Épicos', value: String(BACKLOG_SUMMARY.epics) },
-    { label: 'Features', value: String(BACKLOG_SUMMARY.features) },
-    { label: 'Histórias', value: `${BACKLOG_SUMMARY.done}/${BACKLOG_SUMMARY.stories}`, hint: 'concluídas' },
-    { label: 'Story points', value: `${BACKLOG_SUMMARY.donePoints}/${BACKLOG_SUMMARY.points}`, hint: 'entregues' },
+    { label: 'Épicos', value: String(EPICS.length) },
+    { label: 'Features', value: String(FEATURES.length) },
+    { label: 'Histórias', value: `${progress.done}/${progress.total}`, hint: 'concluídas' },
+    { label: 'Story points', value: `${progress.donePoints}/${progress.points}`, hint: 'entregues' },
     { label: 'Releases', value: `${releasesDone}/${RELEASES.length}`, hint: 'concluídas' },
   ];
 
@@ -210,15 +224,41 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
               })}
             </div>
           </div>
-          <KanbanBoard stories={filteredStories} onOpenStory={openStoryById} onChangeDriver={handleChangeDriver} />
+          <div className="flex flex-col gap-1 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Arraste os cartões entre as colunas, ou abra um cartão e use "Mover para". As mudanças valem
+              para esta visita e voltam ao histórico real ao recarregar.
+            </span>
+            {hasSessionChanges && (
+              <button
+                type="button"
+                onClick={resetSessionChanges}
+                className="self-start rounded-md px-2 py-1 font-medium text-blue-700 hover:bg-blue-50 sm:self-auto"
+              >
+                Restaurar quadro original
+              </button>
+            )}
+          </div>
+          <KanbanBoard
+            stories={filteredStories}
+            onOpenStory={openStoryById}
+            onChangeDriver={handleChangeDriver}
+            onMoveStory={handleMoveStory}
+          />
         </>
       )}
-      {tab === 'roadmap' && <RoadmapView />}
+      {tab === 'roadmap' && <RoadmapView stories={stories} />}
       {tab === 'structure' && (
         <BacklogTreeView epics={filteredEpics} stories={filteredStories} onOpenStory={openStoryById} />
       )}
 
-      {openStory && <StoryDetailModal story={openStory} onClose={() => setOpenStoryId(null)} />}
+      {openStory && (
+        <StoryDetailModal
+          story={openStory}
+          onClose={() => setOpenStoryId(null)}
+          onMoveStory={handleMoveStory}
+        />
+      )}
     </div>
   );
 };

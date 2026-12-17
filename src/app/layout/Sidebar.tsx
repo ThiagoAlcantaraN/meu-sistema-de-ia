@@ -8,6 +8,7 @@ import {
   Layers,
   Network,
 } from 'lucide-react';
+import { ProfileAvatar } from '../../modules/profile/ProfileAvatar';
 import { ACCESS_PROFILES } from '../../shared/rbac/accessControl';
 import type { AccessProfile, AppView, DocumentRecord } from '../../shared/types/domain';
 
@@ -89,6 +90,32 @@ export const Sidebar: React.FC<SidebarProps> = ({
             className="text-base font-bold tracking-tight text-slate-900 whitespace-nowrap hover:text-blue-700 transition-colors"
           >
             Meu sistema de IA
+          </button>
+        </div>
+
+        {/* Atalho "Quem sou eu" com a foto de perfil */}
+        <div className="px-3 pt-3">
+          <button
+            type="button"
+            onClick={() => onSelectView('profile')}
+            aria-current={activeView === 'profile' ? 'page' : undefined}
+            className={`group flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${
+              activeView === 'profile'
+                ? 'border-slate-900 bg-slate-900 text-white'
+                : 'border-slate-200 bg-slate-50 hover:border-slate-400 hover:bg-white'
+            }`}
+          >
+            <ProfileAvatar size="sm" className="ring-blue-100 group-hover:ring-blue-200" />
+            <div className="min-w-0">
+              <div className="text-sm font-semibold leading-snug">Quem sou eu</div>
+              <div
+                className={`truncate text-xs leading-tight ${
+                  activeView === 'profile' ? 'text-slate-300' : 'text-slate-500'
+                }`}
+              >
+                Histórico profissional
+              </div>
+            </div>
           </button>
         </div>
 

@@ -5,7 +5,7 @@
 | Arquivo | Papel |
 | --- | --- |
 | `TaskManagementView.tsx` | Página: indicadores, divisão de trabalho, abas e filtro por épico. |
-| `components/KanbanBoard.tsx` | Colunas Backlog, A fazer, Em andamento e Concluído. |
+| `components/KanbanBoard.tsx` | Colunas Backlog, A fazer, Em andamento e Concluído, com arrastar e soltar entre elas. |
 | `components/StoryCard.tsx` | Cartão da história: épico, feature, prioridade, pontos, evidências e cor da priorização. |
 | `components/PrioritizeControl.tsx` | Botão **Priorizar** do cartão, com o menu Receita / Redução de despesa / Engajamento. |
 | `components/StoryDetailModal.tsx` | Detalhe: Como/Quero/Para, critérios de aceite, divisão Eu × IA e links das entregas. |
@@ -13,6 +13,8 @@
 | `components/BacklogTreeView.tsx` | Visão hierárquica Épico → Feature → História. |
 
 **Priorização por objetivo de negócio:** cada cartão pode ser priorizado como **#Receita** (fundo verde), **#ReduçãoDespesa** (fundo azul) ou **#Engajamento** (fundo laranja). Os exemplos vêm do campo `businessDriver` no backlog; mudanças feitas na tela valem para a sessão e voltam aos exemplos ao recarregar.
+
+**Mover cartões:** os cartões podem ser arrastados entre as colunas (HTML5 drag and drop). No detalhe da história há também **Mover para**, que funciona no celular e pelo teclado. Indicadores e roadmap acompanham a movimentação, e **Restaurar quadro original** desfaz tudo.
 
 **De onde vêm os dados:** [`src/shared/specdrive/backlog.ts`](../../shared/specdrive/backlog.ts). O modelo fica em `types.ts` e os indicadores em `metrics.ts`, na mesma pasta. Eles ficam em `shared` porque a tela de Arquitetura também usa o backlog.
 
