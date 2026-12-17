@@ -509,6 +509,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('ac7fa2d'), file('src/modules/agent-tai/OwlAssistant.tsx', 'OwlAssistant.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-23',
+    featureId: 'FT-03.4',
+    title: 'Ver o andamento de cada release no roadmap',
+    asA: 'Product Owner',
+    iWant: 'ver, dentro de cada item do roadmap, as histórias dele em cada fase do Kanban',
+    soThat: 'eu mostre o que já foi entregue e o que falta em cada marco, numa tela só',
+    acceptanceCriteria: [
+      'Roadmap é a primeira aba da Gestão de tarefas',
+      'Cada release tem um mini-Kanban (Backlog, A fazer, Em andamento, Concluído) com cartões compactos',
+      'Clicar num cartão abre o detalhe da história',
+      'O filtro por épico também vale para o roadmap',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Tive a ideia de mostrar o Kanban dentro de cada item do roadmap e de colocar o Roadmap como primeira aba.',
+      ai: 'Redesenhou o roadmap como linha do tempo com um mini-Kanban por release.',
+    },
+    aiTool: 'Claude Code',
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

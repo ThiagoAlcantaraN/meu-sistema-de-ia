@@ -67,7 +67,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       id: 'tasks',
       index: '03',
       title: 'Gestão de tarefas',
-      subtitle: 'Kanban SpecDrive e Roadmap do Produto',
+      subtitle: 'Roadmap do Produto e Kanban SpecDrive',
       description:
         'O backlog real deste projeto: épicos, features e histórias, divisão de trabalho entre mim e a IA e evidência de cada entrega.',
       meta: `${BACKLOG_SUMMARY.done}/${BACKLOG_SUMMARY.stories} histórias concluídas`,

@@ -16,7 +16,7 @@ Plataforma modular de demonstração técnica para análise documental com Agent
 
 - **Readme**: Visão inicial de documentação, estrutura do código e roteiro de apresentação ao vivo.
 - **Arquitetura/SpecDrive**: Decisão arquitetural (monólito modular) com alternativas e trade-offs, stack por camada, método SpecDrive, pipeline de IA, matriz RBAC e trilha de auditoria.
-- **Gestão de tarefas**: Kanban e roadmap do backlog real do projeto, organizado em épicos, features e histórias, com a divisão de trabalho entre mim e a IA.
+- **Gestão de tarefas**: roadmap (com um mini-Kanban por release) e Kanban do backlog real do projeto, organizado em épicos, features e histórias, com a divisão de trabalho entre mim e a IA.
 - **RAG**: Upload e ingestão documental, conversão para Markdown, geração de chunks com overlap e chat fundamentado com citações rastreáveis.
 - **MCP**: Catálogo de ferramentas corporativas via Model Context Protocol, contratos JSON Schema e simulação de permissões.
 - **Fine-tuning**: Curadoria de exemplos JSONL, parâmetros LoRA/SFT, sanitização prévia de PII e comparativo de saída estruturada.
@@ -35,7 +35,7 @@ Cada módulo da tela tem sua própria pasta em \`src/modules/\`, com tela, regra
 ## 3. Roteiro Sugerido para Demonstração ao Vivo
 
 1. Abra **Arquitetura/SpecDrive** para explicar a decisão pelo monólito modular, a stack e o método SpecDrive.
-2. Em **Gestão de tarefas**, mostre o Kanban e o roadmap: cada história com critérios de aceite, divisão Eu × IA e o commit que a entregou.
+2. Em **Gestão de tarefas**, mostre o roadmap, com as histórias de cada release em cada fase, e o Kanban: cada história com critérios de aceite, divisão Eu × IA e o commit que a entregou.
 3. Clique na **coruja (TAI)** no canto inferior direito (ela pode ser arrastada para qualquer lugar) e envie *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
 4. Acesse **RAG** para inspecionar o documento convertido em Markdown, ajustar \`chunkSize\` e \`overlap\` em tempo real e validar citações por chunk.`;
 

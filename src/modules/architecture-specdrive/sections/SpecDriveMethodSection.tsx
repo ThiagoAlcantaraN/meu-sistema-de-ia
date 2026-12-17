@@ -105,7 +105,7 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
         className="group flex w-full flex-col gap-2 rounded-lg border border-blue-200 bg-blue-50 px-5 py-4 text-left transition-colors hover:border-blue-300 hover:bg-blue-100/70 sm:flex-row sm:items-center sm:justify-between"
       >
         <div>
-          <div className="text-sm font-semibold text-blue-900">Ver todas as especificações no Kanban</div>
+          <div className="text-sm font-semibold text-blue-900">Ver todas as especificações no Roadmap e no Kanban</div>
           <div className="text-xs text-blue-800/80">
             {BACKLOG_SUMMARY.epics} épicos · {BACKLOG_SUMMARY.features} features · {BACKLOG_SUMMARY.stories} histórias ·{' '}
             {BACKLOG_SUMMARY.done} concluídas, com roadmap por release

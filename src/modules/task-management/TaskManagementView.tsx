@@ -16,18 +16,18 @@ interface TaskManagementViewProps {
 type BoardTab = 'kanban' | 'roadmap' | 'structure';
 
 const TABS: { id: BoardTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
-  { id: 'kanban', label: 'Kanban', icon: Columns3 },
   { id: 'roadmap', label: 'Roadmap', icon: MapIcon },
+  { id: 'kanban', label: 'Kanban', icon: Columns3 },
   { id: 'structure', label: 'Épico → Feature → História', icon: ListTree },
 ];
 
 /**
  * Gestão de tarefas: o backlog SpecDrive real deste projeto, em três visões
- * (Kanban, Roadmap e estrutura hierárquica). Os dados vêm de
+ * (Roadmap com mini-Kanban por release, Kanban e estrutura hierárquica). Os dados vêm de
  * src/shared/specdrive/backlog.ts.
  */
 export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHome }) => {
-  const [tab, setTab] = useState<BoardTab>('kanban');
+  const [tab, setTab] = useState<BoardTab>('roadmap');
   const [epicFilter, setEpicFilter] = useState<string>('all');
   const [openStoryId, setOpenStoryId] = useState<string | null>(null);
   // Priorizações feitas nesta sessão; sem alteração, vale o que está no backlog.
@@ -97,7 +97,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
           <span>Gestão de tarefas</span>
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-          Gestão de tarefas — Kanban SpecDrive e Roadmap do Produto
+          Gestão de tarefas — Roadmap do Produto e Kanban SpecDrive
         </h1>
         <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-600">
           Este é o backlog real deste projeto: como ele foi idealizado, dividido em épicos, features e
@@ -165,33 +165,31 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
           ))}
         </div>
 
-        {tab !== 'roadmap' && (
-          <div className="flex flex-wrap gap-1.5" aria-label="Filtrar por épico">
+        <div className="flex flex-wrap gap-1.5" aria-label="Filtrar por épico">
+          <button
+            type="button"
+            onClick={() => setEpicFilter('all')}
+            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+              epicFilter === 'all' ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
+            }`}
+          >
+            Todos os épicos
+          </button>
+          {EPICS.map((epic) => (
             <button
+              key={epic.id}
               type="button"
-              onClick={() => setEpicFilter('all')}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
-                epicFilter === 'all' ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
+              onClick={() => setEpicFilter(epic.id)}
+              title={epic.title}
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                epicFilter === epic.id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
               }`}
             >
-              Todos os épicos
+              <span className={`h-2 w-2 rounded-full ${EPIC_STYLES[epic.color].dot}`} aria-hidden="true" />
+              {epic.id}
             </button>
-            {EPICS.map((epic) => (
-              <button
-                key={epic.id}
-                type="button"
-                onClick={() => setEpicFilter(epic.id)}
-                title={epic.title}
-                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
-                  epicFilter === epic.id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
-                }`}
-              >
-                <span className={`h-2 w-2 rounded-full ${EPIC_STYLES[epic.color].dot}`} aria-hidden="true" />
-                {epic.id}
-              </button>
-            ))}
-          </div>
-        )}
+          ))}
+        </div>
       </div>
 
       {tab === 'kanban' && (
@@ -247,7 +245,31 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
           />
         </>
       )}
-      {tab === 'roadmap' && <RoadmapView stories={stories} />}
+      {tab === 'roadmap' && (
+        <>
+          <div className="flex flex-col gap-1 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+            <span>
+              Cada release mostra as histórias dela em cada fase. Clique num cartão para ver o detalhe e mudar o
+              status em "Mover para".
+            </span>
+            {hasSessionChanges && (
+              <button
+                type="button"
+                onClick={resetSessionChanges}
+                className="self-start rounded-md px-2 py-1 font-medium text-blue-700 hover:bg-blue-50 sm:self-auto"
+              >
+                Restaurar quadro original
+              </button>
+            )}
+          </div>
+          <RoadmapView
+            epics={filteredEpics}
+            stories={filteredStories}
+            allStories={stories}
+            onOpenStory={openStoryById}
+          />
+        </>
+      )}
       {tab === 'structure' && (
         <BacklogTreeView epics={filteredEpics} stories={filteredStories} onOpenStory={openStoryById} />
       )}

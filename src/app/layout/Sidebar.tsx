@@ -48,7 +48,7 @@ const NAV_ITEMS: Array<{
   {
     id: 'tasks',
     label: 'Gestão de tarefas',
-    description: 'Kanban e roadmap',
+    description: 'Roadmap e Kanban',
     icon: CheckSquare,
   },
   {

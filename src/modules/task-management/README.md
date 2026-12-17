@@ -1,4 +1,4 @@
-# Gestão de tarefas: Kanban SpecDrive
+# Gestão de tarefas: Roadmap e Kanban SpecDrive
 
 **O que demonstra:** a gestão de produto por trás do sistema. É o backlog **real** deste projeto, organizado como um PO organizaria: releases → épicos → features → histórias de usuário, com critérios de aceite, prioridade MoSCoW e estimativa em story points. Cada história mostra o que foi feito por mim (produto e decisões) e o que foi feito pela IA (implementação assistida), com o commit que a entregou.
 
@@ -9,7 +9,7 @@
 | `components/StoryCard.tsx` | Cartão da história: épico, feature, prioridade, pontos, evidências e cor da priorização. |
 | `components/PrioritizeControl.tsx` | Botão **Priorizar** do cartão, com o menu Receita / Redução de despesa / Engajamento. |
 | `components/StoryDetailModal.tsx` | Detalhe: Como/Quero/Para, critérios de aceite, divisão Eu × IA e links das entregas. |
-| `components/RoadmapView.tsx` | Roadmap por release com o progresso de cada épico. |
+| `components/RoadmapView.tsx` | Primeira aba. Roadmap por release em linha do tempo: objetivo, progresso dos épicos e um mini-Kanban com as histórias da release em cada fase. |
 | `components/BacklogTreeView.tsx` | Visão hierárquica Épico → Feature → História. |
 
 **Priorização por objetivo de negócio:** cada cartão pode ser priorizado como **#Receita** (fundo verde), **#ReduçãoDespesa** (fundo azul) ou **#Engajamento** (fundo laranja). Os exemplos vêm do campo `businessDriver` no backlog; mudanças feitas na tela valem para a sessão e voltam aos exemplos ao recarregar.
