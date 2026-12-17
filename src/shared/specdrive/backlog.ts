@@ -686,7 +686,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Criou a rota /api/rag/ask, a nota mínima do rerank, as citações por fonte e ligou o chat e a TAI à busca no banco.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/routes/rag.ts', 'rag.ts'), file('server/ai/answer.ts', 'answer.ts'), file('src/modules/rag/engine/agentConnector.ts', 'agentConnector.ts')],
+    evidence: [commit('10e4124'), file('server/routes/rag.ts', 'rag.ts'), file('server/ai/answer.ts', 'answer.ts'), file('src/modules/rag/engine/agentConnector.ts', 'agentConnector.ts')],
     completedAt: '2026-12-17',
   },
 
