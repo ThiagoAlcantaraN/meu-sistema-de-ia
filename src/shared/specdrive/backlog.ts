@@ -631,6 +631,7 @@ export const USER_STORIES: UserStory[] = [
     },
     aiTool: 'Claude Code',
     evidence: [
+      commit('d7f535e'),
       folder('db/migrations', 'db/migrations'),
       file('server/rag/search.ts', 'search.ts'),
       file('server/rag/ingest.ts', 'ingest.ts'),
@@ -660,7 +661,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Montou o conjunto de avaliação, as tabelas de rodadas, o cálculo de Hit@k e MRR por etapa, o gráfico de comparação e o histórico por commit.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/evals.ts', 'evals.ts'), file('src/modules/rag/components/pipeline/EvalsStage.tsx', 'EvalsStage.tsx')],
+    evidence: [commit('d7f535e'), file('server/rag/evals.ts', 'evals.ts'), file('src/modules/rag/components/pipeline/EvalsStage.tsx', 'EvalsStage.tsx')],
     completedAt: '2026-12-17',
   },
 
