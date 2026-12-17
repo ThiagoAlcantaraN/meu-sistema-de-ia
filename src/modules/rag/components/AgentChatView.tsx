@@ -136,7 +136,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
         {usesDatabase ? (
           <div className="flex flex-wrap items-center gap-2 text-slate-600 min-w-0">
             <Database className="h-3.5 w-3.5 text-emerald-600" />
-            <span className="font-medium text-slate-900">Todos os documentos do banco vetorial</span>
+            <span className="font-medium text-slate-900">Documentos marcados para consulta</span>
             <span aria-hidden="true">·</span>
             <span>busca híbrida no Postgres (pgvector) + rerank Cohere + Claude</span>
           </div>

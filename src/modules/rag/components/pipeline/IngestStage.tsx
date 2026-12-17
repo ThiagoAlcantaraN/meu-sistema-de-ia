@@ -23,6 +23,7 @@ interface IngestStageProps {
   onUpload: (payload: UploadPayload) => void;
   onIndexSamples: () => void;
   onRemove: (id: string) => void;
+  onToggleActive: (id: string, active: boolean) => void;
 }
 
 /** Por que escolher cada formato de saída do parse. */
@@ -91,6 +92,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   onUpload,
   onIndexSamples,
   onRemove,
+  onToggleActive,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [showPaste, setShowPaste] = useState(false);
@@ -106,6 +108,16 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   const displayMarkdown = useMemo(() => (doc ? stripRbacCommentsForDisplay(doc.parsed_markdown) : ''), [doc]);
   const output = parseFormat === 'json' ? parsedJson : (doc?.parsed_markdown ?? '');
   const disabled = !ready || busy;
+  const activeCount = documents.filter((d) => d.active).length;
+  // Maior versão de cada nome de arquivo: as outras aparecem como "anterior".
+  const latestVersion = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const d of documents) {
+      const key = d.file_name.toLowerCase();
+      map.set(key, Math.max(map.get(key) ?? 0, d.version));
+    }
+    return map;
+  }, [documents]);
 
   const send = (payload: Omit<UploadPayload, 'defaultProfile' | 'chunkSize' | 'chunkOverlap'>) =>
     onUpload({ ...payload, defaultProfile: uploadProfile, chunkSize: DEFAULT_CHUNK_SIZE, chunkOverlap: DEFAULT_CHUNK_OVERLAP });
@@ -289,7 +301,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
 
         {/* Documentos gravados no banco */}
         <div className="mt-4 border-t border-slate-100 pt-4">
-          <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
             <h3 className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
               <Database className="h-3.5 w-3.5" />
               Documentos no banco (rag.documents)
@@ -306,53 +318,121 @@ export const IngestStage: React.FC<IngestStageProps> = ({
               </button>
             )}
           </div>
+          <p className="mb-3 max-w-3xl text-[11px] leading-relaxed text-slate-500">
+            Marque em <strong className="font-medium text-slate-700">Consultar</strong> os documentos que o chat, a busca em
+            todos e os Evals usam. Enviar um arquivo com um nome que já existe cria uma{' '}
+            <strong className="font-medium text-slate-700">nova versão</strong>: ela entra na consulta e a anterior sai, mas
+            continua no banco para comparar ou voltar. Clique numa linha para ver o parse e os chunks dela.
+          </p>
           {documents.length === 0 ? (
             <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
-              {ready ? 'Nenhum documento indexado ainda. Envie um arquivo ou indexe os exemplos.' : 'Sem conexão com o banco.'}
+              {ready
+                ? 'Nenhum documento indexado ainda. Envie um arquivo ou indexe os exemplos. Sem documentos, o agente responde que não há o que consultar.'
+                : 'Sem conexão com o banco.'}
             </p>
           ) : (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-              {documents.map((d) => {
-                const selected = d.id === activeId;
-                return (
-                  <div
-                    key={d.id}
-                    className={`group relative flex items-start gap-2.5 rounded-lg border p-3 transition-colors ${
-                      selected ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                    }`}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => onSelectDocument(d.id)}
-                      aria-pressed={selected}
-                      aria-label={`Selecionar ${d.title}`}
-                      className="absolute inset-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                    />
-                    <FileText className={`pointer-events-none mt-0.5 h-4 w-4 shrink-0 ${selected ? 'text-blue-600' : 'text-slate-400'}`} />
-                    <span className="pointer-events-none min-w-0 flex-1">
-                      <span className="block truncate text-xs font-medium text-slate-900">{d.title}</span>
-                      <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-500">
-                        {d.file_name} · {(d.size_bytes / 1024).toFixed(1)} KB · {d.chunk_count} chunks ·{' '}
-                        {d.is_sample ? 'exemplo' : 'enviado'}
-                      </span>
-                    </span>
-                    {selected && <Check className="pointer-events-none h-4 w-4 shrink-0 text-blue-600" aria-label="Selecionado" />}
-                    {!d.is_sample && (
-                      <button
-                        type="button"
-                        onClick={() => onRemove(d.id)}
-                        disabled={busy}
-                        aria-label={`Remover ${d.title}`}
-                        title="Remover do banco"
-                        className="relative z-10 rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <>
+              <div className="overflow-x-auto rounded-lg border border-slate-200">
+                <table className="w-full min-w-[720px] text-left text-xs">
+                  <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                    <tr>
+                      <th scope="col" className="w-20 px-3 py-2 font-semibold">Consultar</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Documento</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Versão</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold">Chunks</th>
+                      <th scope="col" className="px-3 py-2 text-right font-semibold">Tamanho</th>
+                      <th scope="col" className="px-3 py-2 font-semibold">Enviado em</th>
+                      <th scope="col" className="w-16 px-3 py-2 text-right font-semibold">Ações</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {documents.map((d) => {
+                      const selected = d.id === activeId;
+                      const isLatest = d.version === latestVersion.get(d.file_name.toLowerCase());
+                      return (
+                        <tr
+                          key={d.id}
+                          onClick={() => onSelectDocument(d.id)}
+                          aria-selected={selected}
+                          className={`cursor-pointer transition-colors ${
+                            selected ? 'bg-blue-50/70' : d.active ? 'hover:bg-slate-50' : 'text-slate-500 hover:bg-slate-50'
+                          }`}
+                        >
+                          <td className="px-3 py-2" onClick={(e) => e.stopPropagation()}>
+                            <label className="inline-flex cursor-pointer items-center gap-1.5">
+                              <input
+                                type="checkbox"
+                                checked={d.active}
+                                disabled={disabled}
+                                onChange={(e) => onToggleActive(d.id, e.target.checked)}
+                                aria-label={`Usar ${d.title} v${d.version} na consulta`}
+                                className="h-3.5 w-3.5 accent-blue-600"
+                              />
+                              <span className={`text-[10px] font-medium ${d.active ? 'text-emerald-700' : 'text-slate-400'}`}>
+                                {d.active ? 'Sim' : 'Não'}
+                              </span>
+                            </label>
+                          </td>
+                          <td className="max-w-[320px] px-3 py-2">
+                            <span className="flex items-center gap-2">
+                              <FileText className={`h-4 w-4 shrink-0 ${selected ? 'text-blue-600' : 'text-slate-400'}`} />
+                              <span className="min-w-0">
+                                <span className="block truncate font-medium text-slate-900">{d.title}</span>
+                                <span className="block truncate font-mono text-[10px] text-slate-500">
+                                  {d.file_name}
+                                  {d.is_sample ? ' · exemplo' : ''}
+                                </span>
+                              </span>
+                            </span>
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2">
+                            <span className="font-mono text-[11px] text-slate-800">v{d.version}</span>
+                            <span
+                              className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                                isLatest ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-800'
+                              }`}
+                            >
+                              {isLatest ? 'atual' : 'anterior'}
+                            </span>
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono tabular-nums">{d.chunk_count}</td>
+                          <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums">
+                            {(d.size_bytes / 1024).toFixed(1)} KB
+                          </td>
+                          <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px]">
+                            {new Date(d.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
+                          </td>
+                          <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (window.confirm(`Excluir "${d.title}" (v${d.version}) e os ${d.chunk_count} chunks dele do banco? Não dá para desfazer.`)) {
+                                  onRemove(d.id);
+                                }
+                              }}
+                              disabled={disabled}
+                              aria-label={`Excluir ${d.title} v${d.version}`}
+                              title="Excluir do banco"
+                              className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <p
+                className={`mt-2 text-[11px] ${activeCount === 0 ? 'font-medium text-amber-700' : 'text-slate-500'}`}
+                role={activeCount === 0 ? 'alert' : undefined}
+              >
+                {activeCount === 0
+                  ? 'Nenhum documento marcado: o agente vai responder que não existem documentos para consultar.'
+                  : `${activeCount} de ${documents.length} documento(s) marcado(s) para consulta.`}
+              </p>
+            </>
           )}
         </div>
       </section>

@@ -99,6 +99,7 @@ async function snapshotConfig() {
   const { rows } = await pool!.query(
     `SELECT d.file_name, d.chunk_size, d.chunk_overlap, d.embedding_model, count(c.id)::int AS chunks
        FROM rag.documents d LEFT JOIN rag.chunks c ON c.document_id = d.id
+      WHERE d.active
       GROUP BY d.id ORDER BY d.file_name`
   );
   const cases = await pool!.query<{ n: string }>('SELECT count(*) AS n FROM rag.eval_cases');
@@ -122,10 +123,10 @@ async function executeRun(runId: string, cases: EvalCaseRow[]) {
   let leaks = 0;
   let skipped = 0;
 
-  // Texto normalizado de cada documento indexado. Um caso só é medido se a
+  // Texto normalizado de cada documento marcado para consulta. Um caso só é medido se a
   // evidência existe em algum documento; se existe no documento mas nenhum chunk
   // a contém inteira (o corte a partiu ao meio), conta como erro da pipeline.
-  const docs = await db.query<{ parsed_markdown: string }>('SELECT parsed_markdown FROM rag.documents');
+  const docs = await db.query<{ parsed_markdown: string }>('SELECT parsed_markdown FROM rag.documents WHERE active');
   const documentTexts = docs.rows.map((d) => normalizeText(d.parsed_markdown));
 
   // Uma chamada de embedding para todas as perguntas da rodada.

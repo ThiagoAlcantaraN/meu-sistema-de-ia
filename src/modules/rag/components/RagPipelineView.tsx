@@ -51,6 +51,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
   const [detail, setDetail] = useState<{ document: DocumentDetail; chunks: StoredChunk[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
   const [searchAll, setSearchAll] = useState(false);
@@ -95,6 +96,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label);
     setError(null);
+    setNotice(null);
     try {
       await action();
     } catch (e) {
@@ -106,8 +108,23 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
 
   const handleUpload = (payload: UploadPayload) =>
     run('Fazendo o parse, gerando os chunks e os embeddings…', async () => {
-      const { id } = await ragApi.upload(payload);
-      await refreshDocuments(id);
+      const result = await ragApi.upload(payload);
+      await refreshDocuments(result.id);
+      setStatus(await ragApi.status());
+      setNotice(
+        !result.created
+          ? `Esse conteúdo já estava no banco (${payload.fileName}, v${result.version}). Nada foi reindexado.`
+          : result.version > 1
+            ? `${payload.fileName} entrou como v${result.version}. A versão anterior saiu da consulta e continua no banco.`
+            : `${payload.fileName} indexado e marcado para consulta.`
+      );
+    });
+
+  const handleToggleActive = (id: string, active: boolean) =>
+    run(active ? 'Marcando para consulta…' : 'Tirando da consulta…', async () => {
+      await ragApi.setActive(id, active);
+      await refreshDocuments();
+      setStatus(await ragApi.status());
     });
 
   const handleIndexSamples = () =>
@@ -120,6 +137,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     run('Removendo o documento…', async () => {
       await ragApi.remove(id);
       await refreshDocuments();
+      setStatus(await ragApi.status());
     });
 
   const handleReindex = (params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) =>
@@ -157,12 +175,14 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
 
       <PipelineStepper stages={STAGES} activeId={stage} onSelect={setStage} />
 
-      {(busy || error) && (
+      {(busy || error || notice) && (
         <div
           role="status"
-          className={`rounded-lg px-4 py-2.5 text-xs ${busy ? 'bg-blue-50 text-blue-900' : 'bg-rose-50 text-rose-800'}`}
+          className={`rounded-lg px-4 py-2.5 text-xs ${
+            busy ? 'bg-blue-50 text-blue-900' : error ? 'bg-rose-50 text-rose-800' : 'bg-emerald-50 text-emerald-900'
+          }`}
         >
-          {busy ?? error}
+          {busy ?? error ?? notice}
         </div>
       )}
 
@@ -180,6 +200,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onUpload={handleUpload}
             onIndexSamples={handleIndexSamples}
             onRemove={handleRemove}
+            onToggleActive={handleToggleActive}
           />
         ) : stage === 'chunking' ? (
           <ChunkingStage

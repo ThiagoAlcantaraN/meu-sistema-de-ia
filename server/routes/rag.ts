@@ -7,6 +7,7 @@
  * POST   /api/rag/samples                    indexa os documentos de exemplo
  * GET    /api/rag/documents/:id              documento, parse e chunks
  * POST   /api/rag/documents/:id/reindex      refaz chunks e embeddings com novos parâmetros
+ * PATCH  /api/rag/documents/:id              marca ou desmarca o documento para consulta
  * DELETE /api/rag/documents/:id              remove o documento (e os chunks, em cascata)
  * GET    /api/rag/chunks/:id/embedding       vetor do chunk e os vizinhos mais próximos
  * POST   /api/rag/search                     busca híbrida + reranking
@@ -71,14 +72,18 @@ function fail(res: Response, error: unknown, context: string) {
 ragRouter.get('/rag/status', async (_req, res) => {
   let database: 'ok' | 'not-configured' | 'error' = pool ? 'ok' : 'not-configured';
   let documents = 0;
+  let activeDocuments = 0;
   let chunks = 0;
   let detail: string | undefined;
   if (pool) {
     try {
-      const { rows } = await pool.query<{ documents: string; chunks: string }>(
-        'SELECT (SELECT count(*) FROM rag.documents) AS documents, (SELECT count(*) FROM rag.chunks) AS chunks'
+      const { rows } = await pool.query<{ documents: string; active: string; chunks: string }>(
+        `SELECT (SELECT count(*) FROM rag.documents) AS documents,
+                (SELECT count(*) FROM rag.documents WHERE active) AS active,
+                (SELECT count(*) FROM rag.chunks) AS chunks`
       );
       documents = Number(rows[0].documents);
+      activeDocuments = Number(rows[0].active);
       chunks = Number(rows[0].chunks);
     } catch (error) {
       database = 'error';
@@ -94,6 +99,7 @@ ragRouter.get('/rag/status', async (_req, res) => {
     embeddingDimensions: config.embeddingDimensions,
     rerankModel: config.cohereRerankModel,
     documents,
+    activeDocuments,
     chunks,
     hybridSearchSql: HYBRID_SEARCH_SQL,
   });
@@ -105,11 +111,11 @@ ragRouter.get('/rag/documents', async (_req, res) => {
     const { rows } = await pool.query(`
       SELECT d.id, d.title, d.file_name, d.source_type, d.size_bytes, d.is_sample, d.created_at,
              d.chunk_size, d.chunk_overlap, d.default_access_profile, d.embedding_model,
-             count(c.id)::int AS chunk_count
+             d.version, d.active, count(c.id)::int AS chunk_count
         FROM rag.documents d
         LEFT JOIN rag.chunks c ON c.document_id = d.id
        GROUP BY d.id
-       ORDER BY d.is_sample DESC, d.created_at`);
+       ORDER BY lower(d.file_name), d.version DESC`);
     res.json({ documents: rows });
   } catch (error) {
     fail(res, error, 'GET /api/rag/documents');
@@ -212,12 +218,29 @@ ragRouter.post('/rag/documents/:id/reindex', writeLimit, async (req, res) => {
   }
 });
 
+ragRouter.patch('/rag/documents/:id', searchLimit, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
+  if (typeof req.body?.active !== 'boolean') return res.status(400).json({ error: 'Informe active: true ou false.' });
+  try {
+    const { rowCount } = await pool.query('UPDATE rag.documents SET active = $2, updated_at = now() WHERE id = $1', [
+      req.params.id,
+      req.body.active,
+    ]);
+    if (!rowCount) return res.status(404).json({ error: 'Documento não encontrado.' });
+    res.json({ id: req.params.id, active: req.body.active });
+  } catch (error) {
+    fail(res, error, 'PATCH /api/rag/documents/:id');
+  }
+});
+
 ragRouter.delete('/rag/documents/:id', writeLimit, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
   try {
-    const { rowCount } = await pool.query('DELETE FROM rag.documents WHERE id = $1 AND NOT is_sample', [req.params.id]);
-    if (!rowCount) return res.status(404).json({ error: 'Documento não encontrado (os exemplos não podem ser removidos).' });
+    // Os exemplos também podem ser removidos: o botão "Indexar os documentos de exemplo" os traz de volta.
+    const { rowCount } = await pool.query('DELETE FROM rag.documents WHERE id = $1', [req.params.id]);
+    if (!rowCount) return res.status(404).json({ error: 'Documento não encontrado.' });
     res.status(204).end();
   } catch (error) {
     fail(res, error, 'DELETE /api/rag/documents/:id');
@@ -378,6 +401,24 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
 
   try {
     const started = performance.now();
+    // Sem documento marcado para consulta, não há onde buscar: responde sem chamar a Cohere nem o Claude.
+    const base = await pool!.query<{ total: string; active: string }>(
+      'SELECT count(*) AS total, count(*) FILTER (WHERE active) AS active FROM rag.documents'
+    );
+    if (Number(base.rows[0].active) === 0) {
+      const none = Number(base.rows[0].total) === 0;
+      return res.json({
+        answer: none
+          ? 'Não existem documentos na base para consultar. Envie um documento na etapa **Documento** da Pipeline de RAG e pergunte de novo.'
+          : 'Não existem documentos marcados para consulta. Marque pelo menos um documento na lista da etapa **Documento** da Pipeline de RAG e pergunte de novo.',
+        model: null,
+        sources: [],
+        blockedByAccess: 0,
+        queryId: null,
+        noDocuments: true,
+        timingsMs: { embedding: 0, hybridSql: 0, rerank: 0, answer: 0, total: Math.round(performance.now() - started) },
+      });
+    }
     const search = await hybridSearch({ query: question, accessProfile, documentId: null, topN: 4 });
     const byId = new Map(search.hits.map((h) => [h.chunkId, h]));
     const documentIds = [...new Set(search.reranked.map((r) => byId.get(r.chunkId)!.documentId))];
@@ -424,7 +465,7 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
     let t = performance.now();
     const { answer, model } = await generateGroundedAnswer({
       question,
-      documentTitle: `${docById.size} documento(s) do banco vetorial`,
+      documentTitle: `${docById.size} documento(s) marcado(s) para consulta`,
       userProfile: accessProfile,
       history,
       chunks: sources.map((s) => ({

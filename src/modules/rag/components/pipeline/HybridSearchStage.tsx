@@ -141,7 +141,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
           </label>
           <label className="inline-flex items-center gap-1.5">
             <input type="radio" checked={searchAll} onChange={() => onChangeSearchAll(true)} />
-            Em todos os documentos
+            Em todos os marcados para consulta
           </label>
         </div>
 

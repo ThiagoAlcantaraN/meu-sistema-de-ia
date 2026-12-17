@@ -91,12 +91,23 @@ async function insertChunks(
   }
 }
 
-export async function ingestDocument(input: IngestInput): Promise<{ id: string; created: boolean }> {
+export interface IngestResult {
+  id: string;
+  created: boolean;
+  version: number;
+  /** Versões anteriores do mesmo arquivo que saíram da consulta. */
+  replaced: number;
+}
+
+export async function ingestDocument(input: IngestInput): Promise<IngestResult> {
   if (!pool) throw new Error('Banco não configurado.');
   const contentHash = crypto.createHash('sha256').update(input.rawContent).digest('hex');
 
-  const existing = await pool.query<{ id: string }>('SELECT id FROM rag.documents WHERE content_hash = $1', [contentHash]);
-  if (existing.rows[0]) return { id: existing.rows[0].id, created: false };
+  const existing = await pool.query<{ id: string; version: number }>(
+    'SELECT id, version FROM rag.documents WHERE content_hash = $1',
+    [contentHash]
+  );
+  if (existing.rows[0]) return { id: existing.rows[0].id, created: false, version: existing.rows[0].version, replaced: 0 };
 
   const id = crypto.randomUUID();
   const markdown = normalizeToMarkdown(input.rawContent, input.title, input.sourceType);
@@ -119,11 +130,21 @@ export async function ingestDocument(input: IngestInput): Promise<{ id: string; 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Mesmo nome de arquivo = nova versão: ela entra na consulta e as anteriores saem.
+    const previous = await client.query<{ version: number }>(
+      'SELECT version FROM rag.documents WHERE lower(file_name) = lower($1) FOR UPDATE',
+      [input.fileName]
+    );
+    const version = Math.max(0, ...previous.rows.map((r) => r.version)) + 1;
+    const replaced = await client.query(
+      'UPDATE rag.documents SET active = false, updated_at = now() WHERE lower(file_name) = lower($1) AND active',
+      [input.fileName]
+    );
     await client.query(
       `INSERT INTO rag.documents
          (id, title, file_name, source_type, content_hash, size_bytes, raw_content, parsed_markdown,
-          parsed_json, default_access_profile, chunk_size, chunk_overlap, embedding_model, is_sample)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+          parsed_json, default_access_profile, chunk_size, chunk_overlap, embedding_model, is_sample, version)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
       [
         id,
         input.title,
@@ -139,11 +160,12 @@ export async function ingestDocument(input: IngestInput): Promise<{ id: string; 
         input.chunkOverlap,
         config.cohereEmbedModel,
         Boolean(input.isSample),
+        version,
       ]
     );
     await insertChunks(client, id, generated);
     await client.query('COMMIT');
-    return { id, created: true };
+    return { id, created: true, version, replaced: replaced.rowCount ?? 0 };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

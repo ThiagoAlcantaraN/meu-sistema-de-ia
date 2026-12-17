@@ -13,6 +13,8 @@ export interface RagStatus {
   embeddingDimensions: number;
   rerankModel: string;
   documents: number;
+  /** Documentos marcados para consulta (chat, busca em todos e Evals). */
+  activeDocuments: number;
   chunks: number;
   hybridSearchSql: string;
 }
@@ -31,6 +33,10 @@ export interface DocumentSummary {
   chunk_overlap: number;
   default_access_profile: AccessProfile;
   embedding_model: string;
+  /** Versão dentro do mesmo nome de arquivo (1, 2, 3...). */
+  version: number;
+  /** Entra na consulta do chat, da busca em todos e dos Evals. */
+  active: boolean;
   chunk_count: number;
 }
 
@@ -176,7 +182,10 @@ export const ragApi = {
   status: () => request<RagStatus>('/status'),
   listDocuments: () => request<{ documents: DocumentSummary[] }>('/documents').then((r) => r.documents),
   getDocument: (id: string) => request<{ document: DocumentDetail; chunks: StoredChunk[] }>(`/documents/${id}`),
-  upload: (payload: UploadPayload) => post<{ id: string; created: boolean }>('/documents', payload),
+  upload: (payload: UploadPayload) =>
+    post<{ id: string; created: boolean; version: number; replaced: number }>('/documents', payload),
+  setActive: (id: string, active: boolean) =>
+    request<{ id: string; active: boolean }>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) }),
   indexSamples: () => post<{ ids: string[] }>('/samples', {}),
   reindex: (id: string, params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) =>
     post<{ id: string }>(`/documents/${id}/reindex`, params),

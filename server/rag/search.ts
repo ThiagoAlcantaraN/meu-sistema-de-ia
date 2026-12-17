@@ -28,8 +28,10 @@ export const HYBRID_SEARCH_SQL = `
 WITH allowed AS (
   SELECT c.*
     FROM rag.chunks c
+    JOIN rag.documents d ON d.id = c.document_id
    WHERE c.access_profile = ANY($3::text[])                -- filtro de acesso (RBAC)
-     AND ($4::uuid IS NULL OR c.document_id = $4::uuid)
+     AND (($4::uuid IS NULL AND d.active)                  -- só os marcados para consulta
+          OR c.document_id = $4::uuid)                     -- ou um documento escolhido
 ),
 lexical AS (                                               -- busca por palavras
   SELECT id,
@@ -153,8 +155,9 @@ export async function hybridSearch(params: {
   t = performance.now();
   const hits = await runHybridQuery({ queryVector, tsquery, allowedProfiles, documentId: params.documentId });
   const counts = await pool.query<{ total: string; allowed: string }>(
-    `SELECT count(*) AS total, count(*) FILTER (WHERE access_profile = ANY($1::text[])) AS allowed
-       FROM rag.chunks WHERE ($2::uuid IS NULL OR document_id = $2::uuid)`,
+    `SELECT count(*) AS total, count(*) FILTER (WHERE c.access_profile = ANY($1::text[])) AS allowed
+       FROM rag.chunks c JOIN rag.documents d ON d.id = c.document_id
+      WHERE ($2::uuid IS NULL AND d.active) OR c.document_id = $2::uuid`,
     [allowedProfiles, params.documentId]
   );
   const hybridMs = since(t);

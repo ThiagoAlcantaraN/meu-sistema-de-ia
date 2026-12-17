@@ -689,6 +689,31 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('10e4124'), file('server/routes/rag.ts', 'rag.ts'), file('server/ai/answer.ts', 'answer.ts'), file('src/modules/rag/engine/agentConnector.ts', 'agentConnector.ts')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-30',
+    featureId: 'FT-03.5',
+    title: 'Gerenciar os documentos da base: consulta, versões e exclusão',
+    asA: 'avaliador técnico',
+    iWant: 'ver os documentos numa grid, escolher quais entram na consulta, excluir e subir versões novas',
+    soThat: 'eu atualize as regras de um documento e veja o agente responder com a versão nova',
+    acceptanceCriteria: [
+      'A grid mostra cada documento com versão, chunks, tamanho, data e se está marcado para consulta',
+      'Enviar um arquivo com um nome que já existe cria a próxima versão; ela entra na consulta e a anterior sai, mas continua no banco',
+      'O chat, a busca em todos e os Evals usam só os documentos marcados (filtro no próprio SQL)',
+      'Qualquer documento pode ser excluído, com confirmação; os chunks saem junto',
+      'Sem documento marcado, o agente responde que não existem documentos para consultar, sem chamar a Cohere nem o Claude',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 5,
+    split: {
+      me: 'Pedi a grid com seleção para consulta, exclusão, versões pelo nome do arquivo e a resposta quando não há documentos.',
+      ai: 'Criou a migração de versões, o filtro dos marcados na busca e nos Evals, a rota de marcar/desmarcar e a grid na etapa Documento.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('db/migrations/003_document_versions.sql', '003_document_versions.sql'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
