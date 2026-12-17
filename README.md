@@ -53,7 +53,7 @@ Protótipo front-end gerado inicialmente no Google AI Studio e organizado para v
 
 ## Como rodar localmente
 
-**Pré-requisitos:** Node.js 22+ e npm.
+**Pré-requisitos:** Node.js 22+ (recomendado 24 LTS, mesma versão do deploy) e npm.
 
 ```bash
 # 1. Instalar dependências
@@ -71,10 +71,10 @@ Outros comandos:
 
 | Comando | Descrição |
 | --- | --- |
-| `npm run build` | Gera o build de produção do front-end em `dist/`. |
+| `npm run build` | Gera o front-end em `dist/` e empacota o servidor em `server.js` (esbuild). |
 | `npm run lint` | Checagem de tipos TypeScript (`tsc --noEmit`). |
 | `npm run preview` | Pré-visualiza o build estático com o Vite. |
-| `NODE_ENV=production npm start` | Sobe o Express servindo `dist/` e a API. |
+| `NODE_ENV=production npm start` | Sobe o servidor de produção (`node server.js`), servindo `dist/` e a API. Requer `npm run build` antes. |
 
 ## Variáveis de ambiente
 
@@ -84,7 +84,12 @@ Veja [`.env.example`](.env.example). Todas são lidas apenas pelo servidor:
 - `PORT` — porta do Express (padrão `3000`).
 - `APP_URL` — URL pública da aplicação (opcional).
 
+## Deploy (CI/CD Azure)
+
+O pipeline [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) roda build e checagem de tipos em todo PR e push. Em push na `main`, publica no **Azure App Service (Linux, Node 24 LTS)** com login via **OIDC**, sem senhas salvas no GitHub. A `GEMINI_API_KEY` fica só nas App Settings do App Service.
+
+Setup da infraestrutura e dos secrets: [`docs/DEPLOY_AZURE.md`](docs/DEPLOY_AZURE.md).
+
 ## Próximos passos
 
-- Pipeline **CI/CD** (GitHub Actions) para build e deploy na **Azure**, com os segredos configurados como secrets do pipeline / App Settings — nunca no código.
 - Substituir os módulos simulados (MCP, Fine-tuning, persistência de tarefas/auditoria) por integrações reais.
