@@ -10,7 +10,6 @@ import { Sidebar } from './layout/Sidebar';
 import { TaskManagementView } from '../modules/task-management/TaskManagementView';
 import { SAMPLE_DOCUMENTS } from '../modules/rag/data/sampleDocuments';
 import { FINE_TUNING_SAMPLES } from '../modules/fine-tuning/fineTuningSamples';
-import { INITIAL_TASKS } from '../modules/task-management/initialTasks';
 import { MCP_TOOLS } from '../modules/mcp/mcpTools';
 import { fetchServerHealth, queryAgentConnector } from '../modules/rag/engine/agentConnector';
 import { generateChunks, normalizeToMarkdown } from '../modules/rag/engine/chunkingEngine';
@@ -27,9 +26,6 @@ import type {
   DocumentSourceType,
   HomeConversationItem,
   PipelineConfig,
-  TaskItem,
-  TaskPriority,
-  TaskStatus,
 } from '../shared/types/domain';
 
 const INITIAL_DOCUMENTS: DocumentRecord[] = SAMPLE_DOCUMENTS.map((doc) => ({
@@ -62,7 +58,6 @@ export default function App() {
   const [homeItems, setHomeItems] = useState<HomeConversationItem[]>([]);
 
   // Backlog de tarefas do módulo Gestão de tarefas
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASKS);
 
   // Conector de IA e diagnóstico do servidor
   const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
@@ -85,6 +80,11 @@ export default function App() {
       details: `Repositório inicial carregado com ${INITIAL_DOCUMENTS.length} documentos homologados.`,
     },
   ]);
+
+  // Cada troca de módulo começa no topo da página.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, [activeView]);
 
   useEffect(() => {
     let active = true;
@@ -568,38 +568,6 @@ export default function App() {
     setAgentVisualState('idle');
   };
 
-  const handleAddTask = (input: {
-    title: string;
-    description: string;
-    pillar: TaskItem['pillar'];
-    ownerProfile: AccessProfile;
-    priority: TaskPriority;
-    dueDate: string;
-  }) => {
-    const nextNumber = 100 + tasks.length + 1;
-    const newTask: TaskItem = {
-      id: `TASK-${nextNumber}`,
-      title: input.title,
-      description: input.description,
-      pillar: input.pillar,
-      ownerProfile: input.ownerProfile,
-      priority: input.priority,
-      status: 'Pendente',
-      dueDate: input.dueDate,
-      specRef: `SPEC-CUSTOM-${nextNumber}`,
-      agentAutomated: false,
-    };
-    setTasks((prev) => [newTask, ...prev]);
-  };
-
-  const handleChangeTaskStatus = (taskId: string, nextStatus: TaskStatus) => {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === taskId ? { ...task, status: nextStatus } : task
-      )
-    );
-  };
-
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-slate-50 text-slate-900">
       <Sidebar
@@ -620,7 +588,6 @@ export default function App() {
               mcpToolCount={MCP_TOOLS.length}
               fineTuningSampleCount={FINE_TUNING_SAMPLES.length}
               auditEventCount={auditLogs.length}
-              taskCount={tasks.length}
               userProfile={userProfile}
               onSelectModule={setActiveView}
               onOpenAgentChat={() => setIsRobotChatOpen(true)}
@@ -672,17 +639,12 @@ export default function App() {
               activeProfile={userProfile}
               auditLogs={auditLogs}
               onBackHome={() => setActiveView('home')}
+              onOpenTasks={() => setActiveView('tasks')}
             />
           )}
 
           {activeView === 'tasks' && (
-            <TaskManagementView
-              tasks={tasks}
-              userProfile={userProfile}
-              onAddTask={handleAddTask}
-              onChangeTaskStatus={handleChangeTaskStatus}
-              onBackHome={() => setActiveView('home')}
-            />
+            <TaskManagementView onBackHome={() => setActiveView('home')} />
           )}
         </div>
       </main>

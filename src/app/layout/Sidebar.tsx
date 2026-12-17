@@ -41,13 +41,13 @@ const NAV_ITEMS: Array<{
   {
     id: 'architecture',
     label: 'Arquitetura/SpecDrive',
-    description: 'Fluxo, RBAC e auditoria',
+    description: 'Decisões, stack e SpecDrive',
     icon: Layers,
   },
   {
     id: 'tasks',
     label: 'Gestão de tarefas',
-    description: 'Backlog e execução',
+    description: 'Kanban e roadmap',
     icon: CheckSquare,
   },
   {

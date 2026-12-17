@@ -1,412 +1,174 @@
 import React, { useMemo, useState } from 'react';
-import { ArrowLeft, Plus, Search } from 'lucide-react';
-import { ACCESS_PROFILES } from '../../shared/rbac/accessControl';
-import type {
-  AccessProfile,
-  TaskItem,
-  TaskPriority,
-  TaskStatus,
-} from '../../shared/types/domain';
+import { ArrowLeft, Columns3, ListTree, Map as MapIcon, Sparkles, User } from 'lucide-react';
+import { EPICS, FEATURES, RELEASES, USER_STORIES } from '../../shared/specdrive/backlog';
+import { BACKLOG_SUMMARY, releaseStatus } from '../../shared/specdrive/metrics';
+import type { UserStory } from '../../shared/specdrive/types';
+import { BacklogTreeView } from './components/BacklogTreeView';
+import { KanbanBoard } from './components/KanbanBoard';
+import { RoadmapView } from './components/RoadmapView';
+import { StoryDetailModal } from './components/StoryDetailModal';
+import { EPIC_STYLES } from './components/specStyles';
 
 interface TaskManagementViewProps {
-  tasks: TaskItem[];
-  userProfile: AccessProfile;
-  onAddTask: (input: {
-    title: string;
-    description: string;
-    pillar: TaskItem['pillar'];
-    ownerProfile: AccessProfile;
-    priority: TaskPriority;
-    dueDate: string;
-  }) => void;
-  onChangeTaskStatus: (taskId: string, nextStatus: TaskStatus) => void;
   onBackHome: () => void;
 }
 
-const STATUS_OPTIONS: Array<TaskStatus | 'Todas'> = [
-  'Todas',
-  'Pendente',
-  'Em andamento',
-  'Concluída',
+type BoardTab = 'kanban' | 'roadmap' | 'structure';
+
+const TABS: { id: BoardTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  { id: 'kanban', label: 'Kanban', icon: Columns3 },
+  { id: 'roadmap', label: 'Roadmap', icon: MapIcon },
+  { id: 'structure', label: 'Épico → Feature → História', icon: ListTree },
 ];
 
-const PILLARS: Array<TaskItem['pillar']> = [
-  'Arquitetura/SpecDrive',
-  'RAG',
-  'MCP',
-  'Fine-tuning',
-];
+/**
+ * Gestão de tarefas: o backlog SpecDrive real deste projeto, em três visões
+ * (Kanban, Roadmap e estrutura hierárquica). Os dados vêm de
+ * src/shared/specdrive/backlog.ts.
+ */
+export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHome }) => {
+  const [tab, setTab] = useState<BoardTab>('kanban');
+  const [epicFilter, setEpicFilter] = useState<string>('all');
+  const [openStory, setOpenStory] = useState<UserStory | null>(null);
 
-export const TaskManagementView: React.FC<TaskManagementViewProps> = ({
-  tasks,
-  userProfile,
-  onAddTask,
-  onChangeTaskStatus,
-  onBackHome,
-}) => {
-  const [statusFilter, setStatusFilter] = useState<TaskStatus | 'Todas'>('Todas');
-  const [searchTerm, setSearchTerm] = useState('');
-  const [showCreateForm, setShowCreateForm] = useState(false);
+  const filteredStories = useMemo(() => {
+    if (epicFilter === 'all') return USER_STORIES;
+    const featureIds = new Set(FEATURES.filter((f) => f.epicId === epicFilter).map((f) => f.id));
+    return USER_STORIES.filter((s) => featureIds.has(s.featureId));
+  }, [epicFilter]);
 
-  // Estado do formulário inline de nova tarefa
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
-  const [pillar, setPillar] = useState<TaskItem['pillar']>('Arquitetura/SpecDrive');
-  const [ownerProfile, setOwnerProfile] = useState<AccessProfile>(userProfile);
-  const [priority, setPriority] = useState<TaskPriority>('Média');
-  const [dueDate, setDueDate] = useState('2026-12-28');
-  const [formError, setFormError] = useState<string | null>(null);
+  const filteredEpics = epicFilter === 'all' ? EPICS : EPICS.filter((e) => e.id === epicFilter);
+  const releasesDone = RELEASES.filter((r) => releaseStatus(r.id) === 'done').length;
 
-  const metrics = useMemo(() => {
-    const pending = tasks.filter((t) => t.status === 'Pendente').length;
-    const inProgress = tasks.filter((t) => t.status === 'Em andamento').length;
-    const completed = tasks.filter((t) => t.status === 'Concluída').length;
-    const automated = tasks.filter((t) => t.agentAutomated).length;
-    return { total: tasks.length, pending, inProgress, completed, automated };
-  }, [tasks]);
-
-  const filteredTasks = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    return tasks.filter((task) => {
-      const matchesStatus =
-        statusFilter === 'Todas' || task.status === statusFilter;
-      if (!matchesStatus) return false;
-      if (!q) return true;
-      return (
-        task.title.toLowerCase().includes(q) ||
-        task.description.toLowerCase().includes(q) ||
-        task.id.toLowerCase().includes(q) ||
-        task.specRef.toLowerCase().includes(q) ||
-        task.pillar.toLowerCase().includes(q)
-      );
-    });
-  }, [tasks, statusFilter, searchTerm]);
-
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!title.trim()) {
-      setFormError('Informe um título claro para a tarefa.');
-      return;
-    }
-
-    onAddTask({
-      title: title.trim(),
-      description:
-        description.trim() ||
-        'Tarefa cadastrada via painel operacional com rastreabilidade SpecDrive.',
-      pillar,
-      ownerProfile,
-      priority,
-      dueDate,
-    });
-
-    setTitle('');
-    setDescription('');
-    setFormError(null);
-    setShowCreateForm(false);
-  };
+  const metrics = [
+    { label: 'Épicos', value: String(BACKLOG_SUMMARY.epics) },
+    { label: 'Features', value: String(BACKLOG_SUMMARY.features) },
+    { label: 'Histórias', value: `${BACKLOG_SUMMARY.done}/${BACKLOG_SUMMARY.stories}`, hint: 'concluídas' },
+    { label: 'Story points', value: `${BACKLOG_SUMMARY.donePoints}/${BACKLOG_SUMMARY.points}`, hint: 'entregues' },
+    { label: 'Releases', value: `${releasesDone}/${RELEASES.length}`, hint: 'concluídas' },
+  ];
 
   return (
     <div className="space-y-6">
       {/* Cabeçalho */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Home
-            </button>
-            <span aria-hidden="true">/</span>
-            <span>Gestão de tarefas</span>
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            Gestão de Tarefas — Backlog SpecDrive e Execução Assistida
-          </h1>
+      <div className="border-b border-slate-200 pb-4">
+        <div className="mb-1 flex items-center gap-2 text-xs text-slate-500">
+          <button
+            type="button"
+            onClick={onBackHome}
+            className="inline-flex items-center gap-1 transition-colors hover:text-slate-900"
+          >
+            <ArrowLeft className="h-3 w-3" />
+            Home
+          </button>
+          <span aria-hidden="true">/</span>
+          <span>Gestão de tarefas</span>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowCreateForm((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          {showCreateForm ? 'Fechar Formulário' : 'Nova Tarefa'}
-        </button>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+          Gestão de tarefas — Kanban SpecDrive e Roadmap do Produto
+        </h1>
+        <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-600">
+          Este é o backlog real deste projeto: como ele foi idealizado, dividido em épicos, features e
+          histórias e entregue em parceria entre mim, cuidando do produto e das decisões, e a IA, na
+          implementação assistida. Cada evolução do sistema entra aqui primeiro, como uma nova história.
+        </p>
       </div>
 
-      {/* Formulário inline de criação */}
-      {showCreateForm && (
-        <form
-          onSubmit={handleSubmit}
-          className="rounded-lg border border-slate-200 bg-white p-5 space-y-4"
-        >
-          <div className="border-b border-slate-200 pb-3">
-            <h2 className="text-sm font-semibold text-slate-900">
-              Cadastrar Tarefa no Backlog
-            </h2>
-            <p className="text-xs text-slate-500">
-              Vincule a atividade a um pilar do sistema e ao perfil RBAC responsável.
+      {/* Indicadores */}
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        {metrics.map((m) => (
+          <div key={m.label} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
+            <div className="text-[11px] text-slate-500">{m.label}</div>
+            <div className="font-mono text-lg font-semibold tabular-nums text-slate-900">{m.value}</div>
+            {m.hint && <div className="text-[10px] text-slate-400">{m.hint}</div>}
+          </div>
+        ))}
+      </div>
+
+      {/* Divisão de trabalho */}
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+        <div className="flex gap-3 rounded-lg border border-slate-200 bg-white p-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 text-white">
+            <User className="h-3.5 w-3.5" />
+          </span>
+          <div className="text-xs">
+            <div className="font-semibold text-slate-900">Eu · Product Owner e arquiteto</div>
+            <p className="leading-relaxed text-slate-600">
+              Visão do produto, escrita e priorização das histórias, decisões de arquitetura, custo e
+              segurança, e aceite de cada entrega.
             </p>
           </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Título da Tarefa
-              </label>
-              <input
-                type="text"
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                placeholder="Ex.: Validar cobertura de overlap em documentos PDF"
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Módulo / Pilar
-              </label>
-              <select
-                value={pillar}
-                onChange={(e) =>
-                  setPillar(e.target.value as TaskItem['pillar'])
-                }
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-              >
-                {PILLARS.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
-            </div>
+        </div>
+        <div className="flex gap-3 rounded-lg border border-slate-200 bg-white p-3">
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-blue-600 text-white">
+            <Sparkles className="h-3.5 w-3.5" />
+          </span>
+          <div className="text-xs">
+            <div className="font-semibold text-slate-900">IA · engenharia assistida</div>
+            <p className="leading-relaxed text-slate-600">
+              Google AI Studio no protótipo e Claude Code a partir da publicação: implementação, testes,
+              pipeline e documentação, sempre a partir das histórias e com validação antes de publicar.
+            </p>
           </div>
+        </div>
+      </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Perfil Responsável (RBAC)
-              </label>
-              <select
-                value={ownerProfile}
-                onChange={(e) => setOwnerProfile(e.target.value as AccessProfile)}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-              >
-                {ACCESS_PROFILES.map((profile) => (
-                  <option key={profile} value={profile}>
-                    {profile}
-                  </option>
-                ))}
-              </select>
-            </div>
+      {/* Abas e filtro */}
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+        <div className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5" role="tablist">
+          {TABS.map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors ${
+                tab === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Icon className="h-3.5 w-3.5" />
+              {label}
+            </button>
+          ))}
+        </div>
 
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Prioridade
-              </label>
-              <select
-                value={priority}
-                onChange={(e) => setPriority(e.target.value as TaskPriority)}
-                className="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-              >
-                <option value="Alta">Alta</option>
-                <option value="Média">Média</option>
-                <option value="Baixa">Baixa</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-slate-700 mb-1">
-                Prazo Alvo
-              </label>
-              <input
-                type="date"
-                value={dueDate}
-                onChange={(e) => setDueDate(e.target.value)}
-                className="w-full rounded-md border border-slate-300 px-3 py-2 text-xs font-mono text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-slate-700 mb-1">
-              Critério Técnico / Descrição
-            </label>
-            <textarea
-              rows={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Descreva o critério de aceite ou regra de negócio associada..."
-              className="w-full rounded-md border border-slate-300 p-2.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-
-          {formError && (
-            <p className="text-xs font-medium text-red-600">{formError}</p>
-          )}
-
-          <div className="flex items-center justify-end gap-2">
+        {tab !== 'roadmap' && (
+          <div className="flex flex-wrap gap-1.5" aria-label="Filtrar por épico">
             <button
               type="button"
-              onClick={() => setShowCreateForm(false)}
-              className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+              onClick={() => setEpicFilter('all')}
+              className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                epicFilter === 'all' ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
+              }`}
             >
-              Cancelar
+              Todos os épicos
             </button>
-            <button
-              type="submit"
-              className="rounded-md bg-blue-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800"
-            >
-              Adicionar Tarefa
-            </button>
-          </div>
-        </form>
-      )}
-
-      {/* Faixa de métricas e filtros */}
-      <section className="rounded-lg border border-slate-200 bg-white p-4 space-y-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-mono tabular-nums text-slate-600">
-            <span>{metrics.total} tarefas</span>
-            <span aria-hidden="true">·</span>
-            <span>{metrics.pending} pendentes</span>
-            <span aria-hidden="true">·</span>
-            <span>{metrics.inProgress} em andamento</span>
-            <span aria-hidden="true">·</span>
-            <span className="text-emerald-700">{metrics.completed} concluídas</span>
-            <span aria-hidden="true">·</span>
-            <span>{metrics.automated} assistidas por Agente</span>
-          </div>
-
-          <div className="relative w-full sm:w-64">
-            <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Buscar por título, SPEC ou pilar..."
-              className="w-full rounded-md border border-slate-300 bg-white pl-8 pr-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 border-t border-slate-200 pt-3">
-          {STATUS_OPTIONS.map((status) => {
-            const active = statusFilter === status;
-            return (
+            {EPICS.map((epic) => (
               <button
-                key={status}
+                key={epic.id}
                 type="button"
-                onClick={() => setStatusFilter(status)}
-                className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                  active
-                    ? 'bg-slate-900 text-white'
-                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                onClick={() => setEpicFilter(epic.id)}
+                title={epic.title}
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                  epicFilter === epic.id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
                 }`}
               >
-                {status}
+                <span className={`h-2 w-2 rounded-full ${EPIC_STYLES[epic.color].dot}`} aria-hidden="true" />
+                {epic.id}
               </button>
-            );
-          })}
-        </div>
-      </section>
-
-      {/* Tabela / Lista de Tarefas */}
-      <section className="rounded-lg border border-slate-200 bg-white overflow-hidden">
-        {filteredTasks.length === 0 ? (
-          <div className="p-8 text-center text-xs text-slate-500">
-            Nenhuma tarefa encontrada para o filtro selecionado.
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-200">
-            {filteredTasks.map((task) => {
-              const priorityColor =
-                task.priority === 'Alta'
-                  ? 'text-red-700'
-                  : task.priority === 'Média'
-                    ? 'text-amber-700'
-                    : 'text-slate-600';
-
-              return (
-                <article
-                  key={task.id}
-                  className="p-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between hover:bg-slate-50/60 transition-colors"
-                >
-                  <div className="space-y-1.5 min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                      <span className="font-mono font-semibold text-slate-900 tabular-nums">
-                        {task.id}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">
-                        ·
-                      </span>
-                      <span className="font-mono text-[11px] text-slate-500">
-                        {task.specRef}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">
-                        ·
-                      </span>
-                      <span className="font-medium text-blue-700">
-                        {task.pillar}
-                      </span>
-                      <span aria-hidden="true" className="text-slate-300">
-                        ·
-                      </span>
-                      <span className={`font-medium ${priorityColor}`}>
-                        Prioridade {task.priority}
-                      </span>
-                    </div>
-
-                    <h2 className="text-sm font-semibold text-slate-900">
-                      {task.title}
-                    </h2>
-                    <p className="text-xs leading-relaxed text-slate-600">
-                      {task.description}
-                    </p>
-
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 font-mono tabular-nums pt-0.5">
-                      <span>Responsável: {task.ownerProfile}</span>
-                      <span aria-hidden="true">·</span>
-                      <span>Prazo: {task.dueDate}</span>
-                      {task.agentAutomated && (
-                        <>
-                          <span aria-hidden="true">·</span>
-                          <span className="text-emerald-700 font-sans font-medium">
-                            Assistida pelo Agente
-                          </span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <label htmlFor={`task-status-${task.id}`} className="sr-only">
-                      Status da tarefa {task.id}
-                    </label>
-                    <select
-                      id={`task-status-${task.id}`}
-                      value={task.status}
-                      onChange={(e) =>
-                        onChangeTaskStatus(task.id, e.target.value as TaskStatus)
-                      }
-                      className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-blue-600 focus:outline-none"
-                    >
-                      <option value="Pendente">Pendente</option>
-                      <option value="Em andamento">Em andamento</option>
-                      <option value="Concluída">Concluída</option>
-                    </select>
-                  </div>
-                </article>
-              );
-            })}
+            ))}
           </div>
         )}
-      </section>
+      </div>
+
+      {tab === 'kanban' && <KanbanBoard stories={filteredStories} onOpenStory={setOpenStory} />}
+      {tab === 'roadmap' && <RoadmapView />}
+      {tab === 'structure' && (
+        <BacklogTreeView epics={filteredEpics} stories={filteredStories} onOpenStory={setOpenStory} />
+      )}
+
+      {openStory && <StoryDetailModal story={openStory} onClose={() => setOpenStory(null)} />}
     </div>
   );
 };

@@ -127,20 +127,3 @@ export interface HomeConversationItem {
   error?: string;
 }
 
-export type TaskStatus = 'Pendente' | 'Em andamento' | 'Concluída';
-
-export type TaskPriority = 'Alta' | 'Média' | 'Baixa';
-
-export interface TaskItem {
-  id: string;
-  title: string;
-  description: string;
-  pillar: 'Arquitetura/SpecDrive' | 'RAG' | 'MCP' | 'Fine-tuning';
-  ownerProfile: AccessProfile;
-  priority: TaskPriority;
-  status: TaskStatus;
-  dueDate: string;
-  specRef: string;
-  agentAutomated: boolean;
-}
-

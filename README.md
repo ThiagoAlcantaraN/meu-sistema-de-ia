@@ -28,7 +28,7 @@ O objetivo é que ele funcione ao mesmo tempo como:
 | **Segurança e governança em IA** | Filtro RBAC aplicado *antes* do modelo, chave da API só no backend, trilha de auditoria. |
 | **MCP (Model Context Protocol)** | Ferramentas corporativas com contrato JSON Schema, modo read-only/controlado, permissão, timeout e rate limit. |
 | **Fine-tuning** | Quando ajustar um modelo × quando usar RAG, curadoria de dataset, sanitização de PII, SFT/LoRA. |
-| **Arquitetura / SpecDrive** | Fluxo orientado a especificações, matriz de decisão entre técnicas, rastreabilidade até o código. |
+| **Arquitetura e produto** | Decisão arquitetural documentada (ADR), backlog em épicos, features e histórias, roadmap por release. |
 | **Desenvolvimento full-stack** | React 19 + TypeScript + Vite no front-end, Node/Express no backend, SDK `@google/genai`. |
 | **DevOps e nuvem** | CI/CD com GitHub Actions, deploy no Azure App Service com login OIDC (sem senhas no repositório). |
 
@@ -46,6 +46,8 @@ Para quem quer ir direto ao ponto:
 | O catálogo de ferramentas MCP | [`src/modules/mcp/mcpTools.ts`](src/modules/mcp/mcpTools.ts) |
 | O agente TAI e a detecção de intenção | [`src/modules/agent-tai/`](src/modules/agent-tai) |
 | O pipeline de CI/CD | [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) |
+| A decisão de arquitetura (ADR) e a stack | [`src/modules/architecture-specdrive/architectureData.ts`](src/modules/architecture-specdrive/architectureData.ts) |
+| O backlog SpecDrive (épicos, features, histórias) | [`src/shared/specdrive/backlog.ts`](src/shared/specdrive/backlog.ts) |
 
 Cada pasta de módulo tem um `README.md` curto explicando o que ela demonstra, os arquivos principais e o que é real ou simulado.
 
@@ -75,6 +77,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 │   └── shared/                   #   código usado por vários módulos
 │       ├── types/domain.ts       #     contratos de domínio
 │       ├── rbac/accessControl.ts #     perfis e regras de acesso
+│       ├── specdrive/            #     backlog do produto: épicos, features e histórias
 │       └── components/           #     componentes reutilizáveis
 ├── docs/                         # Arquitetura e guia de deploy
 ├── scripts/azure-setup.sh        # Provisionamento da Azure + OIDC
@@ -87,8 +90,8 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 | --- | --- | --- |
 | **Home + agente TAI** | Entrada da aplicação e agente que entende pedidos como "quero subir um documento". | Detecção de intenção por regras; perguntas usam o pipeline RAG. |
 | **RAG** | Pipeline completo, do upload à resposta com citações. | **Real.** Chunking, RBAC e recuperação rodam de verdade; a geração usa o Gemini quando a chave está configurada, senão um simulador local. |
-| **Arquitetura/SpecDrive** | Fluxo em estágios ligado aos arquivos do código, matriz de decisão e matriz RBAC. | Matriz RBAC real (a mesma do RAG); auditoria em memória. |
-| **Gestão de tarefas** | Backlog ligado às especificações, com responsável por perfil e status. | Em memória, sem banco de dados. |
+| **Arquitetura/SpecDrive** | Por que um monólito modular (ADR com alternativas e trade-offs), stack por camada, método SpecDrive e pipeline de IA com RBAC. | Conteúdo real do projeto; matriz RBAC real; auditoria em memória. |
+| **Gestão de tarefas** | Kanban e roadmap do backlog real: épicos, features e histórias, divisão Eu × IA e o commit de cada entrega. | **Real**: é o histórico do próprio projeto, mantido em código. |
 | **MCP** | Ferramentas com contrato, permissão e limites. | Chamadas **simuladas**; checagem de permissão real. |
 | **Fine-tuning** | Estratégia de ajuste, dataset e comparação base × ajustado. | **Simulado**: nenhum treino é disparado. |
 | **Readme** | Documentação e roteiro de demonstração. | Conteúdo estático. |

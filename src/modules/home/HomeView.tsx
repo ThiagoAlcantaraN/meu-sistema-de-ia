@@ -8,6 +8,7 @@ import {
   Layers,
   Network,
 } from 'lucide-react';
+import { BACKLOG_SUMMARY } from '../../shared/specdrive/metrics';
 import type { AccessProfile, AppView } from '../../shared/types/domain';
 
 interface HomeViewProps {
@@ -16,7 +17,6 @@ interface HomeViewProps {
   mcpToolCount: number;
   fineTuningSampleCount: number;
   auditEventCount: number;
-  taskCount: number;
   userProfile: AccessProfile;
   onSelectModule: (view: AppView) => void;
   onOpenAgentChat: () => void;
@@ -28,7 +28,6 @@ export const HomeView: React.FC<HomeViewProps> = ({
   mcpToolCount,
   fineTuningSampleCount,
   auditEventCount,
-  taskCount,
   userProfile,
   onSelectModule,
   onOpenAgentChat,
@@ -56,20 +55,20 @@ export const HomeView: React.FC<HomeViewProps> = ({
       id: 'architecture',
       index: '02',
       title: 'Arquitetura/SpecDrive',
-      subtitle: 'Fluxo Orientado a Especificações e Governança',
+      subtitle: 'Decisões, Stack e Método de Entrega',
       description:
-        'Visão técnica ponta a ponta conectando especificações versionadas (SpecDrive), RAG, MCP, Fine-tuning, matriz de acesso RBAC e auditoria.',
-      meta: `6 estágios · ${auditEventCount} eventos auditados`,
+        'Por que um monólito modular, a stack de cada camada, o método SpecDrive de especificação e o pipeline de IA com RBAC e auditoria.',
+      meta: `ADR-001 · ${auditEventCount} eventos auditados`,
       icon: Layers,
     },
     {
       id: 'tasks',
       index: '03',
       title: 'Gestão de tarefas',
-      subtitle: 'Backlog SpecDrive e Execução Assistida',
+      subtitle: 'Kanban SpecDrive e Roadmap do Produto',
       description:
-        'Organização de entregas vinculadas às especificações do sistema, responsáveis por perfil RBAC, prioridades e acompanhamento de status.',
-      meta: `${taskCount} tarefas · Fluxo SpecDrive`,
+        'O backlog real deste projeto: épicos, features e histórias, divisão de trabalho entre mim e a IA e evidência de cada entrega.',
+      meta: `${BACKLOG_SUMMARY.done}/${BACKLOG_SUMMARY.stories} histórias concluídas`,
       icon: CheckSquare,
     },
     {

@@ -11,11 +11,16 @@ import {
 } from 'lucide-react';
 import { ACCESS_PROFILES, RBAC_PERMISSIONS } from '../../shared/rbac/accessControl';
 import type { AccessProfile, AuditLogEntry } from '../../shared/types/domain';
+import { ArchitectureDecisionSection } from './sections/ArchitectureDecisionSection';
+import { SpecDriveMethodSection } from './sections/SpecDriveMethodSection';
+import { SystemOverviewSection } from './sections/SystemOverviewSection';
+import { TechStackSection } from './sections/TechStackSection';
 
 interface ArchitectureGovernanceViewProps {
   activeProfile: AccessProfile;
   auditLogs: AuditLogEntry[];
   onBackHome: () => void;
+  onOpenTasks: () => void;
 }
 
 interface StageSpec {
@@ -122,6 +127,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
   activeProfile,
   auditLogs,
   onBackHome,
+  onOpenTasks,
 }) => {
   const [selectedStageId, setSelectedStageId] = useState<string>('retrieval');
 
@@ -145,15 +151,31 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
           <span>Arquitetura/SpecDrive</span>
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-          Arquitetura/SpecDrive — Fluxo Guiado por Especificações, MCP e Governança RBAC
+          Arquitetura/SpecDrive — Decisões, Stack e Método de Entrega
         </h1>
+        <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-600">
+          Como este sistema foi pensado: o estilo de arquitetura escolhido e o porquê, as tecnologias de
+          cada camada, o método SpecDrive que transforma especificações em entregas e, por fim, o pipeline
+          de IA com seus controles de segurança e governança.
+        </p>
+      </div>
+
+      <ArchitectureDecisionSection />
+      <SystemOverviewSection />
+      <TechStackSection />
+      <SpecDriveMethodSection onOpenBoard={onOpenTasks} />
+
+      <div className="border-t border-slate-200 pt-6">
+        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+          Pipeline de IA e governança
+        </div>
       </div>
 
       {/* 1. Fluxo interativo ponta a ponta */}
       <section className="space-y-4">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
           <h2 className="text-sm font-semibold text-slate-900">
-            01. Fluxo do Pipeline e Camadas de Integração
+            05. Fluxo do Pipeline e Camadas de Integração
           </h2>
           <span className="text-xs text-slate-500">
             Selecione um estágio para inspecionar contratos e controles
@@ -248,7 +270,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
       {/* 2. Matriz de decisão: RAG vs MCP vs Fine-Tuning */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900">
-          02. Critérios Arquiteturais: RAG vs. MCP/API vs. Fine-Tuning
+          06. Critérios Arquiteturais: RAG vs. MCP/API vs. Fine-Tuning
         </h2>
 
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -325,7 +347,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
         <div className="xl:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">
-              03. Matriz de Controle de Acesso (RBAC)
+              07. Matriz de Controle de Acesso (RBAC)
             </h2>
             <span className="text-xs text-slate-500">
               Perfil ativo: <strong className="text-slate-800">{activeProfile}</strong>
@@ -385,7 +407,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
         <div className="xl:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">
-              04. Trilha de Auditoria da Sessão
+              08. Trilha de Auditoria da Sessão
             </h2>
             <span className="text-xs font-mono tabular-nums text-slate-500">
               {auditLogs.length} evento(s)
