@@ -9,7 +9,7 @@
 # Secrets do repositório: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
 # Variables do repositório: AZURE_WEBAPP_NAME
 # A GEMINI_API_KEY NÃO fica no GitHub: ela é configurada direto nas
-# App Settings do App Service (variável de ambiente lida pelo server.ts).
+# App Settings do App Service (variável de ambiente lida por server/config.ts).
 
 name: CI/CD Azure App Service
 

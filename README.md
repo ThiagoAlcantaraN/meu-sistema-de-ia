@@ -1,63 +1,101 @@
 # Meu sistema de IA
 
-Plataforma modular de **demonstração técnica** de IA aplicada: pipeline **RAG com controle de acesso RBAC**, **MCP** (Model Context Protocol), **Fine-tuning**, **Arquitetura/SpecDrive** e **Gestão de tarefas**, com um agente conversacional (**TAI**) disponível na Home.
+**Portfólio técnico interativo de IA aplicada.** Um sistema publicado e funcionando que reúne, num só lugar, os conhecimentos e as implementações que já apliquei em projetos: RAG com controle de acesso, MCP, Fine-tuning, arquitetura orientada a especificações e entrega contínua na nuvem.
 
-Protótipo gerado inicialmente no Google AI Studio, versionado no GitHub e publicado na Azure.
-
-🌐 **Aplicação publicada:** https://meu-sistema-de-ia.azurewebsites.net
+🌐 **Acesse:** https://meu-sistema-de-ia.azurewebsites.net
 
 [![CI/CD Azure App Service](https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/actions/workflows/azure-webapp.yml/badge.svg)](https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/actions/workflows/azure-webapp.yml)
 
-> ⚠️ **Segurança:** chaves reais (ex.: `GEMINI_API_KEY`) ficam **somente no backend** (`server.ts`), lidas de variáveis de ambiente. Nenhuma chave é enviada ao navegador nem versionada neste repositório. Use `.env.example` como modelo e nunca faça commit do seu `.env`.
-
 ---
 
-## Módulos
+## Sobre este projeto
 
-| Módulo | O que demonstra |
+Em vez de só descrever experiências num currículo, este projeto **mostra** como elas funcionam. Cada módulo da aplicação reproduz, em escala de demonstração, um tipo de solução que implementei em projetos reais. O código fica aberto para quem quiser ver como foi construído.
+
+O objetivo é que ele funcione ao mesmo tempo como:
+
+- **site pessoal e currículo técnico**, que vai evoluir para incluir minha trajetória e os projetos em que atuei;
+- **vitrine prática** para entrevistas: dá para navegar pela aplicação ao vivo e abrir o código de cada parte;
+- **laboratório** para testar e documentar novas técnicas.
+
+> Os documentos, ferramentas e dados usados nas demonstrações são **fictícios**, criados para representar os cenários sem expor informações de clientes ou empresas.
+
+## O que este projeto demonstra
+
+| Área | Onde aparece |
 | --- | --- |
-| **Home + agente TAI** | Tela inicial com os blocos temáticos e o agente flutuante (upload guiado, consultas RAG e atalhos entre módulos). |
-| **Readme** | Documentação técnica navegável dentro da própria aplicação. |
-| **Arquitetura/SpecDrive** | Fluxo orientado a especificações, matriz decisória entre técnicas, matriz RBAC e trilha de auditoria. |
-| **Gestão de tarefas** | Backlog vinculado às specs, responsáveis por perfil RBAC, prioridades e status. |
-| **RAG** | Ingestão de documentos, conversão para Markdown, chunking com overlap, pré-filtragem RBAC e respostas com citações. |
-| **MCP** | Catálogo e simulação de chamadas a ferramentas/conectores corporativos. |
-| **Fine-tuning** | Curadoria de dataset JSONL, hiperparâmetros e critérios de avaliação. |
+| **RAG (Retrieval-Augmented Generation)** | Ingestão, conversão para Markdown, chunking com overlap, recuperação e respostas com citação das fontes. |
+| **Segurança e governança em IA** | Filtro RBAC aplicado *antes* do modelo, chave da API só no backend, trilha de auditoria. |
+| **MCP (Model Context Protocol)** | Ferramentas corporativas com contrato JSON Schema, modo read-only/controlado, permissão, timeout e rate limit. |
+| **Fine-tuning** | Quando ajustar um modelo × quando usar RAG, curadoria de dataset, sanitização de PII, SFT/LoRA. |
+| **Arquitetura / SpecDrive** | Fluxo orientado a especificações, matriz de decisão entre técnicas, rastreabilidade até o código. |
+| **Desenvolvimento full-stack** | React 19 + TypeScript + Vite no front-end, Node/Express no backend, SDK `@google/genai`. |
+| **DevOps e nuvem** | CI/CD com GitHub Actions, deploy no Azure App Service com login OIDC (sem senhas no repositório). |
+
+## Guia rápido pelo código
+
+Para quem quer ir direto ao ponto:
+
+| Quero ver... | Abra |
+| --- | --- |
+| Como o documento vira chunks | [`src/modules/rag/engine/chunkingEngine.ts`](src/modules/rag/engine/chunkingEngine.ts) |
+| Onde o RBAC bloqueia trechos antes do modelo | [`src/shared/rbac/accessControl.ts`](src/shared/rbac/accessControl.ts) e [`src/modules/rag/engine/retrievalEngine.ts`](src/modules/rag/engine/retrievalEngine.ts) |
+| O prompt com regras de governança e citações | [`server/ai/ragPrompt.ts`](server/ai/ragPrompt.ts) |
+| A chamada real ao modelo (Gemini) | [`server/routes/agentChat.ts`](server/routes/agentChat.ts) |
+| Como a chave da API fica protegida | [`server/config.ts`](server/config.ts) e [`server/ai/geminiClient.ts`](server/ai/geminiClient.ts) |
+| O catálogo de ferramentas MCP | [`src/modules/mcp/mcpTools.ts`](src/modules/mcp/mcpTools.ts) |
+| O agente TAI e a detecção de intenção | [`src/modules/agent-tai/`](src/modules/agent-tai) |
+| O pipeline de CI/CD | [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) |
+
+Cada pasta de módulo tem um `README.md` curto explicando o que ela demonstra, os arquivos principais e o que é real ou simulado.
 
 ## Estrutura de pastas
 
+O código é organizado **por módulo**: tudo o que pertence a uma funcionalidade (tela, regras e dados) fica na mesma pasta.
+
 ```
 .
-├── server.ts                 # Express: /api/health, /api/agent/chat (Gemini no servidor) + Vite/dist
-├── index.html
-├── vite.config.ts
-├── docs/
-│   └── ARQUITETURA.md        # Documentação técnica e SpecDrive
-└── src/
-    ├── App.tsx / main.tsx    # Shell da aplicação e navegação entre módulos
-    ├── components/           # Views de cada módulo (Home, RAG, MCP, Fine-tuning, Tarefas, ...)
-    ├── services/
-    │   ├── agentConnector.ts     # Alterna entre Simulador Local e API real (/api/agent/chat)
-    │   ├── chunkingEngine.ts     # Conversão para Markdown e chunking
-    │   ├── retrievalEngine.ts    # Ranqueamento com pré-filtro RBAC
-    │   └── homeWorkflowEngine.ts # Orquestração do agente TAI
-    ├── data/                 # Documentos de exemplo, catálogo MCP, dataset e tarefas iniciais
-    └── types/rag.ts          # Contratos e tipos de domínio
+├── server/                       # Backend Node/Express (a chave da API só existe aqui)
+│   ├── index.ts                  #   inicialização do servidor
+│   ├── config.ts                 #   variáveis de ambiente
+│   ├── routes/                   #   /api/health e /api/agent/chat
+│   └── ai/                       #   cliente Gemini e montagem do prompt RAG
+├── src/                          # Front-end React + TypeScript
+│   ├── main.tsx                  #   ponto de entrada
+│   ├── app/                      #   App.tsx (estado e navegação) e layout/Sidebar
+│   ├── modules/                  #   um diretório por módulo da aplicação
+│   │   ├── home/                 #     tela inicial
+│   │   ├── agent-tai/            #     agente conversacional flutuante
+│   │   ├── readme/               #     documentação dentro da aplicação
+│   │   ├── architecture-specdrive/
+│   │   ├── task-management/
+│   │   ├── rag/                  #     components/ · engine/ · data/
+│   │   ├── mcp/
+│   │   └── fine-tuning/
+│   └── shared/                   #   código usado por vários módulos
+│       ├── types/domain.ts       #     contratos de domínio
+│       ├── rbac/accessControl.ts #     perfis e regras de acesso
+│       └── components/           #     componentes reutilizáveis
+├── docs/                         # Arquitetura e guia de deploy
+├── scripts/azure-setup.sh        # Provisionamento da Azure + OIDC
+└── .github/workflows/            # CI/CD
 ```
 
-## Simulado vs. pronto para API real
+## Módulos: real × simulado
 
-| Componente | Status |
-| --- | --- |
-| Agente RAG (`/api/agent/chat`) | **Pronto para API real**: usa `@google/genai` no servidor quando `GEMINI_API_KEY` está definida. Sem chave, cai no **Simulador RAG Local** (determinístico, offline). |
-| Chunking, Markdown e recuperação com RBAC | Executados localmente no navegador (lógica real, dados de exemplo). |
-| MCP | **Simulado** — catálogo e chamadas ilustrativas, sem conexão a sistemas externos. |
-| Fine-tuning | **Simulado** — dataset e parâmetros ilustrativos; nenhum job de treinamento é disparado. |
-| Arquitetura/SpecDrive, Gestão de tarefas, auditoria | **Simulados** em memória (sem persistência/banco de dados). |
+| Módulo | O que mostra | Status |
+| --- | --- | --- |
+| **Home + agente TAI** | Entrada da aplicação e agente que entende pedidos como "quero subir um documento". | Detecção de intenção por regras; perguntas usam o pipeline RAG. |
+| **RAG** | Pipeline completo, do upload à resposta com citações. | **Real.** Chunking, RBAC e recuperação rodam de verdade; a geração usa o Gemini quando a chave está configurada, senão um simulador local. |
+| **Arquitetura/SpecDrive** | Fluxo em estágios ligado aos arquivos do código, matriz de decisão e matriz RBAC. | Matriz RBAC real (a mesma do RAG); auditoria em memória. |
+| **Gestão de tarefas** | Backlog ligado às especificações, com responsável por perfil e status. | Em memória, sem banco de dados. |
+| **MCP** | Ferramentas com contrato, permissão e limites. | Chamadas **simuladas**; checagem de permissão real. |
+| **Fine-tuning** | Estratégia de ajuste, dataset e comparação base × ajustado. | **Simulado**: nenhum treino é disparado. |
+| **Readme** | Documentação e roteiro de demonstração. | Conteúdo estático. |
 
 ## Como rodar localmente
 
-**Pré-requisitos:** Node.js 22+ (recomendado 24 LTS, mesma versão do deploy) e npm.
+**Pré-requisitos:** Node.js 22+ (recomendado 24 LTS, a mesma versão do deploy) e npm.
 
 ```bash
 # 1. Instalar dependências
@@ -71,31 +109,38 @@ cp .env.example .env
 npm run dev
 ```
 
-Outros comandos:
-
 | Comando | Descrição |
 | --- | --- |
+| `npm run dev` | Servidor de desenvolvimento com hot reload. |
 | `npm run build` | Gera o front-end em `dist/` e empacota o servidor em `server.js` (esbuild). |
 | `npm run lint` | Checagem de tipos TypeScript (`tsc --noEmit`). |
-| `npm run preview` | Pré-visualiza o build estático com o Vite. |
-| `NODE_ENV=production npm start` | Sobe o servidor de produção (`node server.js`), servindo `dist/` e a API. Requer `npm run build` antes. |
+| `NODE_ENV=production npm start` | Sobe o servidor de produção (`node server.js`). Requer `npm run build` antes. |
 
-## Variáveis de ambiente
+### Variáveis de ambiente
 
-Veja [`.env.example`](.env.example). Todas são lidas apenas pelo servidor:
+Veja [`.env.example`](.env.example). Todas são lidas **apenas pelo servidor**:
 
-- `GEMINI_API_KEY` — chave da API Gemini (opcional; sem ela o modo simulado é usado).
-- `PORT` — porta do Express (padrão `3000`).
-- `APP_URL` — URL pública da aplicação (opcional).
+- `GEMINI_API_KEY`: chave da API Gemini (opcional; sem ela o simulador local é usado).
+- `PORT`: porta do Express (padrão `3000`).
+- `APP_URL`: URL pública da aplicação (opcional).
+
+> ⚠️ **Segurança:** nenhuma chave é enviada ao navegador nem versionada neste repositório. Em produção, ela fica nas configurações do Azure App Service.
 
 ## Deploy (CI/CD Azure)
 
-O pipeline [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) roda build e checagem de tipos em todo PR e push. Em push na `main`, publica no **Azure App Service (Linux, Node 24 LTS)** com login via **OIDC**, sem senhas salvas no GitHub. A `GEMINI_API_KEY` fica só nas App Settings do App Service.
+O pipeline [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) roda checagem de tipos e build em todo pull request e push. Em push na `main`, publica no **Azure App Service (Linux, Node 24 LTS)** com login via **OIDC** e, no fim, testa o `/api/health`.
 
-- **URL de produção:** https://meu-sistema-de-ia.azurewebsites.net (health check: [`/api/health`](https://meu-sistema-de-ia.azurewebsites.net/api/health))
+- **Produção:** https://meu-sistema-de-ia.azurewebsites.net ([`/api/health`](https://meu-sistema-de-ia.azurewebsites.net/api/health))
 - **Plano:** F1 (gratuito). A aplicação "dorme" sem uso, e o primeiro acesso depois disso pode levar alguns segundos.
-- **Setup da infraestrutura e dos secrets:** [`docs/DEPLOY_AZURE.md`](docs/DEPLOY_AZURE.md)
+- **Infraestrutura e secrets:** [`docs/DEPLOY_AZURE.md`](docs/DEPLOY_AZURE.md)
+- **Arquitetura detalhada:** [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md)
 
-## Próximos passos
+## Evolução planejada
 
-- Substituir os módulos simulados (MCP, Fine-tuning, persistência de tarefas/auditoria) por integrações reais.
+- [ ] Página **Sobre / Currículo**, com trajetória, formação e competências.
+- [ ] Seção de **projetos**, ligando cada experiência ao módulo que a demonstra.
+- [ ] Trocar os módulos simulados (MCP, Fine-tuning, persistência de tarefas e auditoria) por integrações reais.
+
+---
+
+Protótipo iniciado no Google AI Studio e evoluído, organizado e publicado com GitHub Actions e Azure.

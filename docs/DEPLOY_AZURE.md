@@ -5,12 +5,12 @@
 ```
 push/PR na main ──► GitHub Actions: build ─────────► deploy (só main) ──► Azure App Service (Linux, Node 24 LTS)
                      npm ci · tsc · vite build         login OIDC            npm start → node server.js
-                     esbuild server.ts → server.js     zip deploy            /api/* + front-end (dist/)
+                     esbuild server/ → server.js       zip deploy            /api/* + front-end (dist/)
                      pacote com deps de produção       smoke test /api/health
 ```
 
 - **Workflow:** [`.github/workflows/azure-webapp.yml`](../.github/workflows/azure-webapp.yml)
-- **Hospedagem:** Azure App Service Linux. O projeto tem backend Express (`server.ts`) que guarda a chave do Gemini, por isso não é um site estático.
+- **Hospedagem:** Azure App Service Linux. O projeto tem backend Express (`server/`) que guarda a chave do Gemini, por isso não é um site estático.
 - **Autenticação GitHub → Azure:** OIDC (federated credentials). Não há senha, client secret nem publish profile salvos no GitHub.
 - **Permissão:** a identidade do pipeline tem só o papel *Website Contributor*, limitado ao Web App.
 
