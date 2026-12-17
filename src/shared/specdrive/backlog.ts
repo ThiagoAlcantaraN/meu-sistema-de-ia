@@ -406,7 +406,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Documentou a decisão arquitetural e construiu as seções da tela.',
     },
     aiTool: 'Claude Code',
-    evidence: [folder('src/modules/architecture-specdrive', 'módulo architecture-specdrive')],
+    evidence: [commit('2a820ed'), folder('src/modules/architecture-specdrive', 'módulo architecture-specdrive')],
     completedAt: '2026-12-16',
   },
   {
@@ -429,7 +429,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Levantou o histórico real, modelou os dados e construiu o Kanban e o roadmap.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/shared/specdrive/backlog.ts', 'backlog.ts'), folder('src/modules/task-management', 'módulo task-management')],
+    evidence: [commit('2a820ed'), file('src/shared/specdrive/backlog.ts', 'backlog.ts'), folder('src/modules/task-management', 'módulo task-management')],
     completedAt: '2026-12-16',
   },
 
