@@ -530,6 +530,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Redesenhou o roadmap como linha do tempo com um mini-Kanban por release.',
     },
     aiTool: 'Claude Code',
+    evidence: [commit('05fd754'), file('src/modules/task-management/components/RoadmapView.tsx', 'RoadmapView.tsx')],
     completedAt: '2026-12-17',
   },
 
