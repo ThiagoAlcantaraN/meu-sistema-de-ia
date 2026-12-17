@@ -13,16 +13,31 @@ export const cohereConfigured = () => Boolean(config.cohereApiKey);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 /** Tentativas quando a Cohere responde 429 (limite por minuto, comum na chave de teste). */
 const MAX_RETRIES = 5;
+/** Tempo máximo de uma tentativa. Uma conexão nova pode travar; desistir cedo e tentar de novo sai mais rápido. */
+const ATTEMPT_TIMEOUT_MS = 12_000;
+/** Tentativas quando a chamada falha na rede ou estoura o tempo (antes de qualquer resposta). */
+const MAX_NETWORK_RETRIES = 2;
 
 async function call<T>(endpoint: string, body: unknown): Promise<T> {
   if (!config.cohereApiKey) throw new Error('COHERE_API_KEY não configurada no servidor.');
+  let networkFailures = 0;
   for (let attempt = 0; ; attempt++) {
-    const response = await fetch(`${BASE_URL}/${endpoint}`, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${config.cohereApiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(30_000),
-    });
+    let response: Response;
+    try {
+      response = await fetch(`${BASE_URL}/${endpoint}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${config.cohereApiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(ATTEMPT_TIMEOUT_MS),
+      });
+    } catch (error) {
+      // Timeout ou falha de rede: a requisição não foi processada, então repetir é seguro.
+      if (networkFailures++ < MAX_NETWORK_RETRIES) {
+        console.warn(`Cohere ${endpoint}: ${(error as Error).name}, tentando de novo.`);
+        continue;
+      }
+      throw new Error(`Cohere ${endpoint} não respondeu depois de ${MAX_NETWORK_RETRIES + 1} tentativas.`);
+    }
     if (response.status === 429 && attempt < MAX_RETRIES) {
       // Espera o que a API pedir (Retry-After) ou recua de forma exponencial.
       const retryAfter = Number(response.headers.get('retry-after'));
