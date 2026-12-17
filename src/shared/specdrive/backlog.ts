@@ -579,6 +579,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou a trilha de etapas, o parse para JSON, os textos de cada formato e a etapa de chunking.',
     },
     aiTool: 'Claude Code',
+    evidence: [commit('90f8f8e'), file('src/modules/rag/components/RagPipelineView.tsx', 'RagPipelineView.tsx')],
     completedAt: '2026-12-17',
   },
 
