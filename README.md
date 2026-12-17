@@ -2,7 +2,11 @@
 
 Plataforma modular de **demonstração técnica** de IA aplicada: pipeline **RAG com controle de acesso RBAC**, **MCP** (Model Context Protocol), **Fine-tuning**, **Arquitetura/SpecDrive** e **Gestão de tarefas**, com um agente conversacional (**TAI**) disponível na Home.
 
-Protótipo front-end gerado inicialmente no Google AI Studio e organizado para versionamento e futura publicação na Azure.
+Protótipo gerado inicialmente no Google AI Studio, versionado no GitHub e publicado na Azure.
+
+🌐 **Aplicação publicada:** https://meu-sistema-de-ia.azurewebsites.net
+
+[![CI/CD Azure App Service](https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/actions/workflows/azure-webapp.yml/badge.svg)](https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/actions/workflows/azure-webapp.yml)
 
 > ⚠️ **Segurança:** chaves reais (ex.: `GEMINI_API_KEY`) ficam **somente no backend** (`server.ts`), lidas de variáveis de ambiente. Nenhuma chave é enviada ao navegador nem versionada neste repositório. Use `.env.example` como modelo e nunca faça commit do seu `.env`.
 
@@ -88,7 +92,9 @@ Veja [`.env.example`](.env.example). Todas são lidas apenas pelo servidor:
 
 O pipeline [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) roda build e checagem de tipos em todo PR e push. Em push na `main`, publica no **Azure App Service (Linux, Node 24 LTS)** com login via **OIDC**, sem senhas salvas no GitHub. A `GEMINI_API_KEY` fica só nas App Settings do App Service.
 
-Setup da infraestrutura e dos secrets: [`docs/DEPLOY_AZURE.md`](docs/DEPLOY_AZURE.md).
+- **URL de produção:** https://meu-sistema-de-ia.azurewebsites.net (health check: [`/api/health`](https://meu-sistema-de-ia.azurewebsites.net/api/health))
+- **Plano:** F1 (gratuito). A aplicação "dorme" sem uso, e o primeiro acesso depois disso pode levar alguns segundos.
+- **Setup da infraestrutura e dos secrets:** [`docs/DEPLOY_AZURE.md`](docs/DEPLOY_AZURE.md)
 
 ## Próximos passos
 
