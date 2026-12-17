@@ -26,7 +26,7 @@ Plataforma modular de demonstração técnica para análise documental com Agent
 Cada módulo da tela tem sua própria pasta em \`src/modules/\`, com tela, regras e dados juntos.
 
 - \`src/modules/rag/engine/\`: chunking (\`chunkingEngine.ts\`), recuperação com pré-filtro RBAC (\`retrievalEngine.ts\`) e conector do agente (\`agentConnector.ts\`).
-- \`src/modules/agent-tai/\`: robô flutuante TAI e detecção de intenção (\`homeWorkflowEngine.ts\`).
+- \`src/modules/agent-tai/\`: coruja assistente TAI (\`OwlAssistant.tsx\`, \`CorujaTai.tsx\`) e detecção de intenção (\`homeWorkflowEngine.ts\`).
 - \`src/modules/mcp/\`, \`fine-tuning/\`, \`task-management/\`, \`architecture-specdrive/\`, \`home/\`, \`readme/\`: uma pasta por módulo.
 - \`src/shared/\`: tipos de domínio (\`types/domain.ts\`), regras RBAC (\`rbac/accessControl.ts\`) e componentes reutilizáveis.
 - \`server/\`: backend Express. Rotas em \`server/routes/\` e integração com o Gemini em \`server/ai/\`.
@@ -36,7 +36,7 @@ Cada módulo da tela tem sua própria pasta em \`src/modules/\`, com tela, regra
 
 1. Abra **Arquitetura/SpecDrive** para explicar a decisão pelo monólito modular, a stack e o método SpecDrive.
 2. Em **Gestão de tarefas**, mostre o Kanban e o roadmap: cada história com critérios de aceite, divisão Eu × IA e o commit que a entregou.
-3. Clique no **robô flutuante (TAI)** no canto superior esquerdo (ao lado do menu lateral) e envie *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
+3. Clique na **coruja (TAI.AI)** no canto inferior direito (ela pode ser arrastada para qualquer lugar) e envie *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
 4. Acesse **RAG** para inspecionar o documento convertido em Markdown, ajustar \`chunkSize\` e \`overlap\` em tempo real e validar citações por chunk.`;
 
 export const ReadmeModuleView: React.FC<ReadmeModuleViewProps> = ({

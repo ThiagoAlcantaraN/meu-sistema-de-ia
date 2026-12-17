@@ -91,7 +91,7 @@ export const FEATURES: Feature[] = [
   // EP-01
   { id: 'FT-01.1', epicId: 'EP-01', title: 'Shell e navegação modular', description: 'Home, menu lateral e uma tela por módulo.' },
   { id: 'FT-01.2', epicId: 'EP-01', title: 'Pipeline RAG com RBAC', description: 'Ingestão, chunking, recuperação filtrada por perfil e respostas com citação.' },
-  { id: 'FT-01.3', epicId: 'EP-01', title: 'Agente conversacional TAI', description: 'Robô flutuante que entende intenções e aciona os módulos.' },
+  { id: 'FT-01.3', epicId: 'EP-01', title: 'Agente conversacional TAI', description: 'Assistente flutuante (a coruja TAI) que entende intenções e aciona os módulos.' },
   { id: 'FT-01.4', epicId: 'EP-01', title: 'Módulos MCP e Fine-tuning', description: 'Demonstração de ferramentas MCP e da estratégia de ajuste de modelo.' },
   // EP-02
   { id: 'FT-02.1', epicId: 'EP-02', title: 'Repositório público seguro', description: 'Nenhum segredo versionado e documentação de execução.' },
@@ -484,6 +484,30 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('c36604b'), file('src/modules/task-management/components/KanbanBoard.tsx', 'KanbanBoard.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-22',
+    featureId: 'FT-01.3',
+    title: 'Conversar com a coruja TAI',
+    asA: 'visitante',
+    iWant: 'um assistente com visual próprio, que eu possa mover pela tela',
+    soThat: 'a conversa com a IA fique agradável e não atrapalhe a navegação',
+    acceptanceCriteria: [
+      'Coruja em SVG que flutua, pisca e abre o bico ao falar',
+      'Clique abre a conversa num balão que sai da coruja; arrastar move a coruja e a posição fica salva',
+      'Mesmo visual da assistente Zetsu do GSI-Flow',
+      'Mantém o RAG com fontes, anexos e atalhos para as telas',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi a coruja do GSI-Flow e trouxe a especificação do assistente de lá.',
+      ai: 'Recriou a coruja e o balão de conversa a partir da especificação, ligados ao pipeline RAG deste sistema.',
+    },
+    aiTool: 'Claude Code',
+    businessDriver: 'engajamento',
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
@@ -521,15 +545,16 @@ export const USER_STORIES: UserStory[] = [
       'Formação, certificações e competências',
       'Cada experiência pode apontar para o módulo que a demonstra',
     ],
-    status: 'doing',
+    status: 'done',
     priority: 'Must',
     points: 8,
     split: {
-      me: 'Escrever e revisar o conteúdo da minha trajetória.',
-      ai: 'Estruturou a página e o modelo de dados (profileData.ts); falta o conteúdo.',
+      me: 'Forneci o currículo e defini o formato: um currículo no site, com linhas do tempo.',
+      ai: 'Transformou o currículo em dados (profileData.ts) e montou a página com linha do tempo da carreira, experiências, projetos, competências e formação.',
     },
     aiTool: 'Claude Code',
     businessDriver: 'receita',
+    completedAt: '2026-12-17',
   },
 
   // ───────────── EP-05 · R4 IA em produção ─────────────

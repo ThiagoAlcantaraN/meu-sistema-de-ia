@@ -27,7 +27,7 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
   - `specdrive/`: modelo (`types.ts`), backlog real do projeto (`backlog.ts`) e indicadores (`metrics.ts`).
 - `src/modules/`:
   - `home/HomeView.tsx`: tela inicial com os blocos temáticos.
-  - `agent-tai/`: `FloatingRobotChat.tsx` (robô flutuante) e `homeWorkflowEngine.ts` (detecção de intenção, upload guiado e atalhos).
+  - `agent-tai/`: `OwlAssistant.tsx` e `CorujaTai.tsx` (coruja assistente flutuante) e `homeWorkflowEngine.ts` (detecção de intenção, upload guiado e atalhos).
   - `readme/ReadmeModuleView.tsx`: documentação navegável dentro da aplicação.
   - `task-management/`: `TaskManagementView.tsx` (página) e `components/` (Kanban, Roadmap, estrutura e detalhe da história).
   - `architecture-specdrive/`: `architectureData.ts` (ADR e stack) e `sections/` (uma seção da tela por arquivo).

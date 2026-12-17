@@ -4,6 +4,10 @@
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Cores da coruja assistente (mesmo azul-marinho do GSI-Flow: hsl(213 94% 28%)) */
+  --color-coruja: #04418b;
+  --color-coruja-muted: #eceff4;
 }
 
 @layer base {
@@ -16,4 +20,17 @@
   h1, h2, h3, h4 {
     font-family: var(--font-display);
   }
+}
+
+/* Animações da coruja assistente */
+@keyframes coruja-flutuar {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+@keyframes coruja-surgir {
+  from { opacity: 0; transform: scale(0.92); }
+  to { opacity: 1; transform: scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .coruja-flutuando { animation: none !important; }
 }

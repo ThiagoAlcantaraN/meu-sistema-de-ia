@@ -138,7 +138,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
               Meu sistema de IA
             </h1>
             <p className="text-sm leading-relaxed text-slate-600">
-              Selecione um dos módulos abaixo para explorar o funcionamento técnico ao vivo ou utilize o botão flutuante do robô para conversar com TAI.
+              Selecione um dos módulos abaixo para explorar o funcionamento técnico ao vivo ou clique na coruja no canto da tela para conversar com a TAI.
             </p>
           </div>
         </div>

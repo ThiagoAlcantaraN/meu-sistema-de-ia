@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArchitectureGovernanceView } from '../modules/architecture-specdrive/ArchitectureGovernanceView';
 import { FineTuningModuleView } from '../modules/fine-tuning/FineTuningModuleView';
-import { FloatingRobotChat } from '../modules/agent-tai/FloatingRobotChat';
+import { OwlAssistant } from '../modules/agent-tai/OwlAssistant';
 import { HomeView } from '../modules/home/HomeView';
 import { McpModuleView } from '../modules/mcp/McpModuleView';
 import { ProfileView } from '../modules/profile/ProfileView';
@@ -52,7 +52,7 @@ export default function App() {
   );
   const [userProfile, setUserProfile] = useState<AccessProfile>('Engenharia');
 
-  // Estado visual do robô flutuante e histórico da conversa estilo WhatsApp
+  // Estado visual da coruja assistente (TAI) e histórico da conversa
   const [isRobotChatOpen, setIsRobotChatOpen] = useState<boolean>(false);
   const [agentVisualState, setAgentVisualState] =
     useState<AgentVisualState>('idle');
@@ -295,7 +295,7 @@ export default function App() {
   };
 
   /**
-   * Orquestração conversacional do robô flutuante:
+   * Orquestração conversacional da coruja assistente (TAI):
    * - Detecta intenção de ingestão natural (ex.: "Quero subir meu documento de regras de XPTO")
    * - Executa conversão para Markdown, chunking e registro no estado ativo
    * - Ou realiza consulta RAG fundamentada sobre o documento ativo
@@ -353,7 +353,7 @@ export default function App() {
         action: 'INGESTAO',
         documentTitle: newDoc.title,
         userProfile,
-        details: `Ingestão guiada pelo robô ("${newDoc.fileName}"): ${generatedChunks.length} chunks com overlap de ${pipelineConfig.chunkOverlap} chars.`,
+        details: `Ingestão guiada pela TAI ("${newDoc.fileName}"): ${generatedChunks.length} chunks com overlap de ${pipelineConfig.chunkOverlap} chars.`,
       });
 
       const receiptItem: HomeConversationItem = {
@@ -422,7 +422,7 @@ export default function App() {
         action: 'BLOQUEIO_RBAC',
         documentTitle: activeDocument.title,
         userProfile,
-        details: `${blockedByRbacCount} trecho(s) bloqueado(s) no chat do robô para o perfil ${userProfile}.`,
+        details: `${blockedByRbacCount} trecho(s) bloqueado(s) no chat da TAI para o perfil ${userProfile}.`,
       });
     }
 
@@ -461,7 +461,7 @@ export default function App() {
         documentTitle: activeDocument.title,
         userProfile,
         connector: response.connectorUsed,
-        details: `Consulta via robô (${response.modelLabel}) com ${authorizedSources.length} chunk(s) citados.`,
+        details: `Consulta via TAI (${response.modelLabel}) com ${authorizedSources.length} chunk(s) citados.`,
       });
     } catch (error) {
       const errMsg =
@@ -543,7 +543,7 @@ export default function App() {
       action: 'INGESTAO',
       documentTitle: newDoc.title,
       userProfile,
-      details: `Arquivo "${newDoc.fileName}" anexado pelo robô e segmentado em ${generatedChunks.length} chunks.`,
+      details: `Arquivo "${newDoc.fileName}" anexado pela TAI e segmentado em ${generatedChunks.length} chunks.`,
     });
 
     const receiptItem: HomeConversationItem = {
@@ -654,8 +654,8 @@ export default function App() {
         </div>
       </main>
 
-      {/* Botão flutuante com robô e janela conversacional estilo WhatsApp */}
-      <FloatingRobotChat
+      {/* Coruja assistente flutuante (TAI.AI) com a conversa em balão */}
+      <OwlAssistant
         isOpen={isRobotChatOpen}
         onToggleOpen={() => setIsRobotChatOpen((prev) => !prev)}
         agentState={agentVisualState}

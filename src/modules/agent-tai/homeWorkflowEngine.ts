@@ -15,7 +15,7 @@ export interface ParsedHomeIntent {
 }
 
 /**
- * Classifica a intenção natural do usuário na conversa com o robô.
+ * Classifica a intenção natural do usuário na conversa com a TAI.
  * Reconhece solicitações de upload/ingestão (ex.: "Quero subir meu documento de regras de XPTO"),
  * pedidos de navegação técnica ou perguntas analíticas sobre o documento ativo.
  */
