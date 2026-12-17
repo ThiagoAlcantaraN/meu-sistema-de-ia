@@ -36,7 +36,7 @@ Cada módulo da tela tem sua própria pasta em \`src/modules/\`, com tela, regra
 
 1. Abra **Arquitetura/SpecDrive** para explicar a decisão pelo monólito modular, a stack e o método SpecDrive.
 2. Em **Gestão de tarefas**, mostre o Kanban e o roadmap: cada história com critérios de aceite, divisão Eu × IA e o commit que a entregou.
-3. Clique na **coruja (TAI.AI)** no canto inferior direito (ela pode ser arrastada para qualquer lugar) e envie *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
+3. Clique na **coruja (TAI)** no canto inferior direito (ela pode ser arrastada para qualquer lugar) e envie *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
 4. Acesse **RAG** para inspecionar o documento convertido em Markdown, ajustar \`chunkSize\` e \`overlap\` em tempo real e validar citações por chunk.`;
 
 export const ReadmeModuleView: React.FC<ReadmeModuleViewProps> = ({

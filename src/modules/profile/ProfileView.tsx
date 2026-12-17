@@ -216,7 +216,8 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_80%_20%,rgba(52,211,153,0.25),transparent_45%)]" />
       </div>
       <div className="flex flex-col gap-5 px-6 pb-6 sm:flex-row sm:items-end">
-        <ProfileAvatar size="lg" className="-mt-16" />
+        {/* relative z-10: a foto fica por cima da faixa azul, que também é posicionada */}
+        <ProfileAvatar size="lg" className="relative z-10 -mt-16" />
         <div className="min-w-0 flex-1 space-y-1">
           <div className="text-xs font-semibold uppercase tracking-wide text-blue-700">Quem sou eu</div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">{PROFILE.displayName}</h1>

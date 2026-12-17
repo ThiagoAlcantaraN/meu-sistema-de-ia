@@ -12,9 +12,8 @@ import type {
 import { MarkdownRenderer } from '../../shared/components/MarkdownRenderer';
 import { CorujaTai } from './CorujaTai';
 
-/** Nome exibido na pílula e no cabeçalho da conversa. */
+/** Nome do agente, exibido na pílula abaixo da coruja e no cabeçalho da conversa. */
 export const ASSISTANT_NAME = 'TAI';
-const ASSISTANT_LABEL = `${ASSISTANT_NAME}.AI`;
 
 const POSITION_KEY = 'tai:posicao';
 const OWL_WIDTH = 96; // área da coruja + pílula com o nome
@@ -127,7 +126,7 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
 };
 
 /**
- * TAI.AI: a coruja assistente, presente em todas as telas.
+ * TAI: a coruja assistente, presente em todas as telas.
  * Flutua no canto inferior direito; segurar e arrastar move a coruja (e a conversa, se aberta)
  * e a posição fica lembrada neste navegador. Clicar sem arrastar abre ou fecha a conversa,
  * um balão que sai da coruja. Visual e comportamento iguais aos da Zetsu do GSI-Flow; as respostas
@@ -238,7 +237,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
       {isOpen && (
         <div
           role="dialog"
-          aria-label={`Conversa com a ${ASSISTANT_LABEL}`}
+          aria-label={`Conversa com a ${ASSISTANT_NAME}`}
           className="fixed z-40 flex flex-col rounded-2xl border border-coruja/30 bg-white shadow-2xl"
           style={{
             left: windowX,
@@ -270,7 +269,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
             title="Segure e arraste para mover"
           >
             <div className="leading-tight">
-              <p className="text-sm font-bold">{ASSISTANT_LABEL}</p>
+              <p className="text-sm font-bold">{ASSISTANT_NAME}</p>
               <p className="text-[10px] opacity-80">Assistente de inteligência do Meu sistema de IA</p>
             </div>
             <div className="flex items-center gap-0.5">
@@ -449,7 +448,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
       <div
         role="button"
         tabIndex={0}
-        aria-label={`${ASSISTANT_LABEL}: ${isOpen ? 'fechar' : 'abrir'} conversa`}
+        aria-label={`${ASSISTANT_NAME}: ${isOpen ? 'fechar' : 'abrir'} conversa`}
         aria-expanded={isOpen}
         title={isOpen ? 'Clique para fechar · segure e arraste para mover' : 'Clique para conversar · segure e arraste para mover'}
         className="fixed z-40 flex cursor-grab touch-none select-none flex-col items-center rounded-2xl outline-none active:cursor-grabbing focus-visible:ring-2 focus-visible:ring-coruja/50"
@@ -474,7 +473,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
           <CorujaTai tamanho={72} piscando={blinking} falando={isOpen || isBusy} />
         </div>
         <span className="-mt-1 rounded-full bg-coruja px-2 py-0.5 text-[11px] font-bold tracking-wide text-white shadow">
-          {ASSISTANT_LABEL}
+          {ASSISTANT_NAME}
         </span>
       </div>
     </>

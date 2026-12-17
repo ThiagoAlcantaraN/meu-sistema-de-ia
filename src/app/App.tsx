@@ -654,7 +654,7 @@ export default function App() {
         </div>
       </main>
 
-      {/* Coruja assistente flutuante (TAI.AI) com a conversa em balão */}
+      {/* Coruja assistente flutuante (TAI) com a conversa em balão */}
       <OwlAssistant
         isOpen={isRobotChatOpen}
         onToggleOpen={() => setIsRobotChatOpen((prev) => !prev)}
