@@ -1,0 +1,6 @@
+{
+  "name": "DocuRAG Studio — Pipeline RAG e Agente de Análise",
+  "description": "Demonstração técnica de análise de documentos com pipeline RAG, conversão para Markdown, inspeção de chunks, agente conversacional com fontes rastreáveis e governança RBAC.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
