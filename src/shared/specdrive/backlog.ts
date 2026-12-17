@@ -554,6 +554,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Extraiu o arrastar de histórias para um hook reutilizável e implementou recolher, priorizar e reordenar no roadmap.',
     },
     aiTool: 'Claude Code',
+    evidence: [commit('7698624'), file('src/modules/task-management/components/RoadmapView.tsx', 'RoadmapView.tsx')],
     completedAt: '2026-12-17',
   },
 
