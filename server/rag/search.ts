@@ -50,18 +50,20 @@ semantic AS (                                              -- busca por embeddin
    ORDER BY embedding <=> $1::vector
    LIMIT $5
 )
-SELECT c.id, c.document_id, c.chunk_index, c.section_heading, c.access_profile, c.content,
+SELECT c.id, c.document_id, doc.title AS document_title, c.chunk_index, c.section_heading, c.access_profile, c.content,
        l.rank AS lexical_rank, l.score AS lexical_score,
        s.rank AS semantic_rank, s.score AS semantic_score,
        COALESCE(1.0 / (${RRF_K} + l.rank), 0) + COALESCE(1.0 / (${RRF_K} + s.rank), 0) AS rrf_score
   FROM lexical l
   FULL OUTER JOIN semantic s ON s.id = l.id
   JOIN rag.chunks c ON c.id = COALESCE(l.id, s.id)
+  JOIN rag.documents doc ON doc.id = c.document_id
  ORDER BY rrf_score DESC`.trim();
 
 export interface SearchHit {
   chunkId: string;
   documentId: string;
+  documentTitle: string;
   chunkIndex: number;
   sectionHeading: string;
   accessProfile: string;
@@ -79,16 +81,24 @@ export interface RerankedHit {
   score: number;
 }
 
+export type QuerySource = 'pipeline' | 'chat' | 'guardrails';
+
 export interface SearchResponse {
   queryId: string;
+  createdAt: string;
+  /** null nas consultas gravadas antes de o registro guardar a origem. */
+  source: QuerySource | null;
   query: string;
   accessProfile: AccessProfile;
   terms: string[];
   tsquery: string;
-  blockedByAccess: number;
-  searchable: number;
+  /** null em consultas gravadas antes de o registro guardar esses números. */
+  blockedByAccess: number | null;
+  searchable: number | null;
   hits: SearchHit[];
+  /** Os candidatos reavaliados pelo rerank, na ordem nova. Os topN primeiros vão para o prompt. */
   reranked: RerankedHit[];
+  topN: number;
   embeddingModel: string;
   rerankModel: string;
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
@@ -113,6 +123,7 @@ export async function runHybridQuery(params: {
   return rows.map((r, i) => ({
     chunkId: r.id,
     documentId: r.document_id,
+    documentTitle: r.document_title,
     chunkIndex: r.chunk_index,
     sectionHeading: r.section_heading,
     accessProfile: r.access_profile,
@@ -141,6 +152,7 @@ export async function hybridSearch(params: {
   accessProfile: AccessProfile;
   documentId: string | null;
   topN: number;
+  source?: QuerySource;
 }): Promise<SearchResponse> {
   if (!pool) throw new Error('Banco não configurado.');
   const started = performance.now();
@@ -164,7 +176,9 @@ export async function hybridSearch(params: {
 
 
   t = performance.now();
-  const reranked = await rerankHits(params.query, hits, params.topN);
+  // O rerank reavalia todos os candidatos (o custo da Cohere é por busca, não por trecho);
+  // os topN primeiros seguem para o prompt.
+  const reranked = await rerankHits(params.query, hits, RERANK_CANDIDATES);
   const rerankMs = since(t);
 
   const timingsMs = { embedding: embeddingMs, hybridSql: hybridMs, rerank: rerankMs, total: since(started) };
@@ -173,10 +187,11 @@ export async function hybridSearch(params: {
 
   const pick = (key: 'lexical' | 'semantic') =>
     hits.filter((h) => h[key]).map((h) => ({ chunkId: h.chunkId, ...h[key]! })).sort((a, b) => a.rank - b.rank);
-  const log = await pool.query<{ id: string }>(
+  const log = await pool.query<{ id: string; created_at: Date }>(
     `INSERT INTO rag.queries
-       (document_id, query, access_profile, lexical, semantic, fused, reranked, embedding_model, rerank_model, timings_ms)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+       (document_id, query, access_profile, lexical, semantic, fused, reranked, embedding_model, rerank_model, timings_ms,
+        source, searchable, blocked_by_access, top_n)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id, created_at`,
     [
       params.documentId,
       params.query,
@@ -188,11 +203,17 @@ export async function hybridSearch(params: {
       config.cohereEmbedModel,
       config.cohereRerankModel,
       JSON.stringify(timingsMs),
+      params.source ?? 'pipeline',
+      searchable,
+      total - searchable,
+      params.topN,
     ]
   );
 
   return {
     queryId: log.rows[0].id,
+    createdAt: log.rows[0].created_at.toISOString(),
+    source: params.source ?? 'pipeline',
     query: params.query,
     accessProfile: params.accessProfile,
     terms,
@@ -201,8 +222,99 @@ export async function hybridSearch(params: {
     searchable,
     hits,
     reranked,
+    topN: params.topN,
     embeddingModel: config.cohereEmbedModel,
     rerankModel: config.cohereRerankModel,
     timingsMs,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Registro de consultas (rag.queries)
+// ---------------------------------------------------------------------------
+
+export interface QuerySummary {
+  id: string;
+  createdAt: string;
+  /** null nas consultas gravadas antes de o registro guardar a origem. */
+  source: QuerySource | null;
+  query: string;
+  accessProfile: AccessProfile;
+  candidates: number;
+}
+
+/** As últimas consultas gravadas, da mais nova para a mais antiga. */
+export async function listQueries(limit: number): Promise<QuerySummary[]> {
+  const { rows } = await pool!.query(
+    `SELECT id, created_at, source, query, access_profile, jsonb_array_length(fused) AS candidates
+       FROM rag.queries ORDER BY created_at DESC LIMIT $1`,
+    [limit]
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    createdAt: r.created_at.toISOString(),
+    source: r.source,
+    query: r.query,
+    accessProfile: r.access_profile,
+    candidates: Number(r.candidates),
+  }));
+}
+
+type Ranked = { chunkId: string; rank: number; score: number };
+
+/**
+ * Remonta uma consulta gravada no mesmo formato da resposta da busca, juntando
+ * as listas de cada etapa com o conteúdo atual dos chunks. Chunks de documentos
+ * já removidos aparecem como removidos.
+ */
+export async function loadStoredQuery(id: string): Promise<SearchResponse | null> {
+  const { rows } = await pool!.query('SELECT * FROM rag.queries WHERE id = $1', [id]);
+  const q = rows[0];
+  if (!q) return null;
+  const fused = q.fused as Ranked[];
+  const lexical = new Map((q.lexical as Ranked[]).map((r) => [r.chunkId, r]));
+  const semantic = new Map((q.semantic as Ranked[]).map((r) => [r.chunkId, r]));
+  const chunks = await pool!.query(
+    `SELECT c.id, c.document_id, d.title, c.chunk_index, c.section_heading, c.access_profile, c.content
+       FROM rag.chunks c JOIN rag.documents d ON d.id = c.document_id
+      WHERE c.id = ANY($1::uuid[])`,
+    [fused.map((f) => f.chunkId)]
+  );
+  const byId = new Map(chunks.rows.map((c) => [c.id, c]));
+  const hits: SearchHit[] = fused.map((f) => {
+    const c = byId.get(f.chunkId);
+    const lx = lexical.get(f.chunkId);
+    const sm = semantic.get(f.chunkId);
+    return {
+      chunkId: f.chunkId,
+      documentId: c?.document_id ?? '',
+      documentTitle: c?.title ?? 'Documento removido',
+      chunkIndex: c?.chunk_index ?? -1,
+      sectionHeading: c?.section_heading ?? '(chunk removido do banco)',
+      accessProfile: c?.access_profile ?? '',
+      content: c?.content ?? '',
+      lexical: lx ? { rank: lx.rank, score: lx.score } : null,
+      semantic: sm ? { rank: sm.rank, score: sm.score } : null,
+      rrfScore: f.score,
+      fusedRank: f.rank,
+    };
+  });
+  const terms = queryTerms(q.query);
+  return {
+    queryId: q.id,
+    createdAt: q.created_at.toISOString(),
+    source: q.source,
+    query: q.query,
+    accessProfile: q.access_profile,
+    terms,
+    tsquery: toOrTsQuery(terms),
+    blockedByAccess: q.blocked_by_access,
+    searchable: q.searchable,
+    hits,
+    reranked: q.reranked as RerankedHit[],
+    topN: q.top_n ?? (q.reranked as RerankedHit[]).length,
+    embeddingModel: q.embedding_model,
+    rerankModel: q.rerank_model,
+    timingsMs: q.timings_ms,
   };
 }

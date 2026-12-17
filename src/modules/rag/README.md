@@ -31,6 +31,18 @@ O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`
 - Enviar um arquivo com um nome que já existe cria a próxima versão (`rag.documents.version`): ela entra na consulta e as anteriores saem, mas continuam no banco.
 - Sem documento marcado, `POST /api/rag/ask` responde que não há documentos para consultar, sem chamar a Cohere nem o Claude.
 
+## Onde ver cada etapa no banco
+
+Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mesmo dado direto no Postgres:
+
+| Etapa | Tabela | O que tem |
+|---|---|---|
+| Chunking | `rag.chunks` | Texto de cada chunk, posições (`char_start`, `char_end`), `token_estimate`, `overlap_chars` e o embedding |
+| Busca híbrida | `rag.queries` | Uma linha por pergunta: `created_at`, `access_profile`, `source` (pipeline, chat ou guardrails) e as listas `lexical`, `semantic` e `fused` |
+| Reranking | `rag.queries.reranked` | Os 10 candidatos reavaliados, com `previousRank` (posição na fusão), `rank` (depois do rerank) e a nota |
+
+As listas são `jsonb`; `jsonb_to_recordset` transforma cada uma em linhas para juntar com `rag.chunks`. O registro guarda o perfil de acesso de quem perguntou (o site não tem login) e a pergunta já com dados pessoais mascarados.
+
 ## Guardrails (etapa 5)
 
 Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`server/rag/guardrails.ts`):

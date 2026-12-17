@@ -4,6 +4,7 @@ import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type ChunkEmbedding, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
 import type { ParseFormat } from '../../engine/documentParser';
+import { FirstCutWalkthrough } from './FirstCutWalkthrough';
 import { StageSection } from './StageSection';
 
 interface ChunkingStageProps {
@@ -91,11 +92,6 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
     };
   }, [chunks]);
 
-  const overlapExample = useMemo(() => {
-    const index = chunks.findIndex((c, i) => i > 0 && c.overlap_chars > 0);
-    return index > 0 ? { previous: chunks[index - 1], current: chunks[index] } : null;
-  }, [chunks]);
-
   if (!doc) {
     return (
       <p className="rounded-xl border border-dashed border-slate-200 bg-white p-8 text-center text-xs text-slate-500">
@@ -173,7 +169,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
       {/* 2.2 Overlap */}
       <StageSection
         step="2.2"
-        title="Overlap (sobreposição)"
+        title="Overlap (sobreposição) e o primeiro recorte"
         description="Cada chunk começa repetindo o fim do anterior. Assim uma frase ou cláusula cortada na fronteira aparece inteira em pelo menos um dos dois, e a busca não perde a ideia no meio. O custo é armazenar e processar um pouco de texto repetido; o usual é algo entre 10% e 20% do tamanho do chunk."
       >
         <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -195,43 +191,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
           className="w-full cursor-pointer accent-amber-600"
         />
 
-        {overlapExample ? (
-          <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
-            {[overlapExample.previous, overlapExample.current].map((chunk, i) => {
-              const shared = overlapExample.current.content.slice(0, overlapExample.current.overlap_chars);
-              const text = chunk.content;
-              const sharedStart = i === 0 ? Math.max(0, text.lastIndexOf(shared)) : 0;
-              return (
-                <div key={chunk.id} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-                  <p className="mb-1.5 font-mono text-[11px] font-semibold text-slate-700">
-                    Chunk {label(chunk)} {i === 0 ? '· fim do trecho' : '· começo do trecho'}
-                  </p>
-                  <p className="text-[11px] leading-relaxed text-slate-600">
-                    {i === 0 ? (
-                      <>
-                        …{text.slice(Math.max(0, sharedStart - 140), sharedStart)}
-                        <mark className="rounded-xs bg-amber-100 px-0.5 text-amber-900">{text.slice(sharedStart)}</mark>
-                      </>
-                    ) : (
-                      <>
-                        <mark className="rounded-xs bg-amber-100 px-0.5 text-amber-900">{shared}</mark>
-                        {text.slice(shared.length, shared.length + 140)}…
-                      </>
-                    )}
-                  </p>
-                </div>
-              );
-            })}
-            <p className="text-[11px] text-amber-700 md:col-span-2">
-              Em âmbar: o trecho que aparece nos dois chunks ({overlapExample.current.overlap_chars} chars, coluna
-              overlap_chars).
-            </p>
-          </div>
-        ) : (
-          <p className="mt-3 text-[11px] text-slate-500">
-            Neste documento nenhum chunk herdou texto do anterior (overlap zero ou seções curtas, que cabem num chunk só).
-          </p>
-        )}
+        <FirstCutWalkthrough documentId={doc.id} chunks={chunks} chunkSize={doc.chunk_size} />
       </StageSection>
 
       {changed && (

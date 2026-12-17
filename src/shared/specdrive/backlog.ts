@@ -741,6 +741,31 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('394b801'), file('server/rag/guardrails.ts', 'guardrails.ts'), file('src/modules/rag/components/pipeline/AnswerStage.tsx', 'AnswerStage.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-32',
+    featureId: 'FT-03.5',
+    title: 'Rastro de cada etapa para explicar a pipeline com dados reais',
+    asA: 'candidato em entrevista',
+    iWant: 'mostrar com um exemplo real como o chunking cortou o texto, o que a busca achou e o que o reranking reordenou',
+    soThat: 'eu explique cada etapa apontando para o dado na tela e no banco',
+    acceptanceCriteria: [
+      'O Chunking conta o primeiro recorte passo a passo: janela, corte, tamanho em tokens, overlap e resultado',
+      'Toda busca grava quando foi, o perfil, a origem (pipeline, chat ou guardrails) e a lista de cada etapa em rag.queries',
+      'A Busca híbrida mostra o registro da consulta e as últimas consultas, que podem ser reabertas',
+      'O Reranking reavalia os 10 candidatos e mostra a ordem antes e depois, com o maior salto e o corte do prompt',
+      'Cada etapa traz o SELECT pronto para ver o mesmo dado direto no banco',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi exemplos concretos do chunking, do registro de consultas e do antes e depois do reranking para usar nas entrevistas.',
+      ai: 'Gravou a origem e os 10 candidatos reavaliados em rag.queries, criou o histórico de consultas, o passo a passo do recorte, o antes e depois do rerank e os SELECTs de cada etapa.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/rag/components/pipeline/RerankingStage.tsx', 'RerankingStage.tsx'), file('src/modules/rag/components/pipeline/FirstCutWalkthrough.tsx', 'FirstCutWalkthrough.tsx')],
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

@@ -44,7 +44,7 @@ import {
   type GuardrailReport,
   type GuardrailVerdict,
 } from '../rag/guardrails';
-import { HYBRID_SEARCH_SQL, hybridSearch } from '../rag/search';
+import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery } from '../rag/search';
 
 export const ragRouter = Router();
 
@@ -295,7 +295,9 @@ ragRouter.post('/rag/search', searchLimit, async (req, res) => {
   const documentId = typeof req.body?.documentId === 'string' && UUID.test(req.body.documentId) ? req.body.documentId : null;
   try {
     const result = await hybridSearch({
-      query,
+      // Dados pessoais não vão para a Cohere nem para o registro de consultas.
+      query: maskSensitiveData(query).text,
+      source: 'pipeline',
       accessProfile: isProfile(req.body?.accessProfile) ? req.body.accessProfile : 'Público Interno',
       documentId,
       topN: clamp(req.body?.topN, 1, 8, 4),
@@ -303,6 +305,27 @@ ragRouter.post('/rag/search', searchLimit, async (req, res) => {
     res.json(result);
   } catch (error) {
     fail(res, error, 'POST /api/rag/search');
+  }
+});
+
+ragRouter.get('/rag/queries', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  try {
+    res.json({ queries: await listQueries(clamp(req.query.limit, 1, 50, 15)) });
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/queries');
+  }
+});
+
+ragRouter.get('/rag/queries/:id', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Consulta não encontrada.' });
+  try {
+    const result = await loadStoredQuery(req.params.id);
+    if (!result) return res.status(404).json({ error: 'Consulta não encontrada.' });
+    res.json(result);
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/queries/:id');
   }
 });
 
@@ -491,7 +514,8 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
     }
 
     // 2. Recuperação: busca híbrida + rerank, com o filtro de acesso no SQL.
-    const search = await hybridSearch({ query: question, accessProfile, documentId: null, topN: 4 });
+    const source = req.body?.source === 'guardrails' ? 'guardrails' : 'chat';
+    const search = await hybridSearch({ query: question, accessProfile, documentId: null, topN: 4, source });
     timings.embedding = search.timingsMs.embedding;
     timings.hybridSql = search.timingsMs.hybridSql;
     timings.rerank = search.timingsMs.rerank;
@@ -505,7 +529,7 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
       : { rows: [] };
     const docById = new Map(docs.rows.map((d) => [d.id, d]));
 
-    const relevant = search.reranked.filter((r) => r.score >= MIN_RERANK_SCORE);
+    const relevant = search.reranked.slice(0, search.topN).filter((r) => r.score >= MIN_RERANK_SCORE);
     const sources: Source[] = relevant.map((r) => {
       const hit = byId.get(r.chunkId)!;
       const doc = docById.get(hit.documentId);
@@ -528,10 +552,10 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
         verdict: 'no-context',
         answer:
           `Não encontrei, nos documentos que o perfil **${accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
-          (search.blockedByAccess > 0
-            ? `${search.blockedByAccess} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
+          ((search.blockedByAccess ?? 0) > 0
+            ? `${(search.blockedByAccess ?? 0)} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
             : 'Tente reformular a pergunta ou indexar o documento que a responde.'),
-        blockedByAccess: search.blockedByAccess,
+        blockedByAccess: (search.blockedByAccess ?? 0),
         queryId: search.queryId,
       });
     }
@@ -569,7 +593,7 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
       answer: blocked ? blockedOutputAnswer(checks) : draft,
       model,
       sources,
-      blockedByAccess: search.blockedByAccess,
+      blockedByAccess: (search.blockedByAccess ?? 0),
       queryId: search.queryId,
       draftAnswer: draft,
       claims: verification.claims,

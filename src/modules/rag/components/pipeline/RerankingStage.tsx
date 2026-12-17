@@ -1,6 +1,7 @@
-import React from 'react';
-import { ArrowDown, ArrowUp, Minus, RefreshCw, Timer } from 'lucide-react';
-import type { SearchResult } from '../../api/ragApi';
+import React, { useState } from 'react';
+import { ArrowDown, ArrowRight, ArrowUp, Minus, RefreshCw, Timer } from 'lucide-react';
+import type { SearchHit, SearchResult } from '../../api/ragApi';
+import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
 
 interface RerankingStageProps {
@@ -11,6 +12,8 @@ interface RerankingStageProps {
   busy: boolean;
 }
 
+const label = (hit: SearchHit) => (hit.chunkIndex < 0 ? '#??' : `#${String(hit.chunkIndex + 1).padStart(2, '0')}`);
+
 const excerpt = (text: string, size = 240) => {
   const clean = text.replace(/\s+/g, ' ').trim();
   return clean.length > size ? `${clean.slice(0, size)}…` : clean;
@@ -19,14 +22,14 @@ const excerpt = (text: string, size = 240) => {
 const Movement: React.FC<{ from: number; to: number }> = ({ from, to }) => {
   if (from === to)
     return (
-      <span className="inline-flex items-center text-slate-400" title="Mesma posição da busca híbrida">
+      <span className="inline-flex w-8 items-center justify-end text-slate-400" title="Mesma posição da busca híbrida">
         <Minus className="h-3 w-3" />
       </span>
     );
   const up = to < from;
   return (
     <span
-      className={`inline-flex items-center gap-0.5 font-mono text-[10px] font-semibold ${up ? 'text-emerald-600' : 'text-rose-600'}`}
+      className={`inline-flex w-8 items-center justify-end gap-0.5 font-mono text-[10px] font-semibold ${up ? 'text-emerald-600' : 'text-rose-600'}`}
       title={`Era ${from}º na busca híbrida`}
     >
       {up ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />}
@@ -35,19 +38,59 @@ const Movement: React.FC<{ from: number; to: number }> = ({ from, to }) => {
   );
 };
 
+const rerankSql = (id: string) => `-- Antes (posição na fusão) e depois (posição no rerank) de cada candidato
+SELECT r."previousRank" AS antes, r.rank AS depois,
+       d.title AS documento, c.chunk_index + 1 AS chunk, c.section_heading,
+       round(r.score::numeric, 3) AS nota_rerank
+  FROM rag.queries q
+ CROSS JOIN jsonb_to_recordset(q.reranked)
+       AS r("chunkId" uuid, rank int, "previousRank" int, score float8)
+  JOIN rag.chunks c ON c.id = r."chunkId"
+  JOIN rag.documents d ON d.id = c.document_id
+ WHERE q.id = '${id}'
+ ORDER BY r.rank;`;
+
 /**
  * Etapa 4 da pipeline: o Cohere Rerank reavalia os candidatos da busca híbrida
  * lendo a pergunta e cada trecho juntos, e só os melhores seguem para o prompt.
  */
 export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, onChangeTopN, onSearchAgain, busy }) => {
+  const [hovered, setHovered] = useState<string | null>(null);
   const byId = new Map(result?.hits.map((h) => [h.chunkId, h]) ?? []);
+  const before = result?.hits.slice(0, 10) ?? [];
+  const after = (result?.reranked ?? []).filter((r) => byId.has(r.chunkId));
+  const kept = after.slice(0, topN);
+
+  // A história desta consulta: quem virou o 1º e qual foi o maior salto.
+  const top = after[0];
+  const biggest = [...after].sort((a, b) => b.previousRank - b.rank - (a.previousRank - a.rank))[0];
+  const story = !top
+    ? null
+    : top.previousRank !== 1
+      ? `O trecho ${label(byId.get(top.chunkId)!)} (“${byId.get(top.chunkId)!.sectionHeading}”) era o ${top.previousRank}º na busca híbrida e o reranking o colocou em 1º.`
+      : biggest && biggest.previousRank - biggest.rank > 0
+        ? `O reranking confirmou o 1º colocado da busca híbrida. O maior salto foi do ${label(byId.get(biggest.chunkId)!)}: de ${biggest.previousRank}º para ${biggest.rank}º.`
+        : 'O reranking concordou com a ordem da busca híbrida.';
+
+  const row = (hit: SearchHit, chunkId: string, inner: React.ReactNode, dim: boolean) => (
+    <li
+      key={chunkId}
+      onMouseEnter={() => setHovered(chunkId)}
+      onMouseLeave={() => setHovered(null)}
+      className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-[11px] transition-colors ${
+        hovered === chunkId ? 'bg-amber-50 ring-1 ring-amber-300' : dim ? 'opacity-50' : ''
+      }`}
+    >
+      {inner}
+    </li>
+  );
 
   return (
     <div className="space-y-5">
       <StageSection
         step="4.1"
         title="Reranking com Cohere"
-        description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. O reranker é um cross-encoder: lê a pergunta e cada candidato juntos e dá uma nota de relevância bem mais precisa. Por ser mais caro, roda só sobre os 10 primeiros da fusão, e só os melhores viram contexto do modelo."
+        description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. O reranker é um cross-encoder: lê a pergunta e cada candidato juntos e dá uma nota de relevância de 0 a 1, bem mais precisa. Ele reavalia os 10 candidatos da fusão e só os melhores viram contexto do modelo."
       >
         <div className="grid grid-cols-1 gap-3 text-[11px] leading-relaxed text-slate-600 md:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3">
@@ -64,19 +107,19 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
             <p className="font-semibold text-slate-800">Saída</p>
-            <p>Os melhores trechos com nota de 0 a 1, gravados com a busca em rag.queries.</p>
+            <p>Os 10 reordenados com a nota de cada um. Os {topN} primeiros vão para o prompt; os outros são descartados.</p>
           </div>
         </div>
       </StageSection>
 
       <StageSection
         step="4.2"
-        title="Resultado do reranking"
-        description={result ? <>Pergunta: “{result.query}” · perfil {result.accessProfile}</> : 'Faça uma busca na etapa Busca híbrida.'}
+        title="Antes e depois do reranking"
+        description={result ? <>Pergunta: “{result.query}” · perfil {result.accessProfile}</> : 'Faça uma busca na etapa Busca híbrida ou abra uma consulta do histórico.'}
         aside={
           <div className="flex shrink-0 items-center gap-2">
             <label htmlFor="rerank-topn" className="text-[11px] text-slate-600">
-              Manter
+              Mandar para o prompt
             </label>
             <select
               id="rerank-topn"
@@ -86,7 +129,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
             >
               {[3, 4, 5].map((n) => (
                 <option key={n} value={n}>
-                  {n} melhores
+                  os {n} melhores
                 </option>
               ))}
             </select>
@@ -104,46 +147,126 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
           </div>
         }
       >
-        {!result ? null : result.reranked.length === 0 ? (
+        {!result ? null : after.length === 0 ? (
           <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
             A busca híbrida não trouxe candidatos para esta pergunta.
           </p>
         ) : (
           <>
-            <ol className="space-y-2">
-              {result.reranked.map((item) => {
-                const hit = byId.get(item.chunkId);
-                if (!hit) return null;
-                return (
-                  <li key={item.chunkId} className="rounded-lg border border-slate-200 p-3">
-                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
-                      <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 font-mono text-[11px] font-semibold text-white">
-                        {item.rank}
-                      </span>
-                      <span className="font-mono font-semibold text-slate-800">#{String(hit.chunkIndex + 1).padStart(2, '0')}</span>
-                      <span className="min-w-0 flex-1 truncate font-medium text-slate-700">{hit.sectionHeading}</span>
-                      <Movement from={item.previousRank} to={item.rank} />
-                      <span className="h-1.5 w-20 overflow-hidden rounded-full bg-slate-100">
-                        <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${item.score * 100}%` }} />
-                      </span>
-                      <span className="w-12 text-right font-mono tabular-nums text-slate-800">{item.score.toFixed(3)}</span>
-                    </div>
-                    <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">{excerpt(hit.content)}</p>
-                  </li>
-                );
-              })}
-            </ol>
+            {story && (
+              <p className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-900">{story}</p>
+            )}
+            {after.length < before.length && (
+              <p className="mb-3 text-[11px] text-slate-500">
+                Esta consulta foi gravada quando o registro guardava só os {after.length} trechos mantidos; os outros não têm
+                a posição depois do reranking.
+              </p>
+            )}
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_auto_1fr]">
+              <div className="min-w-0">
+                <p className="mb-1.5 text-[11px] font-semibold text-slate-700">Chegaram da busca híbrida (ordem da fusão)</p>
+                <ol className="space-y-0.5">
+                  {before.map((hit) =>
+                    row(
+                      hit,
+                      hit.chunkId,
+                      <>
+                        <span className="w-6 shrink-0 text-right font-mono font-semibold text-slate-400">{hit.fusedRank}º</span>
+                        <span className="shrink-0 font-mono font-semibold text-slate-800">{label(hit)}</span>
+                        <span className="min-w-0 flex-1 truncate text-slate-600">{hit.sectionHeading}</span>
+                        <span className="shrink-0 font-mono tabular-nums text-slate-500">{hit.rrfScore.toFixed(4)}</span>
+                      </>,
+                      false
+                    )
+                  )}
+                </ol>
+              </div>
+              <div className="hidden items-center lg:flex" aria-hidden="true">
+                <ArrowRight className="h-5 w-5 text-slate-300" />
+              </div>
+              <div className="min-w-0">
+                <p className="mb-1.5 text-[11px] font-semibold text-slate-700">Depois do reranking (nota da Cohere)</p>
+                <ol className="space-y-0.5">
+                  {after.map((item, i) => {
+                    const hit = byId.get(item.chunkId)!;
+                    return (
+                      <React.Fragment key={item.chunkId}>
+                        {i === topN && (
+                          <li className="flex items-center gap-2 py-1 text-[10px] font-medium uppercase tracking-wide text-slate-400">
+                            <span className="h-px flex-1 bg-slate-200" />
+                            daqui para baixo fica fora do prompt
+                            <span className="h-px flex-1 bg-slate-200" />
+                          </li>
+                        )}
+                        {row(
+                          hit,
+                          item.chunkId,
+                          <>
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full font-mono text-[10px] font-semibold ${
+                                i < topN ? 'bg-blue-600 text-white' : 'bg-slate-200 text-slate-600'
+                              }`}
+                            >
+                              {item.rank}
+                            </span>
+                            <span className="shrink-0 font-mono font-semibold text-slate-800">{label(hit)}</span>
+                            <span className="min-w-0 flex-1 truncate text-slate-600">{hit.sectionHeading}</span>
+                            <Movement from={item.previousRank} to={item.rank} />
+                            <span className="hidden h-1.5 w-14 shrink-0 overflow-hidden rounded-full bg-slate-100 xl:block">
+                              <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${item.score * 100}%` }} />
+                            </span>
+                            <span className="w-10 shrink-0 text-right font-mono tabular-nums text-slate-800">{item.score.toFixed(3)}</span>
+                          </>,
+                          i >= topN
+                        )}
+                      </React.Fragment>
+                    );
+                  })}
+                </ol>
+              </div>
+            </div>
             <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
-              <span>A seta mostra quanto o chunk subiu ou desceu em relação à fusão.</span>
+              <span>Passe o mouse num trecho para achá-lo nas duas listas. A seta mostra quantas posições ele subiu ou desceu.</span>
               <span className="inline-flex items-center gap-1 font-mono">
                 <Timer className="h-3 w-3" />
                 rerank {result.timingsMs.rerank} ms · total {result.timingsMs.total} ms
               </span>
-              <span className="font-mono">rag.queries.id = {result.queryId}</span>
             </p>
+            <div className="mt-3">
+              <SqlSnippet title="Ver o antes e depois direto no banco (rag.queries.reranked)" sql={rerankSql(result.queryId)} />
+            </div>
           </>
         )}
       </StageSection>
+
+      {result && kept.length > 0 && (
+        <StageSection
+          step="4.3"
+          title={`Os ${kept.length} trechos que vão para o prompt`}
+          description="É este texto, com a fonte de cada trecho, que o modelo recebe como contexto para responder. No chat, um trecho com nota abaixo de 0,1 também fica de fora: é o guardrail de relevância."
+        >
+          <ol className="space-y-2">
+            {kept.map((item) => {
+              const hit = byId.get(item.chunkId)!;
+              return (
+                <li key={item.chunkId} className="rounded-lg border border-slate-200 p-3">
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-600 font-mono text-[11px] font-semibold text-white">
+                      {item.rank}
+                    </span>
+                    <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>
+                    <span className="min-w-0 flex-1 truncate font-medium text-slate-700">
+                      {hit.sectionHeading} <span className="font-normal text-slate-400">· {hit.documentTitle}</span>
+                    </span>
+                    <span className="font-mono tabular-nums text-slate-800">{item.score.toFixed(3)}</span>
+                  </div>
+                  <p className="mt-1.5 text-[11px] leading-relaxed text-slate-600">{excerpt(hit.content)}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </StageSection>
+      )}
     </div>
   );
 };

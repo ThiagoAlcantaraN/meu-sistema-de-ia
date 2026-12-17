@@ -69,6 +69,7 @@ export interface ChunkEmbedding {
 export interface SearchHit {
   chunkId: string;
   documentId: string;
+  documentTitle: string;
   chunkIndex: number;
   sectionHeading: string;
   accessProfile: string;
@@ -79,19 +80,37 @@ export interface SearchHit {
   fusedRank: number;
 }
 
+export type QuerySource = 'pipeline' | 'chat' | 'guardrails';
+
 export interface SearchResult {
   queryId: string;
+  createdAt: string;
+  /** null nas consultas gravadas antes de o registro guardar a origem. */
+  source: QuerySource | null;
   query: string;
   accessProfile: AccessProfile;
   terms: string[];
   tsquery: string;
-  blockedByAccess: number;
-  searchable: number;
+  /** null em consultas gravadas antes de o registro guardar esses números. */
+  blockedByAccess: number | null;
+  searchable: number | null;
   hits: SearchHit[];
+  /** Os candidatos reavaliados pelo rerank, na ordem nova; os topN primeiros vão para o prompt. */
   reranked: { chunkId: string; rank: number; previousRank: number; score: number }[];
+  topN: number;
   embeddingModel: string;
   rerankModel: string;
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
+}
+
+export interface QuerySummary {
+  id: string;
+  createdAt: string;
+  /** null nas consultas gravadas antes de o registro guardar a origem. */
+  source: QuerySource | null;
+  query: string;
+  accessProfile: AccessProfile;
+  candidates: number;
 }
 
 export type EvalStage = 'lexical' | 'semantic' | 'hybrid' | 'reranked';
@@ -269,7 +288,10 @@ export const ragApi = {
   chunkEmbedding: (id: string) => request<ChunkEmbedding>(`/chunks/${id}/embedding`),
   search: (params: { query: string; accessProfile: AccessProfile; documentId: string | null; topN: number }) =>
     post<SearchResult>('/search', params),
-  ask: (params: { question: string; accessProfile: AccessProfile }) => post<AskResult>('/ask', { ...params, history: [] }),
+  queries: () => request<{ queries: QuerySummary[] }>('/queries?limit=15').then((r) => r.queries),
+  query: (id: string) => request<SearchResult>(`/queries/${id}`),
+  ask: (params: { question: string; accessProfile: AccessProfile }) =>
+    post<AskResult>('/ask', { ...params, history: [], source: 'guardrails' }),
   evalCases: () => request<{ cases: EvalCase[] }>('/evals/cases').then((r) => r.cases),
   addEvalCase: (payload: { question: string; expectedEvidence: string; accessProfile: AccessProfile; kind: EvalCase['kind'] }) =>
     post<{ id: string }>('/evals/cases', payload),

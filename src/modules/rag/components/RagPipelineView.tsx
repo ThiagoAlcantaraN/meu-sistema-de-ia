@@ -5,6 +5,7 @@ import {
   ragApi,
   type DocumentDetail,
   type DocumentSummary,
+  type QuerySummary,
   type RagStatus,
   type SearchResult,
   type StoredChunk,
@@ -151,11 +152,30 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       setSearchResult(null);
     });
 
+  const [queryHistory, setQueryHistory] = useState<QuerySummary[]>([]);
+  const refreshHistory = () =>
+    ragApi
+      .queries()
+      .then(setQueryHistory)
+      .catch(() => setQueryHistory([]));
+  useEffect(() => {
+    if (ready && (stage === 'search' || stage === 'rerank')) refreshHistory();
+  }, [ready, stage]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const handleSearch = () =>
     run('Buscando…', async () => {
       setSearchResult(
         await ragApi.search({ query, accessProfile: userProfile, documentId: searchAll ? null : activeId, topN })
       );
+      await refreshHistory();
+    });
+
+  const handleOpenQuery = (id: string) =>
+    run('Abrindo a consulta gravada…', async () => {
+      const stored = await ragApi.query(id);
+      setSearchResult(stored);
+      setQuery(stored.query);
+      setTopN(Math.min(5, Math.max(3, stored.topN)));
     });
 
   const index = STAGES.findIndex((s) => s.id === stage);
@@ -227,6 +247,8 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onSearch={handleSearch}
             result={searchResult}
             sql={status?.hybridSearchSql ?? ''}
+            history={queryHistory}
+            onOpenQuery={handleOpenQuery}
           />
         ) : stage === 'answer' ? (
           <AnswerStage
