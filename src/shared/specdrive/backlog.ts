@@ -457,6 +457,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou o botão, o menu, as cores e aplicou os exemplos.',
     },
     aiTool: 'Claude Code',
+    evidence: [commit('5d3cf32'), file('src/modules/task-management/components/PrioritizeControl.tsx', 'PrioritizeControl.tsx')],
     completedAt: '2026-12-17',
   },
 
