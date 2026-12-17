@@ -10,7 +10,7 @@ import type {
   PipelineConfig,
 } from '../../shared/types/domain';
 import { AgentChatView } from './components/AgentChatView';
-import { DocumentsPipelineView } from './components/DocumentsPipelineView';
+import { RagPipelineView } from './components/RagPipelineView';
 
 interface RagModuleViewProps {
   documents: DocumentRecord[];
@@ -90,7 +90,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
                 : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            Pipeline & Chunks
+            Pipeline de RAG
           </button>
           <button
             type="button"
@@ -107,7 +107,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
       </div>
 
       {activeTab === 'pipeline' ? (
-        <DocumentsPipelineView
+        <RagPipelineView
           documents={documents}
           activeDocument={activeDocument}
           chunks={chunks}

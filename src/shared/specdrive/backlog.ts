@@ -102,6 +102,7 @@ export const FEATURES: Feature[] = [
   { id: 'FT-03.2', epicId: 'EP-03', title: 'Narrativa do portfólio', description: 'README que explica o objetivo e guia quem lê o código.' },
   { id: 'FT-03.3', epicId: 'EP-03', title: 'Arquitetura explicada na aplicação', description: 'Decisões, stack e método de trabalho visíveis na tela.' },
   { id: 'FT-03.4', epicId: 'EP-03', title: 'Gestão de produto visível', description: 'Kanban e roadmap SpecDrive com o histórico real do projeto.' },
+  { id: 'FT-03.5', epicId: 'EP-03', title: 'Pipeline de RAG explicada', description: 'A pipeline de RAG como uma trilha de etapas, cada uma mostrando o que faz e por quê.' },
   // EP-04
   { id: 'FT-04.1', epicId: 'EP-04', title: 'Apresentação pessoal', description: 'Foto e chamada "Quem sou eu" em destaque.' },
   { id: 'FT-04.2', epicId: 'EP-04', title: 'Histórico profissional', description: 'Página dedicada à trajetória, experiências e formação.' },
@@ -555,6 +556,29 @@ export const USER_STORIES: UserStory[] = [
     },
     aiTool: 'Claude Code',
     evidence: [commit('7698624'), file('src/modules/task-management/components/RoadmapView.tsx', 'RoadmapView.tsx')],
+    completedAt: '2026-12-17',
+  },
+  {
+    id: 'US-25',
+    featureId: 'FT-03.5',
+    title: 'Percorrer a pipeline de RAG por etapas',
+    asA: 'avaliador técnico',
+    iWant: 'ver a pipeline de RAG como etapas ligadas, começando pelo upload e parse do documento e seguindo para o chunking',
+    soThat: 'eu entenda o que cada etapa faz e as decisões por trás dela',
+    acceptanceCriteria: [
+      'A tela mostra a pipeline como bolinhas ligadas por uma linha; clicar numa etapa abre o detalhe embaixo',
+      'A primeira etapa recebe o documento (arquivo, texto colado ou exemplo)',
+      'O parse pode gerar Markdown ou JSON, com texto explicando quando usar cada um, e mostra o resultado',
+      'A segunda etapa é o Chunking, com tamanho, overlap e inspeção dos chunks',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Desenhei a pipeline em etapas clicáveis e defini as duas saídas do parse.',
+      ai: 'Implementou a trilha de etapas, o parse para JSON, os textos de cada formato e a etapa de chunking.',
+    },
+    aiTool: 'Claude Code',
     completedAt: '2026-12-17',
   },
 

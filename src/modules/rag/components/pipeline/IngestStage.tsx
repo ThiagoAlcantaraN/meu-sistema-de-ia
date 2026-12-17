@@ -1,0 +1,422 @@
+import React, { useMemo, useRef, useState } from 'react';
+import { Braces, Check, ClipboardPaste, FileText, FileUp, Hash, Sparkles } from 'lucide-react';
+import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
+import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
+import type { AccessProfile, DocumentRecord, DocumentSourceType } from '../../../../shared/types/domain';
+import { markdownForDisplay, parseDocumentToJson, type ParseFormat } from '../../engine/documentParser';
+
+export interface UploadInput {
+  title: string;
+  fileName: string;
+  sourceType: DocumentSourceType;
+  rawContent: string;
+  defaultProfile: AccessProfile;
+}
+
+interface IngestStageProps {
+  documents: DocumentRecord[];
+  activeDocument: DocumentRecord;
+  defaultProfile: AccessProfile;
+  parseFormat: ParseFormat;
+  onChangeParseFormat: (format: ParseFormat) => void;
+  onSelectDocument: (docId: string) => void;
+  onUploadDocument: (input: UploadInput) => void;
+}
+
+/** Por que escolher cada formato de saída do parse. */
+const PARSE_OPTIONS: Record<
+  ParseFormat,
+  { label: string; Icon: typeof Hash; summary: string; reasons: string[]; bestFor: string; tradeOff: string }
+> = {
+  markdown: {
+    label: 'Markdown',
+    Icon: Hash,
+    summary: 'Texto com estrutura leve: títulos, listas e tabelas continuam legíveis para pessoas e para o modelo.',
+    reasons: [
+      'Preserva a hierarquia do documento (#, ##, ###), que vira a fronteira natural dos chunks.',
+      'É o formato que os LLMs mais viram no treino: o modelo entende títulos, listas e tabelas sem instrução extra.',
+      'Gasta poucos tokens com marcação, então sobra mais espaço de contexto para o conteúdo.',
+      'Dá para ler e revisar direto, o que facilita auditar o que foi indexado e citado.',
+    ],
+    bestFor: 'Documentos narrativos: políticas, manuais, contratos, relatórios e páginas de wiki.',
+    tradeOff: 'Metadados ficam misturados ao texto (como os comentários de RBAC) e precisam ser extraídos depois.',
+  },
+  json: {
+    label: 'JSON',
+    Icon: Braces,
+    summary: 'Cada seção vira um objeto com campos explícitos: título, perfil de acesso, conteúdo e tamanho.',
+    reasons: [
+      'Separa conteúdo de metadados: perfil de acesso, origem e ordem ficam em campos próprios, prontos para filtro.',
+      'Pode ser validado por schema, então um parse quebrado é pego antes de chegar ao índice.',
+      'Encaixa direto em APIs, filas e bancos vetoriais, que esperam metadados estruturados ao lado do texto.',
+      'Mantém registros e tabelas campo a campo, sem perder a relação entre coluna e valor.',
+    ],
+    bestFor: 'Dados estruturados: CSV, planilhas, formulários, tickets e exportações de sistemas.',
+    tradeOff: 'Chaves, aspas e escapes custam tokens e deixam o texto menos natural para o modelo ler.',
+  },
+};
+
+function formatFromFileName(name: string): DocumentSourceType {
+  const ext = name.split('.').pop()?.toLowerCase() ?? 'txt';
+  if (ext === 'md' || ext === 'markdown') return 'md';
+  if (ext === 'csv' || ext === 'json') return ext;
+  return 'txt';
+}
+
+const EXAMPLE_TEXT =
+  `1. Objetivo da Integração MCP\n` +
+  `O conector MCP de faturamento permite que o Agente consulte faturas em aberto sem expor credenciais de banco de dados ao prompt do usuário.\n\n` +
+  `<!-- rbac: Engenharia -->\n` +
+  `2. Limites de Taxa e Cache Semântico\n` +
+  `O gateway aplica rate limit de 120 requisições/minuto por tenant e armazena respostas idempotentes por 300 segundos em Redis.\n\n` +
+  `<!-- rbac: Jurídico & Compliance -->\n` +
+  `3. Cláusula de Retenção Fiscal\n` +
+  `Notas fiscais e registros de conciliação devem permanecer imutáveis em storage WORM pelo prazo mínimo de 5 anos.`;
+
+/**
+ * Etapa 1 da pipeline: receber o documento (arquivo, texto colado ou exemplo)
+ * e fazer o parse para Markdown ou JSON.
+ */
+export const IngestStage: React.FC<IngestStageProps> = ({
+  documents,
+  activeDocument,
+  defaultProfile,
+  parseFormat,
+  onChangeParseFormat,
+  onSelectDocument,
+  onUploadDocument,
+}) => {
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [showPaste, setShowPaste] = useState(false);
+  const [pasteTitle, setPasteTitle] = useState('');
+  const [pasteFormat, setPasteFormat] = useState<DocumentSourceType>('txt');
+  const [pasteContent, setPasteContent] = useState('');
+  const [uploadProfile, setUploadProfile] = useState<AccessProfile>(defaultProfile);
+  const [error, setError] = useState<string | null>(null);
+  const [markdownView, setMarkdownView] = useState<'rendered' | 'source'>('rendered');
+
+  const parsedJson = useMemo(
+    () => (parseFormat === 'json' ? JSON.stringify(parseDocumentToJson(activeDocument, defaultProfile), null, 2) : ''),
+    [parseFormat, activeDocument, defaultProfile]
+  );
+  const displayMarkdown = useMemo(() => markdownForDisplay(activeDocument), [activeDocument]);
+  const output = parseFormat === 'json' ? parsedJson : activeDocument.markdownContent;
+
+  const handleFilePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      if (!text.trim()) {
+        setError('O arquivo está vazio.');
+        return;
+      }
+      onUploadDocument({
+        title: file.name.replace(/\.[^.]+$/, ''),
+        fileName: file.name,
+        sourceType: formatFromFileName(file.name),
+        rawContent: text,
+        defaultProfile: uploadProfile,
+      });
+      setError(null);
+    } catch {
+      setError('Não foi possível ler o arquivo como texto.');
+    }
+  };
+
+  const handlePasteSubmit = (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!pasteContent.trim()) {
+      setError('Cole o conteúdo do documento antes de enviar.');
+      return;
+    }
+    const title = pasteTitle.trim() || 'Documento colado';
+    const ext = pasteFormat === 'pdf-simulado' ? 'txt' : pasteFormat;
+    onUploadDocument({
+      title,
+      fileName: `${title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'documento'}.${ext}`,
+      sourceType: pasteFormat,
+      rawContent: pasteContent,
+      defaultProfile: uploadProfile,
+    });
+    setShowPaste(false);
+    setPasteTitle('');
+    setPasteContent('');
+    setError(null);
+  };
+
+  return (
+    <div className="space-y-5">
+      {/* 1.1 Receber o documento */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="font-mono text-[11px] font-semibold text-blue-700">1.1</p>
+            <h2 className="text-sm font-semibold text-slate-900">Receber o documento</h2>
+            <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
+              O ponto de partida da pipeline. Envie um arquivo (.md, .txt, .csv, .json), cole um texto ou escolha um dos
+              documentos de exemplo. Marcações como{' '}
+              <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> definem quem pode
+              ler cada trecho.
+            </p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => fileInputRef.current?.click()}
+              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+            >
+              <FileUp className="h-3.5 w-3.5" />
+              Enviar arquivo
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowPaste((prev) => !prev)}
+              aria-expanded={showPaste}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <ClipboardPaste className="h-3.5 w-3.5" />
+              Colar texto
+            </button>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".txt,.md,.markdown,.csv,.json"
+              onChange={handleFilePick}
+              className="hidden"
+            />
+          </div>
+        </header>
+
+        <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+          <label htmlFor="upload-profile" className="text-slate-600">
+            Perfil de acesso padrão dos trechos sem marcação:
+          </label>
+          <select
+            id="upload-profile"
+            value={uploadProfile}
+            onChange={(e) => setUploadProfile(e.target.value as AccessProfile)}
+            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+          >
+            {ACCESS_PROFILES.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {showPaste && (
+          <form onSubmit={handlePasteSubmit} className="mt-4 space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label htmlFor="paste-title" className="mb-1 block text-xs font-medium text-slate-700">
+                  Título
+                </label>
+                <input
+                  id="paste-title"
+                  type="text"
+                  value={pasteTitle}
+                  onChange={(e) => setPasteTitle(e.target.value)}
+                  placeholder="Ex.: Manual técnico de integração"
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                />
+              </div>
+              <div>
+                <label htmlFor="paste-format" className="mb-1 block text-xs font-medium text-slate-700">
+                  Formato do texto
+                </label>
+                <select
+                  id="paste-format"
+                  value={pasteFormat}
+                  onChange={(e) => setPasteFormat(e.target.value as DocumentSourceType)}
+                  className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  <option value="txt">Texto (.txt)</option>
+                  <option value="md">Markdown (.md)</option>
+                  <option value="csv">Tabela (.csv)</option>
+                  <option value="json">JSON (.json)</option>
+                  <option value="pdf-simulado">Texto extraído de PDF</option>
+                </select>
+              </div>
+            </div>
+            <textarea
+              aria-label="Conteúdo do documento"
+              rows={6}
+              value={pasteContent}
+              onChange={(e) => setPasteContent(e.target.value)}
+              placeholder="Cole aqui o texto, Markdown, CSV ou JSON..."
+              className="w-full rounded-md border border-slate-300 bg-white p-3 font-mono text-xs text-slate-800 focus:border-blue-600 focus:outline-none"
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setPasteTitle('Relatório de Auditoria: Integração MCP & Billing');
+                  setPasteFormat('txt');
+                  setPasteContent(EXAMPLE_TEXT);
+                }}
+                className="inline-flex items-center gap-1 text-xs font-medium text-blue-700 hover:text-blue-900"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Preencher com um exemplo
+              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPaste(false)}
+                  className="rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
+                >
+                  Cancelar
+                </button>
+                <button type="submit" className="rounded-md bg-blue-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800">
+                  Enviar documento
+                </button>
+              </div>
+            </div>
+          </form>
+        )}
+
+        {error && <p className="mt-3 text-xs font-medium text-red-600">{error}</p>}
+
+        {/* Documentos recebidos */}
+        <div className="mt-4 border-t border-slate-100 pt-4">
+          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Documentos recebidos</h3>
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {documents.map((doc) => {
+              const selected = doc.id === activeDocument.id;
+              return (
+                <button
+                  key={doc.id}
+                  type="button"
+                  onClick={() => onSelectDocument(doc.id)}
+                  aria-pressed={selected}
+                  className={`flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors ${
+                    selected ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  <FileText className={`mt-0.5 h-4 w-4 shrink-0 ${selected ? 'text-blue-600' : 'text-slate-400'}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-xs font-medium text-slate-900">{doc.title}</span>
+                    <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-500">
+                      {doc.fileName} · {(doc.sizeBytes / 1024).toFixed(1)} KB · {doc.isPreset ? 'exemplo' : 'enviado'}
+                    </span>
+                  </span>
+                  {selected && <Check className="h-4 w-4 shrink-0 text-blue-600" aria-label="Selecionado" />}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 1.2 Parse */}
+      <section className="rounded-xl border border-slate-200 bg-white p-5">
+        <header>
+          <p className="font-mono text-[11px] font-semibold text-blue-700">1.2</p>
+          <h2 className="text-sm font-semibold text-slate-900">Parse do documento</h2>
+          <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500">
+            Antes de dividir em chunks, o documento bruto é convertido num formato limpo e previsível. Escolha a saída do
+            parse:
+          </p>
+        </header>
+
+        <div role="radiogroup" aria-label="Formato de saída do parse" className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
+          {(Object.keys(PARSE_OPTIONS) as ParseFormat[]).map((format) => {
+            const option = PARSE_OPTIONS[format];
+            const selected = parseFormat === format;
+            return (
+              <button
+                key={format}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                onClick={() => onChangeParseFormat(format)}
+                className={`rounded-xl border p-4 text-left transition-all ${
+                  selected ? 'border-blue-500 bg-blue-50/50 ring-2 ring-blue-200' : 'border-slate-200 hover:border-slate-300'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-2">
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                        selected ? 'bg-blue-600 text-white' : 'bg-slate-100 text-slate-600'
+                      }`}
+                    >
+                      <option.Icon className="h-4 w-4" />
+                    </span>
+                    <span className="text-sm font-semibold text-slate-900">{option.label}</span>
+                  </span>
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded-full border-2 ${
+                      selected ? 'border-blue-600' : 'border-slate-300'
+                    }`}
+                    aria-hidden="true"
+                  >
+                    {selected && <span className="h-2 w-2 rounded-full bg-blue-600" />}
+                  </span>
+                </div>
+                <p className="mt-2 text-xs leading-relaxed text-slate-700">{option.summary}</p>
+                <p className="mt-3 text-[11px] font-semibold text-slate-800">Por que usar</p>
+                <ul className="mt-1 space-y-1">
+                  {option.reasons.map((reason) => (
+                    <li key={reason} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">
+                      <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
+                      {reason}
+                    </li>
+                  ))}
+                </ul>
+                <p className="mt-3 text-[11px] leading-relaxed text-slate-600">
+                  <span className="font-semibold text-slate-800">Melhor para: </span>
+                  {option.bestFor}
+                </p>
+                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                  <span className="font-semibold text-slate-700">Custo: </span>
+                  {option.tradeOff}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Resultado do parse */}
+        <div className="mt-5 overflow-hidden rounded-lg border border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-2.5">
+            <div className="min-w-0">
+              <h3 className="text-xs font-semibold text-slate-900">
+                Resultado do parse em {PARSE_OPTIONS[parseFormat].label}
+              </h3>
+              <p className="truncate font-mono text-[10px] text-slate-500">
+                {activeDocument.fileName} → {output.length.toLocaleString('pt-BR')} caracteres
+              </p>
+            </div>
+            {parseFormat === 'markdown' && (
+              <div className="flex items-center gap-1 rounded-md bg-slate-200/70 p-0.5">
+                {(['rendered', 'source'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setMarkdownView(mode)}
+                    className={`rounded px-2.5 py-1 text-[11px] font-medium ${
+                      markdownView === mode ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    {mode === 'rendered' ? 'Renderizado' : 'Fonte .md'}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="max-h-[520px] overflow-y-auto p-4">
+            {parseFormat === 'markdown' && markdownView === 'rendered' ? (
+              <MarkdownRenderer markdown={displayMarkdown} />
+            ) : (
+              <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-700">{output}</pre>
+            )}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+};

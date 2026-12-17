@@ -155,7 +155,7 @@ function normalizeProfileTag(raw?: string): AccessProfile | null {
   return null;
 }
 
-interface MarkdownSection {
+export interface MarkdownSection {
   heading: string;
   accessProfile: AccessProfile;
   body: string;
@@ -163,9 +163,9 @@ interface MarkdownSection {
 
 /**
  * Quebra o Markdown em seções lógicas respeitando marcações <!-- rbac: ... -->
- * e cabeçalhos (## / ###).
+ * e cabeçalhos (## / ###). Usado pelo chunking e pelo parse para JSON.
  */
-function splitMarkdownIntoSections(
+export function splitMarkdownIntoSections(
   markdown: string,
   defaultProfile: AccessProfile
 ): MarkdownSection[] {

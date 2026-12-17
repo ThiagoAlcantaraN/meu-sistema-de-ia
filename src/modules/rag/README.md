@@ -5,9 +5,13 @@
 | Arquivo | Papel |
 | --- | --- |
 | `RagModuleView.tsx` | Tela do módulo: junta o pipeline de documentos e o chat. |
-| `components/DocumentsPipelineView.tsx` | Upload, Markdown gerado e inspeção dos chunks (tamanho, overlap, perfil). |
+| `components/RagPipelineView.tsx` | A pipeline como trilha de etapas (bolinhas ligadas por linha); clicar numa etapa abre o detalhe embaixo. |
+| `components/pipeline/PipelineStepper.tsx` | A trilha de bolinhas, reutilizável para as próximas etapas. |
+| `components/pipeline/IngestStage.tsx` | Etapa 1: receber o documento (arquivo, texto colado ou exemplo) e fazer o parse para Markdown ou JSON, com o porquê de cada formato. |
+| `components/pipeline/ChunkingStage.tsx` | Etapa 2: tamanho, overlap e perfil padrão, e inspeção dos chunks gerados. |
 | `components/AgentChatView.tsx` | Chat com o agente, citações e alternância Simulador Local / API Gemini. |
 | `engine/chunkingEngine.ts` | Conversão TXT/MD/CSV/JSON → Markdown e chunking com overlap. |
+| `engine/documentParser.ts` | Parse para JSON: as seções do documento com título, perfil de acesso e conteúdo em campos separados. |
 | `engine/retrievalEngine.ts` | Ranqueamento lexical com **pré-filtro RBAC** obrigatório. |
 | `engine/agentConnector.ts` | Ponte com o backend (`/api/agent/chat`) ou simulador extrativo offline. |
 | `data/sampleDocuments.ts` | Documentos de exemplo com marcações de classificação (`<!-- rbac: Perfil -->`). |
