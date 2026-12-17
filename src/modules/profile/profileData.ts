@@ -31,10 +31,10 @@ export interface ProfileLink {
 
 export const PROFILE = {
   photo: profilePhoto,
-  photoAlt: 'Foto de perfil',
-  /** Nome exibido no topo da página. Vazio enquanto não for definido. */
-  displayName: '',
-  headline: 'IA aplicada · Arquitetura de software · Produtos digitais',
+  photoAlt: 'Foto de Thiago Alcantara',
+  displayName: 'Thiago Alcantara',
+  /** Headline no estilo LinkedIn, exibida abaixo do nome. */
+  headline: 'Engenheiro de IA & Especialista de Produtos',
   intro: [
     'Este portfólio reúne, num sistema publicado e funcionando, o que eu já apliquei em projetos de inteligência artificial, arquitetura de software e gestão de produtos digitais.',
     'Em vez de só listar tecnologias, cada módulo mostra uma dessas frentes na prática, e o código fica aberto para quem quiser ver como foi feito.',

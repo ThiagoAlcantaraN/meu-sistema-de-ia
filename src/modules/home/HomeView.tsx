@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { BACKLOG_SUMMARY } from '../../shared/specdrive/metrics';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
+import { PROFILE } from '../profile/profileData';
 import type { AccessProfile, AppView } from '../../shared/types/domain';
 
 interface HomeViewProps {
@@ -108,18 +109,29 @@ export const HomeView: React.FC<HomeViewProps> = ({
     <div className="space-y-8">
       {/* Cabeçalho principal da Home */}
       <header className="border-b border-slate-200 pb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div className="flex max-w-2xl items-start gap-4">
+        <div className="flex max-w-2xl flex-col gap-6">
+          {/* Quem sou eu: foto, nome e headline, acima do título */}
           <button
             type="button"
             onClick={() => onSelectModule('profile')}
-            className="group flex shrink-0 flex-col items-center gap-1.5 rounded-xl p-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
-            aria-label="Quem sou eu: abrir histórico profissional"
+            className="group flex items-center gap-4 self-start rounded-xl text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
+            aria-label={`Quem sou eu: ${PROFILE.displayName}, ${PROFILE.headline}`}
           >
-            <span className="rounded-full p-[3px] bg-gradient-to-tr from-blue-600 via-sky-400 to-emerald-400 transition-transform group-hover:scale-105">
-              <ProfileAvatar size="md" />
+            <span className="shrink-0 rounded-full p-[3px] bg-gradient-to-tr from-blue-600 via-sky-400 to-emerald-400 transition-transform group-hover:scale-105">
+              <ProfileAvatar size="xl" />
             </span>
-            <span className="text-[11px] font-semibold text-slate-700 group-hover:text-blue-700">Quem sou eu</span>
+            <span className="min-w-0">
+              <span className="block text-xl font-bold leading-tight tracking-tight text-slate-900">
+                {PROFILE.displayName}
+              </span>
+              <span className="mt-0.5 block text-sm font-medium leading-snug text-blue-700">{PROFILE.headline}</span>
+              <span className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-slate-500 group-hover:text-slate-900">
+                Quem sou eu
+                <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
+              </span>
+            </span>
           </button>
+
           <div className="space-y-1.5">
             <div className="text-xs text-slate-500">Workspace / Home</div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900 [text-wrap:balance]">

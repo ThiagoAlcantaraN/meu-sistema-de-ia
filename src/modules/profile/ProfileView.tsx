@@ -61,7 +61,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
           <div className="min-w-0 flex-1 space-y-1">
             <div className="text-xs font-medium uppercase tracking-wide text-blue-700">Quem sou eu</div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              {PROFILE.displayName || 'Trajetória e competências'}
+              {PROFILE.displayName}
             </h1>
             <p className="text-sm font-medium text-slate-600">{PROFILE.headline}</p>
           </div>

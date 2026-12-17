@@ -4,6 +4,7 @@ import { PROFILE } from './profileData';
 const SIZES = {
   sm: 'h-9 w-9 ring-2',
   md: 'h-16 w-16 ring-[3px]',
+  xl: 'h-20 w-20 ring-[3px]',
   lg: 'h-36 w-36 ring-4',
 } as const;
 
