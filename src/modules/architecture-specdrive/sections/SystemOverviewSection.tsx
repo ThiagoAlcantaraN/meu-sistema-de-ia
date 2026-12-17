@@ -73,7 +73,7 @@ export const SystemOverviewSection: React.FC = () => (
           tone="dark"
         />
         <Arrow label="SDK" />
-        <Box icon={Sparkles} title="Google Gemini" subtitle="Geração com base só nos trechos autorizados" path="server/ai/" />
+        <Box icon={Sparkles} title="Claude (Anthropic)" subtitle="Geração com base só nos trechos autorizados" path="server/ai/" />
       </div>
 
       <div className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Entrega contínua</div>

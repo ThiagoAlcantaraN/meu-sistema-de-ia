@@ -1,24 +1,30 @@
-import React from 'react';
-import { Lock, Search } from 'lucide-react';
+import React, { useState } from 'react';
+import { ChevronDown, ChevronRight, Lock, Search, Timer } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
-import type { AccessProfile, DocumentChunk, DocumentRecord } from '../../../../shared/types/domain';
-import { RRF_K, type HybridSearchResult } from '../../engine/hybridSearch';
+import type { AccessProfile } from '../../../../shared/types/domain';
+import type { DocumentDetail, SearchHit, SearchResult } from '../../api/ragApi';
 import { StageSection } from './StageSection';
 
 interface HybridSearchStageProps {
-  activeDocument: DocumentRecord;
+  ready: boolean;
+  busy: boolean;
+  activeDocument: DocumentDetail | null;
   query: string;
   onChangeQuery: (query: string) => void;
+  searchAll: boolean;
+  onChangeSearchAll: (value: boolean) => void;
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
-  result: HybridSearchResult;
+  onSearch: () => void;
+  result: SearchResult | null;
+  sql: string;
 }
 
-const label = (chunk: DocumentChunk) => `#${String(chunk.index + 1).padStart(2, '0')}`;
+const label = (hit: SearchHit) => `#${String(hit.chunkIndex + 1).padStart(2, '0')}`;
 
-const excerpt = (chunk: DocumentChunk, size = 150) => {
-  const text = chunk.content.replace(/^#+\s+.*$/m, '').replace(/\s+/g, ' ').trim();
-  return text.length > size ? `${text.slice(0, size)}…` : text;
+const excerpt = (text: string, size = 110) => {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  return clean.length > size ? `${clean.slice(0, size)}…` : clean;
 };
 
 const ScoreBar: React.FC<{ value: number; max: number; color: string }> = ({ value, max, color }) => (
@@ -27,36 +33,76 @@ const ScoreBar: React.FC<{ value: number; max: number; color: string }> = ({ val
   </span>
 );
 
-const EmptyResult: React.FC<{ text: string }> = ({ text }) => (
+const Empty: React.FC<{ text: string }> = ({ text }) => (
   <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">{text}</p>
 );
 
+/** Lista de uma das buscas (lexical ou semântica), na ordem daquela busca. */
+const RankedList: React.FC<{ hits: SearchHit[]; kind: 'lexical' | 'semantic'; color: string; emptyText: string }> = ({
+  hits,
+  kind,
+  color,
+  emptyText,
+}) => {
+  const ranked = hits.filter((h) => h[kind]).sort((a, b) => a[kind]!.rank - b[kind]!.rank).slice(0, 8);
+  if (ranked.length === 0) return <Empty text={emptyText} />;
+  const max = ranked[0][kind]!.score;
+  return (
+    <ol className="space-y-2">
+      {ranked.map((hit) => (
+        <li key={hit.chunkId} className="rounded-lg border border-slate-200 p-2.5">
+          <div className="flex items-center gap-2 text-[11px]">
+            <span className="font-mono font-semibold text-slate-400">{hit[kind]!.rank}º</span>
+            <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>
+            <span className="min-w-0 flex-1 truncate text-slate-600">{hit.sectionHeading}</span>
+            <ScoreBar value={hit[kind]!.score} max={max} color={color} />
+            <span className="w-12 text-right font-mono tabular-nums text-slate-700">{hit[kind]!.score.toFixed(3)}</span>
+          </div>
+          <p className="mt-1 line-clamp-1 text-[10px] text-slate-500">{excerpt(hit.content)}</p>
+        </li>
+      ))}
+    </ol>
+  );
+};
+
 /**
- * Etapa 3 da pipeline: busca híbrida. A mesma pergunta passa pela busca
- * lexical (BM25) e pela busca por embeddings, e as duas listas são fundidas.
+ * Etapa 3 da pipeline: busca híbrida no Postgres. Uma única consulta SQL faz a
+ * busca por palavras (full-text) e a busca por embeddings (pgvector), já com o
+ * filtro de acesso, e funde as duas listas por Reciprocal Rank Fusion.
  */
 export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
+  ready,
+  busy,
   activeDocument,
   query,
   onChangeQuery,
+  searchAll,
+  onChangeSearchAll,
   userProfile,
   onChangeUserProfile,
+  onSearch,
   result,
+  sql,
 }) => {
-  const hasQuery = result.queryTerms.length > 0;
-  const lexicalMax = result.lexical[0]?.score ?? 0;
-  const vectorMax = result.vector[0]?.score ?? 0;
-  const fusedMax = result.fused[0]?.score ?? 0;
+  const [showSql, setShowSql] = useState(false);
+  const canSearch = ready && !busy && query.trim().length > 0 && (searchAll || !!activeDocument);
+  const fusedMax = result?.hits[0]?.rrfScore ?? 0;
 
   return (
     <div className="space-y-5">
       {/* 3.1 Pergunta */}
       <StageSection
         step="3.1"
-        title="Pergunta e pré-filtro de acesso"
-        description="A busca começa pela pergunta. Antes de procurar qualquer coisa, os chunks que o perfil não pode ler são retirados: um trecho sem permissão nunca entra na busca, nem no prompt."
+        title="Pergunta e filtro de acesso"
+        description="A pergunta vira duas coisas: termos para a busca por palavras e um embedding (Cohere, input_type search_query) para a busca por significado. O filtro de acesso entra no próprio SQL: um chunk que o perfil não pode ler nunca é candidato, nem chega ao prompt."
       >
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px]">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (canSearch) onSearch();
+          }}
+          className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto]"
+        >
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
             <input
@@ -80,153 +126,135 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
               </option>
             ))}
           </select>
+          <button
+            type="submit"
+            disabled={!canSearch}
+            className="rounded-lg bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
+          >
+            Buscar
+          </button>
+        </form>
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+          <label className="inline-flex items-center gap-1.5">
+            <input type="radio" checked={!searchAll} onChange={() => onChangeSearchAll(false)} />
+            Só no documento selecionado{activeDocument ? ` (${activeDocument.file_name})` : ''}
+          </label>
+          <label className="inline-flex items-center gap-1.5">
+            <input type="radio" checked={searchAll} onChange={() => onChangeSearchAll(true)} />
+            Em todos os documentos
+          </label>
         </div>
-        {activeDocument.suggestedQuestions.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
-            {activeDocument.suggestedQuestions.map((q) => (
-              <button
-                key={q}
-                type="button"
-                onClick={() => onChangeQuery(q)}
-                className={`rounded-full border px-2.5 py-1 text-[11px] transition-colors ${
-                  q === query ? 'border-blue-500 bg-blue-50 text-blue-800' : 'border-slate-200 text-slate-600 hover:border-slate-300 hover:text-slate-900'
-                }`}
-              >
-                {q}
-              </button>
-            ))}
-          </div>
-        )}
-        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
-          <span>
-            <span className="font-mono font-semibold tabular-nums text-slate-900">{result.searchable}</span> chunks pesquisáveis
-          </span>
-          {result.blockedByRbac > 0 && (
-            <span className="inline-flex items-center gap-1 text-rose-700">
-              <Lock className="h-3 w-3" />
-              <span className="font-mono font-semibold tabular-nums">{result.blockedByRbac}</span> fora da busca pelo perfil
-            </span>
-          )}
-          {hasQuery && (
+
+        {result && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
             <span>
-              Termos:{' '}
-              {result.queryTerms.map((t) => (
-                <code key={t} className="mr-1 rounded bg-slate-100 px-1 font-mono text-[10px] text-slate-700">
-                  {t}
-                </code>
-              ))}
+              <span className="font-mono font-semibold tabular-nums text-slate-900">{result.searchable}</span> chunks
+              pesquisáveis
             </span>
-          )}
-        </div>
-      </StageSection>
-
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
-        {/* 3.2 Lexical */}
-        <StageSection
-          step="3.2"
-          title="Busca lexical por palavras (BM25)"
-          description="Procura as palavras exatas da pergunta. Valoriza termos raros no documento e desconta chunks longos. É imbatível para siglas, códigos, nomes e números (LGPD, KMS, 120 req/min), mas não entende sinônimos."
-        >
-          {!hasQuery ? (
-            <EmptyResult text="Digite uma pergunta para buscar." />
-          ) : result.lexical.length === 0 ? (
-            <EmptyResult text="Nenhuma palavra da pergunta aparece nos chunks permitidos." />
-          ) : (
-            <ol className="space-y-2">
-              {result.lexical.map((hit) => (
-                <li key={hit.chunk.id} className="rounded-lg border border-slate-200 p-2.5">
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span className="font-mono font-semibold text-slate-400">{hit.rank}º</span>
-                    <span className="font-mono font-semibold text-slate-800">{label(hit.chunk)}</span>
-                    <span className="min-w-0 flex-1 truncate text-slate-600">{hit.chunk.metadata.sectionHeading}</span>
-                    <ScoreBar value={hit.score} max={lexicalMax} color="bg-violet-500" />
-                    <span className="w-10 text-right font-mono tabular-nums text-slate-700">{hit.score.toFixed(2)}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {hit.matchedTerms.map((t) => (
-                      <code key={t} className="rounded bg-violet-50 px-1 font-mono text-[10px] text-violet-800">
-                        {t}
-                      </code>
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ol>
-          )}
-        </StageSection>
-
-        {/* 3.3 Embeddings */}
-        <StageSection
-          step="3.3"
-          title="Busca por embeddings"
-          description="A pergunta vira um vetor, com o mesmo embedding dos chunks, e a busca traz os chunks cujo vetor está mais perto (similaridade de cosseno). Acha trechos parecidos mesmo sem as palavras exatas, mas pode deixar passar um código ou sigla específicos."
-        >
-          {!hasQuery ? (
-            <EmptyResult text="Digite uma pergunta para buscar." />
-          ) : result.vector.length === 0 ? (
-            <EmptyResult text="Nenhum chunk com similaridade positiva." />
-          ) : (
-            <ol className="space-y-2">
-              {result.vector.map((hit) => (
-                <li key={hit.chunk.id} className="rounded-lg border border-slate-200 p-2.5">
-                  <div className="flex items-center gap-2 text-[11px]">
-                    <span className="font-mono font-semibold text-slate-400">{hit.rank}º</span>
-                    <span className="font-mono font-semibold text-slate-800">{label(hit.chunk)}</span>
-                    <span className="min-w-0 flex-1 truncate text-slate-600">{hit.chunk.metadata.sectionHeading}</span>
-                    <ScoreBar value={hit.score} max={vectorMax} color="bg-sky-500" />
-                    <span className="w-10 text-right font-mono tabular-nums text-slate-700">{hit.score.toFixed(2)}</span>
-                  </div>
-                  <p className="mt-1 line-clamp-1 text-[10px] text-slate-500">{excerpt(hit.chunk, 110)}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </StageSection>
-      </div>
-
-      {/* 3.4 Fusão */}
-      <StageSection
-        step="3.4"
-        title="Fusão das duas buscas (Reciprocal Rank Fusion)"
-        description={`As notas do BM25 e do cosseno estão em escalas diferentes, então a fusão usa só a posição: cada chunk soma 1 / (${RRF_K} + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Esta lista é a dos candidatos que seguem para o reranking.`}
-      >
-        {result.fused.length === 0 ? (
-          <EmptyResult text="Sem candidatos para fundir." />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[560px] text-left text-[11px]">
-              <thead className="border-b border-slate-200 text-slate-500">
-                <tr>
-                  <th className="py-1.5 pr-2 font-medium">Posição</th>
-                  <th className="py-1.5 pr-2 font-medium">Chunk</th>
-                  <th className="py-1.5 pr-2 font-medium">Lexical</th>
-                  <th className="py-1.5 pr-2 font-medium">Embeddings</th>
-                  <th className="py-1.5 font-medium">Nota RRF</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {result.fused.map((hit) => (
-                  <tr key={hit.chunk.id}>
-                    <td className="py-1.5 pr-2 font-mono font-semibold text-slate-900">{hit.rank}º</td>
-                    <td className="max-w-[18rem] py-1.5 pr-2">
-                      <span className="font-mono font-semibold text-slate-800">{label(hit.chunk)}</span>{' '}
-                      <span className="text-slate-600">{hit.chunk.metadata.sectionHeading}</span>
-                    </td>
-                    <td className="py-1.5 pr-2 font-mono tabular-nums text-violet-700">{hit.lexicalRank ? `${hit.lexicalRank}º` : '—'}</td>
-                    <td className="py-1.5 pr-2 font-mono tabular-nums text-sky-700">{hit.vectorRank ? `${hit.vectorRank}º` : '—'}</td>
-                    <td className="py-1.5">
-                      <span className="flex items-center gap-2">
-                        <ScoreBar value={hit.score} max={fusedMax} color="bg-blue-600" />
-                        <span className="font-mono tabular-nums text-slate-700">{hit.score.toFixed(4)}</span>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            {result.blockedByAccess > 0 && (
+              <span className="inline-flex items-center gap-1 text-rose-700">
+                <Lock className="h-3 w-3" />
+                <span className="font-mono font-semibold tabular-nums">{result.blockedByAccess}</span> fora da busca pelo
+                perfil
+              </span>
+            )}
+            <span>
+              tsquery: <code className="rounded bg-slate-100 px-1 font-mono text-[10px] text-slate-700">{result.tsquery || '(vazia)'}</code>
+            </span>
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500">
+              <Timer className="h-3 w-3" />
+              embedding {result.timingsMs.embedding} ms · SQL {result.timingsMs.hybridSql} ms
+            </span>
           </div>
         )}
       </StageSection>
+
+      {!result ? (
+        <Empty text="Faça uma pergunta e clique em Buscar para ver cada busca e a fusão." />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+            <StageSection
+              step="3.2"
+              title="Busca lexical por palavras"
+              description="Full-text search do Postgres em português: tira acentos, reduz as palavras ao radical (prazo, prazos → praz) e ranqueia com ts_rank_cd, que valoriza termos que aparecem mais e mais próximos. Imbatível para siglas, códigos e números (LGPD, KMS, 120 req/min), mas não entende sinônimos."
+            >
+              <RankedList
+                hits={result.hits}
+                kind="lexical"
+                color="bg-violet-500"
+                emptyText="Nenhum termo da pergunta aparece nos chunks permitidos."
+              />
+            </StageSection>
+
+            <StageSection
+              step="3.3"
+              title="Busca por embeddings"
+              description="O embedding da pergunta é comparado com o de cada chunk pela distância de cosseno do pgvector (operador <=>, índice HNSW). Acha trechos com o mesmo significado mesmo sem as mesmas palavras, mas pode deixar passar um código ou sigla específicos."
+            >
+              <RankedList hits={result.hits} kind="semantic" color="bg-sky-500" emptyText="Nenhum chunk permitido para buscar." />
+            </StageSection>
+          </div>
+
+          <StageSection
+            step="3.4"
+            title="Fusão das duas buscas (Reciprocal Rank Fusion)"
+            description="As notas das duas buscas estão em escalas diferentes, então a fusão usa só a posição: cada chunk soma 1 / (60 + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Os 10 primeiros seguem para o reranking."
+            aside={
+              <button
+                type="button"
+                onClick={() => setShowSql((v) => !v)}
+                className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+              >
+                {showSql ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
+                Ver o SQL da busca híbrida
+              </button>
+            }
+          >
+            {showSql && (
+              <pre className="mb-4 overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-slate-100">
+                {sql}
+              </pre>
+            )}
+            {result.hits.length === 0 ? (
+              <Empty text="Sem candidatos para fundir." />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[560px] text-left text-[11px]">
+                  <thead className="border-b border-slate-200 text-slate-500">
+                    <tr>
+                      <th className="py-1.5 pr-2 font-medium">Posição</th>
+                      <th className="py-1.5 pr-2 font-medium">Chunk</th>
+                      <th className="py-1.5 pr-2 font-medium">Palavras</th>
+                      <th className="py-1.5 pr-2 font-medium">Embeddings</th>
+                      <th className="py-1.5 font-medium">Nota RRF</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {result.hits.slice(0, 10).map((hit) => (
+                      <tr key={hit.chunkId}>
+                        <td className="py-1.5 pr-2 font-mono font-semibold text-slate-900">{hit.fusedRank}º</td>
+                        <td className="max-w-[18rem] py-1.5 pr-2">
+                          <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>{' '}
+                          <span className="text-slate-600">{hit.sectionHeading}</span>
+                        </td>
+                        <td className="py-1.5 pr-2 font-mono tabular-nums text-violet-700">{hit.lexical ? `${hit.lexical.rank}º` : '—'}</td>
+                        <td className="py-1.5 pr-2 font-mono tabular-nums text-sky-700">{hit.semantic ? `${hit.semantic.rank}º` : '—'}</td>
+                        <td className="py-1.5">
+                          <span className="flex items-center gap-2">
+                            <ScoreBar value={hit.rrfScore} max={fusedMax} color="bg-blue-600" />
+                            <span className="font-mono tabular-nums text-slate-700">{hit.rrfScore.toFixed(4)}</span>
+                          </span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </StageSection>
+        </>
+      )}
     </div>
   );
 };

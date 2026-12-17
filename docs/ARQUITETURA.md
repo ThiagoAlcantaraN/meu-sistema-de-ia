@@ -16,9 +16,10 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
 
 - `server/`: backend Express.
   - `index.ts`: inicialização (rotas `/api`, Vite em desenvolvimento, `dist/` em produção).
-  - `config.ts`: variáveis de ambiente (a `GEMINI_API_KEY` só existe aqui).
+  - `config.ts`: variáveis de ambiente (`DATABASE_URL`, `COHERE_API_KEY` e `ANTHROPIC_API_KEY` só existem aqui).
   - `routes/health.ts` e `routes/agentChat.ts`: endpoints `/api/health` e `/api/agent/chat`.
-  - `ai/geminiClient.ts` e `ai/ragPrompt.ts`: cliente `@google/genai` e montagem do prompt fundamentado com citações.
+  - `ai/claudeClient.ts`, `ai/cohere.ts` e `ai/ragPrompt.ts`: cliente `@anthropic-ai/sdk`, embeddings e rerank da Cohere e o prompt fundamentado com citações.
+  - `db/` e `rag/`: conexão e migrações do Postgres (pgvector); ingestão, busca híbrida em SQL e evals.
 - `src/app/`: `App.tsx` (estado global e navegação entre módulos) e `layout/Sidebar.tsx`.
 - `src/shared/`: código usado por vários módulos.
   - `types/domain.ts`: contratos de domínio (`AppView`, `DocumentRecord`, `DocumentChunk`, `AccessProfile`, `PipelineConfig`, `AuditLogEntry`, `TaskItem`...).
@@ -31,6 +32,6 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
   - `readme/ReadmeModuleView.tsx`: documentação navegável dentro da aplicação.
   - `task-management/`: `TaskManagementView.tsx` (página) e `components/` (Kanban, Roadmap, estrutura e detalhe da história).
   - `architecture-specdrive/`: `architectureData.ts` (ADR e stack) e `sections/` (uma seção da tela por arquivo).
-  - `rag/`: `RagModuleView.tsx`; `components/` (`RagPipelineView`, `pipeline/` com as etapas, `AgentChatView`); `engine/` (`chunkingEngine`, `documentParser`, `hybridSearch`, `rerankConnector`, `retrievalEngine`, `agentConnector`); `data/sampleDocuments.ts`.
+  - `rag/`: `RagModuleView.tsx`; `components/` (`RagPipelineView`, `pipeline/` com as etapas, `AgentChatView`); `api/ragApi.ts`; `engine/` (`chunkingEngine`, `documentParser`, `retrievalEngine`, `agentConnector`); `data/sampleDocuments.ts`.
   - `mcp/`: `McpModuleView.tsx` e o catálogo `mcpTools.ts`.
   - `fine-tuning/`: `FineTuningModuleView.tsx` e o dataset ilustrativo `fineTuningSamples.ts`.

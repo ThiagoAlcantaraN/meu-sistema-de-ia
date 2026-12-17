@@ -1,57 +1,143 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, ArrowRight, FileInput, ListOrdered, Scissors, SearchCode } from 'lucide-react';
-import type { AccessProfile, DocumentChunk, DocumentRecord, PipelineConfig } from '../../../shared/types/domain';
+import React, { useCallback, useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, ClipboardCheck, FileInput, ListOrdered, Scissors, SearchCode } from 'lucide-react';
+import type { AccessProfile } from '../../../shared/types/domain';
+import {
+  ragApi,
+  type DocumentDetail,
+  type DocumentSummary,
+  type RagStatus,
+  type SearchResult,
+  type StoredChunk,
+  type UploadPayload,
+} from '../api/ragApi';
 import type { ParseFormat } from '../engine/documentParser';
-import { hybridSearch } from '../engine/hybridSearch';
 import { ChunkingStage } from './pipeline/ChunkingStage';
+import { EvalsStage } from './pipeline/EvalsStage';
 import { HybridSearchStage } from './pipeline/HybridSearchStage';
-import { RerankingStage } from './pipeline/RerankingStage';
-import { IngestStage, type UploadInput } from './pipeline/IngestStage';
+import { IngestStage } from './pipeline/IngestStage';
 import { PipelineStepper, type PipelineStage } from './pipeline/PipelineStepper';
+import { RerankingStage } from './pipeline/RerankingStage';
+import { SetupPanel } from './pipeline/SetupPanel';
 
-type StageId = 'ingest' | 'chunking' | 'search' | 'rerank';
+type StageId = 'ingest' | 'chunking' | 'search' | 'rerank' | 'evals';
 
 const STAGES: PipelineStage<StageId>[] = [
   { id: 'ingest', label: 'Documento', caption: 'Upload e parse para Markdown ou JSON', Icon: FileInput },
   { id: 'chunking', label: 'Chunking', caption: 'Divisão, overlap e embedding', Icon: Scissors },
-  { id: 'search', label: 'Busca híbrida', caption: 'Lexical (BM25) + embeddings', Icon: SearchCode },
+  { id: 'search', label: 'Busca híbrida', caption: 'Lexical + embeddings no Postgres', Icon: SearchCode },
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
+  { id: 'evals', label: 'Evals', caption: 'Qualidade medida a cada rodada', Icon: ClipboardCheck },
 ];
 
 interface RagPipelineViewProps {
-  documents: DocumentRecord[];
-  activeDocument: DocumentRecord;
-  chunks: DocumentChunk[];
-  pipelineConfig: PipelineConfig;
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
-  onSelectDocument: (docId: string) => void;
-  onUpdateConfig: (next: PipelineConfig) => void;
-  onUploadDocument: (input: UploadInput) => void;
 }
 
 /**
- * A pipeline de RAG como uma trilha de etapas: clique numa bolinha para abrir
- * a etapa embaixo: documento (upload e parse), chunking (com overlap e
- * embedding), busca híbrida e reranking com Cohere.
+ * A pipeline de RAG como uma trilha de etapas. Cada etapa mostra o que de fato
+ * aconteceu no servidor: o documento e os chunks gravados no Postgres, os
+ * embeddings da Cohere, a busca híbrida em SQL (pgvector + full-text), o
+ * reranking e os evals que medem a qualidade a cada mudança.
  */
-export const RagPipelineView: React.FC<RagPipelineViewProps> = ({
-  documents,
-  activeDocument,
-  chunks,
-  pipelineConfig,
-  userProfile,
-  onChangeUserProfile,
-  onSelectDocument,
-  onUpdateConfig,
-  onUploadDocument,
-}) => {
+export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, onChangeUserProfile }) => {
   const [stage, setStage] = useState<StageId>('ingest');
   const [parseFormat, setParseFormat] = useState<ParseFormat>('markdown');
-  const [query, setQuery] = useState(activeDocument.suggestedQuestions[0] ?? '');
-  // Ao trocar de documento, a pergunta volta para a primeira sugestão dele.
-  useEffect(() => setQuery(activeDocument.suggestedQuestions[0] ?? ''), [activeDocument.id]); // eslint-disable-line react-hooks/exhaustive-deps
-  const searchResult = useMemo(() => hybridSearch(query, chunks, userProfile), [query, chunks, userProfile]);
+
+  const [status, setStatus] = useState<RagStatus | null>(null);
+  const [statusError, setStatusError] = useState<string | null>(null);
+  const [documents, setDocuments] = useState<DocumentSummary[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [detail, setDetail] = useState<{ document: DocumentDetail; chunks: StoredChunk[] } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [query, setQuery] = useState('');
+  const [searchAll, setSearchAll] = useState(false);
+  const [topN, setTopN] = useState(4);
+  const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
+
+  const ready = status?.database === 'ok' && status.cohere;
+
+  const refreshDocuments = useCallback(async (selectId?: string) => {
+    const list = await ragApi.listDocuments();
+    setDocuments(list);
+    setActiveId((current) => selectId ?? (current && list.some((d) => d.id === current) ? current : list[0]?.id ?? null));
+    setStatus((s) => (s ? { ...s, documents: list.length, chunks: list.reduce((acc, d) => acc + d.chunk_count, 0) } : s));
+  }, []);
+
+  useEffect(() => {
+    ragApi
+      .status()
+      .then((s) => {
+        setStatus(s);
+        if (s.database === 'ok') return refreshDocuments();
+      })
+      .catch((e: Error) => setStatusError(e.message));
+  }, [refreshDocuments]);
+
+  useEffect(() => {
+    if (!activeId) {
+      setDetail(null);
+      return;
+    }
+    let active = true;
+    ragApi
+      .getDocument(activeId)
+      .then((d) => active && setDetail(d))
+      .catch((e: Error) => active && setError(e.message));
+    return () => {
+      active = false;
+    };
+  }, [activeId]);
+
+  /** Executa uma ação no servidor mostrando o que está acontecendo e o erro, se houver. */
+  const run = async (label: string, action: () => Promise<void>) => {
+    setBusy(label);
+    setError(null);
+    try {
+      await action();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const handleUpload = (payload: UploadPayload) =>
+    run('Fazendo o parse, gerando os chunks e os embeddings…', async () => {
+      const { id } = await ragApi.upload(payload);
+      await refreshDocuments(id);
+    });
+
+  const handleIndexSamples = () =>
+    run('Indexando os documentos de exemplo…', async () => {
+      const { ids } = await ragApi.indexSamples();
+      await refreshDocuments(ids[0]);
+    });
+
+  const handleRemove = (id: string) =>
+    run('Removendo o documento…', async () => {
+      await ragApi.remove(id);
+      await refreshDocuments();
+    });
+
+  const handleReindex = (params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) =>
+    run('Refazendo os chunks e os embeddings…', async () => {
+      if (!activeId) return;
+      await ragApi.reindex(activeId, params);
+      setDetail(await ragApi.getDocument(activeId));
+      await refreshDocuments(activeId);
+      setSearchResult(null);
+    });
+
+  const handleSearch = () =>
+    run('Buscando…', async () => {
+      setSearchResult(
+        await ragApi.search({ query, accessProfile: userProfile, documentId: searchAll ? null : activeId, topN })
+      );
+    });
+
   const index = STAGES.findIndex((s) => s.id === stage);
   const previous = STAGES[index - 1];
   const next = STAGES[index + 1];
@@ -61,43 +147,74 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">Pipeline de RAG</h1>
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
-          O caminho que um documento faz até virar contexto para o modelo. Clique em cada etapa para ver o que acontece
-          nela.
+          O caminho que um documento faz até virar contexto para o modelo, rodando de verdade: os dados ficam num
+          PostgreSQL com pgvector e os embeddings e o reranking vêm da Cohere. Clique em cada etapa para ver o que
+          aconteceu nela.
         </p>
       </div>
 
+      <SetupPanel status={status} error={statusError} />
+
       <PipelineStepper stages={STAGES} activeId={stage} onSelect={setStage} />
+
+      {(busy || error) && (
+        <div
+          role="status"
+          className={`rounded-lg px-4 py-2.5 text-xs ${busy ? 'bg-blue-50 text-blue-900' : 'bg-rose-50 text-rose-800'}`}
+        >
+          {busy ?? error}
+        </div>
+      )}
 
       <div role="region" aria-label={`Etapa ${index + 1}: ${STAGES[index].label}`}>
         {stage === 'ingest' ? (
           <IngestStage
+            ready={Boolean(ready)}
+            busy={Boolean(busy)}
             documents={documents}
-            activeDocument={activeDocument}
-            defaultProfile={pipelineConfig.defaultAccessProfile}
+            activeId={activeId}
+            detail={detail}
             parseFormat={parseFormat}
             onChangeParseFormat={setParseFormat}
-            onSelectDocument={onSelectDocument}
-            onUploadDocument={onUploadDocument}
+            onSelectDocument={setActiveId}
+            onUpload={handleUpload}
+            onIndexSamples={handleIndexSamples}
+            onRemove={handleRemove}
           />
         ) : stage === 'chunking' ? (
           <ChunkingStage
-            activeDocument={activeDocument}
-            chunks={chunks}
-            pipelineConfig={pipelineConfig}
+            busy={Boolean(busy)}
+            ready={Boolean(ready)}
+            detail={detail}
+            status={status}
             parseFormat={parseFormat}
-            onUpdateConfig={onUpdateConfig}
+            onReindex={handleReindex}
           />
         ) : stage === 'search' ? (
           <HybridSearchStage
-            activeDocument={activeDocument}
+            ready={Boolean(ready)}
+            busy={Boolean(busy)}
+            activeDocument={detail?.document ?? null}
             query={query}
             onChangeQuery={setQuery}
+            searchAll={searchAll}
+            onChangeSearchAll={setSearchAll}
             userProfile={userProfile}
             onChangeUserProfile={onChangeUserProfile}
+            onSearch={handleSearch}
             result={searchResult}
+            sql={status?.hybridSearchSql ?? ''}
           />
+        ) : stage === 'evals' ? (
+          <EvalsStage ready={Boolean(ready)} />
         ) : (
-          <RerankingStage query={query} candidates={searchResult.fused} />
+          <RerankingStage
+            result={searchResult}
+            topN={topN}
+            onChangeTopN={setTopN}
+            onSearchAgain={handleSearch}
+            busy={Boolean(busy)}
+          />
         )}
       </div>
 

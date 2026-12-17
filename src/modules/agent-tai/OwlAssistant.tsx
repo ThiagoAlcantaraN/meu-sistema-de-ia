@@ -37,7 +37,7 @@ interface OwlAssistantProps {
   userProfile: AccessProfile;
   connectorMode: ConnectorMode;
   onChangeConnectorMode: (mode: ConnectorMode) => void;
-  geminiConfigured: boolean;
+  claudeConfigured: boolean;
   items: HomeConversationItem[];
   onSendPrompt: (message: string) => Promise<void>;
   onAttachFile: (input: {
@@ -130,7 +130,7 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
  * Flutua no canto inferior direito; segurar e arrastar move a coruja (e a conversa, se aberta)
  * e a posição fica lembrada neste navegador. Clicar sem arrastar abre ou fecha a conversa,
  * um balão que sai da coruja. Visual e comportamento iguais aos da Zetsu do GSI-Flow; as respostas
- * usam o pipeline RAG deste sistema (com Gemini real quando a chave está configurada no servidor).
+ * usam o pipeline RAG deste sistema (com Claude real quando a chave está configurada no servidor).
  */
 export const OwlAssistant: React.FC<OwlAssistantProps> = ({
   isOpen,
@@ -141,7 +141,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
   userProfile,
   connectorMode,
   onChangeConnectorMode,
-  geminiConfigured,
+  claudeConfigured,
   items,
   onSendPrompt,
   onAttachFile,
@@ -306,7 +306,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
               {(
                 [
                   ['local-rag', 'Local'],
-                  ['gemini-api', 'Gemini'],
+                  ['claude-api', 'Claude'],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -314,7 +314,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
                   type="button"
                   onClick={() => onChangeConnectorMode(mode)}
                   aria-pressed={connectorMode === mode}
-                  title={mode === 'gemini-api' && !geminiConfigured ? 'Requer GEMINI_API_KEY no servidor' : undefined}
+                  title={mode === 'claude-api' && !claudeConfigured ? 'Requer ANTHROPIC_API_KEY no servidor' : undefined}
                   className={`rounded px-1.5 py-0.5 font-semibold ${
                     connectorMode === mode ? 'bg-white text-coruja shadow-sm' : 'text-slate-500 hover:text-slate-900'
                   }`}

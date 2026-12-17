@@ -23,7 +23,7 @@ interface AgentChatViewProps {
   onChangeUserProfile: (profile: AccessProfile) => void;
   connectorMode: ConnectorMode;
   onChangeConnectorMode: (mode: ConnectorMode) => void;
-  geminiConfigured: boolean;
+  claudeConfigured: boolean;
   messages: ChatMessage[];
   isLoading: boolean;
   onSendMessage: (question: string) => Promise<void>;
@@ -37,7 +37,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
   onChangeUserProfile,
   connectorMode,
   onChangeConnectorMode,
-  geminiConfigured,
+  claudeConfigured,
   messages,
   isLoading,
   onSendMessage,
@@ -104,14 +104,14 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => onChangeConnectorMode('gemini-api')}
+              onClick={() => onChangeConnectorMode('claude-api')}
               className={`rounded px-2.5 py-1 text-xs font-medium transition-colors whitespace-nowrap ${
-                connectorMode === 'gemini-api'
+                connectorMode === 'claude-api'
                   ? 'bg-white text-slate-900 shadow-xs'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              API Gemini {geminiConfigured ? '(Ativa)' : '(Requer Chave)'}
+              API Claude {claudeConfigured ? '(Ativa)' : '(Requer Chave)'}
             </button>
           </div>
 

@@ -90,7 +90,7 @@ const PIPELINE_STAGES: StageSpec[] = [
     inputs: 'Pergunta + histórico recente + Top-K chunks autorizados',
     outputs: 'Resposta aterrada com citações explícitas [Chunk #XX]',
     securityControl:
-      'Chave GEMINI_API_KEY isolada no servidor; escopos MCP limitados e timeout rígido.',
+      'Chaves ANTHROPIC_API_KEY e COHERE_API_KEY isoladas no servidor; escopos MCP limitados e timeout rígido.',
     icon: Network,
   },
   {

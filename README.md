@@ -41,8 +41,10 @@ Para quem quer ir direto ao ponto:
 | Como o documento vira chunks | [`src/modules/rag/engine/chunkingEngine.ts`](src/modules/rag/engine/chunkingEngine.ts) |
 | Onde o RBAC bloqueia trechos antes do modelo | [`src/shared/rbac/accessControl.ts`](src/shared/rbac/accessControl.ts) e [`src/modules/rag/engine/retrievalEngine.ts`](src/modules/rag/engine/retrievalEngine.ts) |
 | O prompt com regras de governança e citações | [`server/ai/ragPrompt.ts`](server/ai/ragPrompt.ts) |
-| A chamada real ao modelo (Gemini) | [`server/routes/agentChat.ts`](server/routes/agentChat.ts) |
-| Como a chave da API fica protegida | [`server/config.ts`](server/config.ts) e [`server/ai/geminiClient.ts`](server/ai/geminiClient.ts) |
+| A chamada real ao modelo (Claude) | [`server/routes/agentChat.ts`](server/routes/agentChat.ts) |
+| A busca híbrida em uma consulta SQL (pgvector + full-text + RRF) | [`server/rag/search.ts`](server/rag/search.ts) |
+| O esquema do banco vetorial | [`db/migrations/`](db/migrations) |
+| Como a chave da API fica protegida | [`server/config.ts`](server/config.ts) e [`server/ai/claudeClient.ts`](server/ai/claudeClient.ts) |
 | O catálogo de ferramentas MCP | [`src/modules/mcp/mcpTools.ts`](src/modules/mcp/mcpTools.ts) |
 | O agente TAI e a detecção de intenção | [`src/modules/agent-tai/`](src/modules/agent-tai) |
 | O pipeline de CI/CD | [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) |
@@ -61,7 +63,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 │   ├── index.ts                  #   inicialização do servidor
 │   ├── config.ts                 #   variáveis de ambiente
 │   ├── routes/                   #   /api/health e /api/agent/chat
-│   └── ai/                       #   cliente Gemini e montagem do prompt RAG
+│   └── ai/                       #   Claude, Cohere e montagem do prompt RAG
 ├── src/                          # Front-end React + TypeScript
 │   ├── main.tsx                  #   ponto de entrada
 │   ├── app/                      #   App.tsx (estado e navegação) e layout/Sidebar
@@ -91,7 +93,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 | Módulo | O que mostra | Status |
 | --- | --- | --- |
 | **Home + agente TAI** | Entrada da aplicação e agente que entende pedidos como "quero subir um documento". | Detecção de intenção por regras; perguntas usam o pipeline RAG. |
-| **RAG** | Pipeline completo, do upload à resposta com citações. | **Real.** Chunking, RBAC e recuperação rodam de verdade; a geração usa o Gemini quando a chave está configurada, senão um simulador local. |
+| **RAG** | Pipeline completo, do upload à resposta com citações. | **Real.** Documentos e chunks num PostgreSQL com pgvector, embeddings e rerank da Cohere, busca híbrida em SQL, evals por rodada e respostas do Claude. Sem as chaves, a tela diz o que falta. |
 | **Arquitetura/SpecDrive** | Por que um monólito modular (ADR com alternativas e trade-offs), stack por camada, método SpecDrive e pipeline de IA com RBAC. | Conteúdo real do projeto; matriz RBAC real; auditoria em memória. |
 | **Gestão de tarefas** | Kanban e roadmap do backlog real: épicos, features e histórias, divisão Eu × IA e o commit de cada entrega. | **Real**: é o histórico do próprio projeto, mantido em código. |
 | **MCP** | Ferramentas com contrato, permissão e limites. | Chamadas **simuladas**; checagem de permissão real. |
@@ -108,7 +110,7 @@ npm install
 
 # 2. Criar o arquivo de ambiente a partir do modelo
 cp .env.example .env
-#    (opcional) preencha GEMINI_API_KEY no .env para usar a API real
+#    preencha DATABASE_URL e COHERE_API_KEY (pipeline de RAG) e ANTHROPIC_API_KEY (chat) no .env
 
 # 3. Rodar em desenvolvimento (Express + Vite em http://localhost:3000)
 npm run dev
@@ -125,7 +127,9 @@ npm run dev
 
 Veja [`.env.example`](.env.example). Todas são lidas **apenas pelo servidor**:
 
-- `GEMINI_API_KEY`: chave da API Gemini (opcional; sem ela o simulador local é usado).
+- `DATABASE_URL`: PostgreSQL com pgvector (prepare com `db/setup/000_admin_setup.sql`; as tabelas são criadas pelas migrações ao subir o servidor).
+- `COHERE_API_KEY`: embeddings e reranking da pipeline de RAG.
+- `ANTHROPIC_API_KEY`: o Claude que responde no chat (opcional; sem ela o simulador local é usado).
 - `PORT`: porta do Express (padrão `3000`).
 - `APP_URL`: URL pública da aplicação (opcional).
 

@@ -18,7 +18,7 @@ export interface AgentQueryResponse {
 
 export interface ServerHealthStatus {
   ok: boolean;
-  geminiConfigured: boolean;
+  claudeConfigured: boolean;
   model: string;
 }
 
@@ -29,11 +29,11 @@ export async function fetchServerHealth(): Promise<ServerHealthStatus> {
   try {
     const res = await fetch('/api/health');
     if (!res.ok) {
-      return { ok: false, geminiConfigured: false, model: 'gemini-4-hydrogen' };
+      return { ok: false, claudeConfigured: false, model: 'claude-opus-5-5' };
     }
     return (await res.json()) as ServerHealthStatus;
   } catch {
-    return { ok: false, geminiConfigured: false, model: 'gemini-4-hydrogen' };
+    return { ok: false, claudeConfigured: false, model: 'claude-opus-5-5' };
   }
 }
 
@@ -45,8 +45,8 @@ export async function fetchServerHealth(): Promise<ServerHealthStatus> {
 export async function queryAgentConnector(
   params: AgentQueryInput
 ): Promise<AgentQueryResponse> {
-  if (params.connectorMode === 'gemini-api') {
-    return executeGeminiApiConnector(params);
+  if (params.connectorMode === 'claude-api') {
+    return executeClaudeApiConnector(params);
   }
   return executeLocalGroundedConnector(params);
 }
@@ -54,7 +54,7 @@ export async function queryAgentConnector(
 /**
  * Conector de Produção (API Real via Express -> @google/genai Interactions API).
  */
-async function executeGeminiApiConnector(
+async function executeClaudeApiConnector(
   params: AgentQueryInput
 ): Promise<AgentQueryResponse> {
   const response = await fetch('/api/agent/chat', {
@@ -90,8 +90,8 @@ async function executeGeminiApiConnector(
 
   return {
     answer: payload.answer || 'Resposta vazia retornada pelo modelo.',
-    modelLabel: payload.model || 'gemini-4-hydrogen',
-    connectorUsed: 'gemini-api',
+    modelLabel: payload.model || 'claude-opus-5-5',
+    connectorUsed: 'claude-api',
   };
 }
 

@@ -1,15 +1,22 @@
 # Backend (Express)
 
-Servidor Node/Express que entrega a aplicação e guarda a integração com o modelo de IA. **A chave da API só existe aqui**: o navegador nunca a recebe.
+Servidor Node/Express que entrega a aplicação e roda a pipeline de RAG. **As chaves e a conexão com o banco só existem aqui**: o navegador nunca as recebe.
 
 | Arquivo | Papel |
 | --- | --- |
-| `index.ts` | Inicialização: rotas `/api`, Vite em desenvolvimento, `dist/` em produção. |
-| `config.ts` | Leitura das variáveis de ambiente (`PORT`, `NODE_ENV`, `GEMINI_API_KEY`, `COHERE_API_KEY`, `COHERE_RERANK_MODEL`). |
-| `routes/health.ts` | `GET /api/health`: status e se o Gemini e a Cohere estão configurados (usado pelo smoke test do deploy). |
-| `routes/rerank.ts` | `POST /api/rerank`: reordena os candidatos da busca híbrida com o Cohere Rerank (`COHERE_API_KEY`); sem a chave responde 503 e a tela usa o reranker local. |
-| `routes/agentChat.ts` | `POST /api/agent/chat`: recebe pergunta e chunks autorizados e devolve a resposta fundamentada. |
-| `ai/geminiClient.ts` | Cliente do SDK `@google/genai`, criado só se houver chave. |
+| `index.ts` | Inicialização: aplica as migrações, monta as rotas `/api`, Vite em desenvolvimento, `dist/` em produção. |
+| `config.ts` | Variáveis de ambiente (`DATABASE_URL`, `COHERE_API_KEY`, `ANTHROPIC_API_KEY`, `PORT`, `NODE_ENV`). |
+| `db/pool.ts` | Pool do `pg` com TLS verificado; helpers para o tipo `vector`. |
+| `db/migrate.ts` | Aplica `db/migrations/*.sql` em ordem, cada uma numa transação, com trava (advisory lock) e registro em `app.schema_migrations`. |
+| `ai/cohere.ts` | Embeddings (`embed-v4.0`, 1024 dimensões) e rerank (`rerank-v3.5`), com nova tentativa quando a Cohere responde 429. |
+| `ai/claudeClient.ts` | Cliente do SDK `@anthropic-ai/sdk`, criado só se houver chave. |
 | `ai/ragPrompt.ts` | Instrução de sistema (governança e citações) e montagem do prompt com o contexto recuperado. |
+| `rag/ingest.ts` | Parse, chunks, embeddings e gravação em uma transação; o mesmo conteúdo não é indexado duas vezes (hash). |
+| `rag/search.ts` | A busca híbrida em uma consulta SQL (full-text + pgvector + RRF, com o filtro de acesso) e o rerank. |
+| `rag/evals.ts` | Rodadas de avaliação: Hit@k, MRR e vazamentos de acesso por etapa, gravados com o commit do código. |
+| `http/rateLimit.ts` | Limite de requisições por IP nas rotas que gastam a API. |
+| `routes/rag.ts` | `/api/rag/*`: documentos, chunks, embedding, busca e evals. |
+| `routes/agentChat.ts` | `POST /api/agent/chat`: o Claude responde só com os chunks autorizados, citando as fontes. |
+| `routes/health.ts` | `GET /api/health`: status e o que está configurado (usado pelo smoke test do deploy). |
 
 Em produção, o `npm run build` empacota esta pasta em `server.js` com o esbuild, e o Azure App Service roda `npm start`.

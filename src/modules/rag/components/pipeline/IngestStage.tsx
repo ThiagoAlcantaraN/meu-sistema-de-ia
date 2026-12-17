@@ -1,26 +1,28 @@
 import React, { useMemo, useRef, useState } from 'react';
-import { Braces, Check, ClipboardPaste, FileText, FileUp, Hash, Sparkles } from 'lucide-react';
+import { Braces, Check, ClipboardPaste, Database, FileText, FileUp, Hash, Sparkles, Trash2 } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
-import type { AccessProfile, DocumentRecord, DocumentSourceType } from '../../../../shared/types/domain';
-import { markdownForDisplay, parseDocumentToJson, type ParseFormat } from '../../engine/documentParser';
+import type { AccessProfile } from '../../../../shared/types/domain';
+import type { DocumentDetail, DocumentSummary, SourceType, StoredChunk, UploadPayload } from '../../api/ragApi';
+import { stripRbacCommentsForDisplay } from '../../engine/chunkingEngine';
+import type { ParseFormat } from '../../engine/documentParser';
 
-export interface UploadInput {
-  title: string;
-  fileName: string;
-  sourceType: DocumentSourceType;
-  rawContent: string;
-  defaultProfile: AccessProfile;
-}
+/** Parâmetros de chunking usados na primeira indexação (ajustáveis depois, no Chunking). */
+const DEFAULT_CHUNK_SIZE = 650;
+const DEFAULT_CHUNK_OVERLAP = 100;
 
 interface IngestStageProps {
-  documents: DocumentRecord[];
-  activeDocument: DocumentRecord;
-  defaultProfile: AccessProfile;
+  ready: boolean;
+  busy: boolean;
+  documents: DocumentSummary[];
+  activeId: string | null;
+  detail: { document: DocumentDetail; chunks: StoredChunk[] } | null;
   parseFormat: ParseFormat;
   onChangeParseFormat: (format: ParseFormat) => void;
   onSelectDocument: (docId: string) => void;
-  onUploadDocument: (input: UploadInput) => void;
+  onUpload: (payload: UploadPayload) => void;
+  onIndexSamples: () => void;
+  onRemove: (id: string) => void;
 }
 
 /** Por que escolher cada formato de saída do parse. */
@@ -56,7 +58,7 @@ const PARSE_OPTIONS: Record<
   },
 };
 
-function formatFromFileName(name: string): DocumentSourceType {
+function formatFromFileName(name: string): SourceType {
   const ext = name.split('.').pop()?.toLowerCase() ?? 'txt';
   if (ext === 'md' || ext === 'markdown') return 'md';
   if (ext === 'csv' || ext === 'json') return ext;
@@ -78,29 +80,35 @@ const EXAMPLE_TEXT =
  * e fazer o parse para Markdown ou JSON.
  */
 export const IngestStage: React.FC<IngestStageProps> = ({
+  ready,
+  busy,
   documents,
-  activeDocument,
-  defaultProfile,
+  activeId,
+  detail,
   parseFormat,
   onChangeParseFormat,
   onSelectDocument,
-  onUploadDocument,
+  onUpload,
+  onIndexSamples,
+  onRemove,
 }) => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [showPaste, setShowPaste] = useState(false);
   const [pasteTitle, setPasteTitle] = useState('');
-  const [pasteFormat, setPasteFormat] = useState<DocumentSourceType>('txt');
+  const [pasteFormat, setPasteFormat] = useState<SourceType>('txt');
   const [pasteContent, setPasteContent] = useState('');
-  const [uploadProfile, setUploadProfile] = useState<AccessProfile>(defaultProfile);
+  const [uploadProfile, setUploadProfile] = useState<AccessProfile>('Público Interno');
   const [error, setError] = useState<string | null>(null);
   const [markdownView, setMarkdownView] = useState<'rendered' | 'source'>('rendered');
 
-  const parsedJson = useMemo(
-    () => (parseFormat === 'json' ? JSON.stringify(parseDocumentToJson(activeDocument, defaultProfile), null, 2) : ''),
-    [parseFormat, activeDocument, defaultProfile]
-  );
-  const displayMarkdown = useMemo(() => markdownForDisplay(activeDocument), [activeDocument]);
-  const output = parseFormat === 'json' ? parsedJson : activeDocument.markdownContent;
+  const doc = detail?.document ?? null;
+  const parsedJson = useMemo(() => (doc ? JSON.stringify(doc.parsed_json, null, 2) : ''), [doc]);
+  const displayMarkdown = useMemo(() => (doc ? stripRbacCommentsForDisplay(doc.parsed_markdown) : ''), [doc]);
+  const output = parseFormat === 'json' ? parsedJson : (doc?.parsed_markdown ?? '');
+  const disabled = !ready || busy;
+
+  const send = (payload: Omit<UploadPayload, 'defaultProfile' | 'chunkSize' | 'chunkOverlap'>) =>
+    onUpload({ ...payload, defaultProfile: uploadProfile, chunkSize: DEFAULT_CHUNK_SIZE, chunkOverlap: DEFAULT_CHUNK_OVERLAP });
 
   const handleFilePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -112,12 +120,11 @@ export const IngestStage: React.FC<IngestStageProps> = ({
         setError('O arquivo está vazio.');
         return;
       }
-      onUploadDocument({
+      send({
         title: file.name.replace(/\.[^.]+$/, ''),
         fileName: file.name,
         sourceType: formatFromFileName(file.name),
         rawContent: text,
-        defaultProfile: uploadProfile,
       });
       setError(null);
     } catch {
@@ -132,13 +139,12 @@ export const IngestStage: React.FC<IngestStageProps> = ({
       return;
     }
     const title = pasteTitle.trim() || 'Documento colado';
-    const ext = pasteFormat === 'pdf-simulado' ? 'txt' : pasteFormat;
-    onUploadDocument({
+    const ext = pasteFormat;
+    send({
       title,
       fileName: `${title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'documento'}.${ext}`,
       sourceType: pasteFormat,
       rawContent: pasteContent,
-      defaultProfile: uploadProfile,
     });
     setShowPaste(false);
     setPasteTitle('');
@@ -155,8 +161,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <p className="font-mono text-[11px] font-semibold text-blue-700">1.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Receber o documento</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
-              O ponto de partida da pipeline. Envie um arquivo (.md, .txt, .csv, .json), cole um texto ou escolha um dos
-              documentos de exemplo. Marcações como{' '}
+              O ponto de partida da pipeline. Envie um arquivo (.md, .txt, .csv, .json) ou cole um texto: o servidor faz
+              o parse, divide em chunks, gera os embeddings e grava tudo no Postgres. Marcações como{' '}
               <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> definem quem pode
               ler cada trecho.
             </p>
@@ -165,7 +171,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
+              disabled={disabled}
+              className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 disabled:opacity-40 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
             >
               <FileUp className="h-3.5 w-3.5" />
               Enviar arquivo
@@ -174,7 +181,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
               type="button"
               onClick={() => setShowPaste((prev) => !prev)}
               aria-expanded={showPaste}
-              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              disabled={disabled}
+              className="disabled:opacity-40 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <ClipboardPaste className="h-3.5 w-3.5" />
               Colar texto
@@ -230,14 +238,13 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                 <select
                   id="paste-format"
                   value={pasteFormat}
-                  onChange={(e) => setPasteFormat(e.target.value as DocumentSourceType)}
+                  onChange={(e) => setPasteFormat(e.target.value as SourceType)}
                   className="w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
                 >
                   <option value="txt">Texto (.txt)</option>
                   <option value="md">Markdown (.md)</option>
                   <option value="csv">Tabela (.csv)</option>
                   <option value="json">JSON (.json)</option>
-                  <option value="pdf-simulado">Texto extraído de PDF</option>
                 </select>
               </div>
             </div>
@@ -270,7 +277,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                 >
                   Cancelar
                 </button>
-                <button type="submit" className="rounded-md bg-blue-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800">
+                <button type="submit" disabled={disabled} className="disabled:opacity-40 rounded-md bg-blue-700 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-800">
                   Enviar documento
                 </button>
               </div>
@@ -280,34 +287,73 @@ export const IngestStage: React.FC<IngestStageProps> = ({
 
         {error && <p className="mt-3 text-xs font-medium text-red-600">{error}</p>}
 
-        {/* Documentos recebidos */}
+        {/* Documentos gravados no banco */}
         <div className="mt-4 border-t border-slate-100 pt-4">
-          <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Documentos recebidos</h3>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
-            {documents.map((doc) => {
-              const selected = doc.id === activeDocument.id;
-              return (
-                <button
-                  key={doc.id}
-                  type="button"
-                  onClick={() => onSelectDocument(doc.id)}
-                  aria-pressed={selected}
-                  className={`flex items-start gap-2.5 rounded-lg border p-3 text-left transition-colors ${
-                    selected ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-                  }`}
-                >
-                  <FileText className={`mt-0.5 h-4 w-4 shrink-0 ${selected ? 'text-blue-600' : 'text-slate-400'}`} />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-xs font-medium text-slate-900">{doc.title}</span>
-                    <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-500">
-                      {doc.fileName} · {(doc.sizeBytes / 1024).toFixed(1)} KB · {doc.isPreset ? 'exemplo' : 'enviado'}
-                    </span>
-                  </span>
-                  {selected && <Check className="h-4 w-4 shrink-0 text-blue-600" aria-label="Selecionado" />}
-                </button>
-              );
-            })}
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h3 className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+              <Database className="h-3.5 w-3.5" />
+              Documentos no banco (rag.documents)
+            </h3>
+            {ready && !documents.some((d) => d.is_sample) && (
+              <button
+                type="button"
+                onClick={onIndexSamples}
+                disabled={disabled}
+                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900 disabled:opacity-40"
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Indexar os documentos de exemplo
+              </button>
+            )}
           </div>
+          {documents.length === 0 ? (
+            <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
+              {ready ? 'Nenhum documento indexado ainda. Envie um arquivo ou indexe os exemplos.' : 'Sem conexão com o banco.'}
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {documents.map((d) => {
+                const selected = d.id === activeId;
+                return (
+                  <div
+                    key={d.id}
+                    className={`group relative flex items-start gap-2.5 rounded-lg border p-3 transition-colors ${
+                      selected ? 'border-blue-500 bg-blue-50/60 ring-1 ring-blue-200' : 'border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => onSelectDocument(d.id)}
+                      aria-pressed={selected}
+                      aria-label={`Selecionar ${d.title}`}
+                      className="absolute inset-0 rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                    />
+                    <FileText className={`pointer-events-none mt-0.5 h-4 w-4 shrink-0 ${selected ? 'text-blue-600' : 'text-slate-400'}`} />
+                    <span className="pointer-events-none min-w-0 flex-1">
+                      <span className="block truncate text-xs font-medium text-slate-900">{d.title}</span>
+                      <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-500">
+                        {d.file_name} · {(d.size_bytes / 1024).toFixed(1)} KB · {d.chunk_count} chunks ·{' '}
+                        {d.is_sample ? 'exemplo' : 'enviado'}
+                      </span>
+                    </span>
+                    {selected && <Check className="pointer-events-none h-4 w-4 shrink-0 text-blue-600" aria-label="Selecionado" />}
+                    {!d.is_sample && (
+                      <button
+                        type="button"
+                        onClick={() => onRemove(d.id)}
+                        disabled={busy}
+                        aria-label={`Remover ${d.title}`}
+                        title="Remover do banco"
+                        className="relative z-10 rounded p-0.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </section>
 
@@ -317,8 +363,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           <p className="font-mono text-[11px] font-semibold text-blue-700">1.2</p>
           <h2 className="text-sm font-semibold text-slate-900">Parse do documento</h2>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500">
-            Antes de dividir em chunks, o documento bruto é convertido num formato limpo e previsível. Escolha a saída do
-            parse:
+            Antes de dividir em chunks, o documento bruto é convertido num formato limpo e previsível. O servidor grava as
+            duas saídas; escolha qual ver:
           </p>
         </header>
 
@@ -388,7 +434,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                 Resultado do parse em {PARSE_OPTIONS[parseFormat].label}
               </h3>
               <p className="truncate font-mono text-[10px] text-slate-500">
-                {activeDocument.fileName} → {output.length.toLocaleString('pt-BR')} caracteres
+                {doc ? `${doc.file_name} → ${output.length.toLocaleString('pt-BR')} caracteres · gravado em rag.documents.${parseFormat === 'json' ? 'parsed_json' : 'parsed_markdown'}` : 'Nenhum documento selecionado'}
               </p>
             </div>
             {parseFormat === 'markdown' && (
@@ -409,7 +455,9 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             )}
           </div>
           <div className="max-h-[520px] overflow-y-auto p-4">
-            {parseFormat === 'markdown' && markdownView === 'rendered' ? (
+            {!doc ? (
+              <p className="text-center text-[11px] text-slate-500">Selecione ou envie um documento para ver o parse.</p>
+            ) : parseFormat === 'markdown' && markdownView === 'rendered' ? (
               <MarkdownRenderer markdown={displayMarkdown} />
             ) : (
               <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-700">{output}</pre>

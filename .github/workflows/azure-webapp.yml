@@ -8,7 +8,7 @@
 #
 # Secrets do repositório: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
 # Variables do repositório: AZURE_WEBAPP_NAME
-# A GEMINI_API_KEY NÃO fica no GitHub: ela é configurada direto nas
+# DATABASE_URL, COHERE_API_KEY e ANTHROPIC_API_KEY NÃO ficam no GitHub: são configuradas direto nas
 # App Settings do App Service (variável de ambiente lida por server/config.ts).
 
 name: CI/CD Azure App Service
@@ -56,7 +56,9 @@ jobs:
       - name: Montar pacote de produção
         run: |
           mkdir -p release
-          cp -r dist server.js package.json package-lock.json release/
+          cp -r dist db server.js package.json package-lock.json release/
+          # Commit que gerou o pacote: os Evals gravam com qual versão cada rodada rodou.
+          echo "{\"commit\":\"${{ github.sha }}\"}" > release/build-info.json
           cd release
           npm ci --omit=dev --ignore-scripts
           zip -qr ../release.zip .

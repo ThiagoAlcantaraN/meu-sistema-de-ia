@@ -28,7 +28,9 @@ export interface ParsedJsonDocument {
  * Parse do documento para JSON: as mesmas seções que o Markdown define (títulos
  * e marcações de RBAC), mas com conteúdo e metadados em campos separados.
  */
-export function parseDocumentToJson(doc: DocumentRecord, defaultProfile: AccessProfile): ParsedJsonDocument {
+export type ParseSource = Pick<DocumentRecord, 'id' | 'title' | 'fileName' | 'sourceType' | 'sizeBytes' | 'uploadedAt' | 'markdownContent'>;
+
+export function parseDocumentToJson(doc: ParseSource, defaultProfile: AccessProfile): ParsedJsonDocument {
   const sections = splitMarkdownIntoSections(doc.markdownContent, defaultProfile);
   return {
     documento: {

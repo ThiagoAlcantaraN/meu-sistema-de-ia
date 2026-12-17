@@ -1,7 +1,7 @@
 /**
  * Ponto de entrada do servidor Express (porta 3000 por padrão).
  *
- * - /api/*: rotas do backend (health, chat do agente com Gemini e rerank com Cohere).
+ * - /api/*: rotas do backend (health, chat do agente com Claude e a pipeline de RAG).
  * - Desenvolvimento: monta o Vite como middleware (hot reload do front-end).
  * - Produção: serve o build estático de dist/ com fallback de SPA.
  */
@@ -9,17 +9,29 @@ import express from 'express';
 import fs from 'fs';
 import path from 'path';
 import { config } from './config';
+import { runMigrations } from './db/migrate';
 import { agentChatRouter } from './routes/agentChat';
 import { healthRouter } from './routes/health';
-import { rerankRouter } from './routes/rerank';
+import { ragRouter } from './routes/rag';
 
 async function startServer() {
+  // Aplica as migrações pendentes do banco antes de aceitar requisições.
+  if (config.databaseUrl) {
+    try {
+      await runMigrations();
+    } catch (error) {
+      console.error('Falha ao migrar o banco:', (error as Error).message);
+    }
+  }
+
   const app = express();
+  // O App Service fica atrás de um proxy: o IP real do cliente vem no X-Forwarded-For.
+  app.set('trust proxy', 1);
   app.use(express.json({ limit: '2mb' }));
 
   app.use('/api', healthRouter);
   app.use('/api', agentChatRouter);
-  app.use('/api', rerankRouter);
+  app.use('/api', ragRouter);
 
   if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');

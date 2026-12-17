@@ -88,7 +88,7 @@ export const TECH_STACK: StackLayer[] = [
   {
     layer: 'Inteligência artificial',
     items: [
-      { name: 'Google Gemini (@google/genai)', why: 'Modelo chamado só no servidor, com a chave fora do navegador.' },
+      { name: 'Claude (@anthropic-ai/sdk)', why: 'Modelo chamado só no servidor, com a chave fora do navegador.' },
       { name: 'RAG próprio', why: 'Chunking, ranqueamento e filtro RBAC escritos à mão para mostrar cada etapa, sem banco vetorial.' },
       { name: 'MCP e Fine-tuning', why: 'Demonstrados como estratégia e contrato; integrações reais estão no roadmap.' },
     ],

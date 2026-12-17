@@ -178,7 +178,9 @@ export function splitMarkdownIntoSections(
 
   const flush = () => {
     const cleanText = buffer.join('\n').trim();
-    if (cleanText) {
+    // Uma seção que só tem o título (como o H1 do documento) não vira chunk.
+    const hasBody = cleanText.split(/\r?\n/).some((l) => l.trim() && !/^#{1,3}\s/.test(l));
+    if (cleanText && hasBody) {
       sections.push({
         heading: currentHeading,
         accessProfile: currentProfile,

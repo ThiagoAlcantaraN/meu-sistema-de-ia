@@ -31,7 +31,7 @@ export type AccessProfile =
 
 export type DocumentSourceType = 'md' | 'txt' | 'csv' | 'json' | 'pdf-simulado';
 
-export type ConnectorMode = 'gemini-api' | 'local-rag';
+export type ConnectorMode = 'claude-api' | 'local-rag';
 
 export interface PipelineConfig {
   /** Tamanho máximo alvo de cada chunk em caracteres */

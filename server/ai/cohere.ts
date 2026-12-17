@@ -1,0 +1,66 @@
+/**
+ * Cliente da API da Cohere (v2), usado no servidor para os embeddings
+ * (embed-v4.0) e o reranking (rerank). A chave nunca sai do servidor.
+ */
+import { config } from '../config';
+
+const BASE_URL = 'https://api.cohere.com/v2';
+/** A API aceita até 96 textos por chamada de embed. */
+const EMBED_BATCH = 96;
+
+export const cohereConfigured = () => Boolean(config.cohereApiKey);
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Tentativas quando a Cohere responde 429 (limite por minuto, comum na chave de teste). */
+const MAX_RETRIES = 5;
+
+async function call<T>(endpoint: string, body: unknown): Promise<T> {
+  if (!config.cohereApiKey) throw new Error('COHERE_API_KEY não configurada no servidor.');
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetch(`${BASE_URL}/${endpoint}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${config.cohereApiKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (response.status === 429 && attempt < MAX_RETRIES) {
+      // Espera o que a API pedir (Retry-After) ou recua de forma exponencial.
+      const retryAfter = Number(response.headers.get('retry-after'));
+      await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt);
+      continue;
+    }
+    const data = (await response.json().catch(() => ({}))) as T & { message?: string };
+    if (!response.ok) throw new Error(`Cohere ${endpoint} respondeu ${response.status}: ${data.message ?? 'erro'}`);
+    return data;
+  }
+}
+
+/**
+ * Gera embeddings. `search_document` para os chunks indexados e
+ * `search_query` para a pergunta: a Cohere otimiza cada lado da busca.
+ */
+export async function embedTexts(texts: string[], inputType: 'search_document' | 'search_query'): Promise<number[][]> {
+  const vectors: number[][] = [];
+  for (let i = 0; i < texts.length; i += EMBED_BATCH) {
+    const data = await call<{ embeddings: { float: number[][] } }>('embed', {
+      model: config.cohereEmbedModel,
+      texts: texts.slice(i, i + EMBED_BATCH),
+      input_type: inputType,
+      embedding_types: ['float'],
+      output_dimension: config.embeddingDimensions,
+    });
+    vectors.push(...data.embeddings.float);
+  }
+  return vectors;
+}
+
+/** Reordena os documentos pela relevância para a pergunta (cross-encoder). */
+export async function rerank(query: string, documents: string[], topN: number) {
+  const data = await call<{ results: { index: number; relevance_score: number }[] }>('rerank', {
+    model: config.cohereRerankModel,
+    query,
+    documents,
+    top_n: topN,
+  });
+  return data.results.map((r) => ({ index: r.index, score: r.relevance_score }));
+}

@@ -10,4 +10,4 @@
 
 **Visual:** o mesmo da assistente Zetsu, que criei no sistema GSI-Flow: uma coruja que flutua no canto inferior direito, pisca e pode ser arrastada para qualquer lugar da tela (a posição fica salva no navegador). Clicar abre a conversa num balão que sai da coruja.
 
-**Real vs. simulado:** a detecção de intenção é por regras (regex). As perguntas usam o mesmo pipeline RAG, com Gemini real quando a chave está configurada.
+**Real vs. simulado:** a detecção de intenção é por regras (regex). As perguntas usam o mesmo pipeline RAG, com o Claude real quando a chave está configurada.

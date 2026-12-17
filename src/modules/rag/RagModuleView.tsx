@@ -19,7 +19,7 @@ interface RagModuleViewProps {
   pipelineConfig: PipelineConfig;
   userProfile: AccessProfile;
   connectorMode: ConnectorMode;
-  geminiConfigured: boolean;
+  claudeConfigured: boolean;
   messages: ChatMessage[];
   isChatLoading: boolean;
   onBackHome: () => void;
@@ -49,7 +49,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
   pipelineConfig,
   userProfile,
   connectorMode,
-  geminiConfigured,
+  claudeConfigured,
   messages,
   isChatLoading,
   onBackHome,
@@ -107,17 +107,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
       </div>
 
       {activeTab === 'pipeline' ? (
-        <RagPipelineView
-          documents={documents}
-          activeDocument={activeDocument}
-          chunks={chunks}
-          pipelineConfig={pipelineConfig}
-          userProfile={userProfile}
-          onChangeUserProfile={onChangeUserProfile}
-          onSelectDocument={onSelectDocument}
-          onUpdateConfig={onUpdateConfig}
-          onUploadDocument={onUploadDocument}
-        />
+        <RagPipelineView userProfile={userProfile} onChangeUserProfile={onChangeUserProfile} />
       ) : (
         <AgentChatView
           activeDocument={activeDocument}
@@ -126,7 +116,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
           onChangeUserProfile={onChangeUserProfile}
           connectorMode={connectorMode}
           onChangeConnectorMode={onChangeConnectorMode}
-          geminiConfigured={geminiConfigured}
+          claudeConfigured={claudeConfigured}
           messages={messages}
           isLoading={isChatLoading}
           onSendMessage={onSendMessage}

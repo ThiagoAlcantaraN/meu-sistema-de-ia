@@ -61,7 +61,7 @@ export default function App() {
   // Backlog de tarefas do módulo Gestão de tarefas
 
   // Conector de IA e diagnóstico do servidor
-  const [geminiConfigured, setGeminiConfigured] = useState<boolean>(false);
+  const [claudeConfigured, setClaudeConfigured] = useState<boolean>(false);
   const [connectorMode, setConnectorMode] = useState<ConnectorMode>('local-rag');
 
   // Histórico do chat técnico dedicado dentro do módulo RAG
@@ -91,9 +91,9 @@ export default function App() {
     let active = true;
     fetchServerHealth().then((health) => {
       if (!active) return;
-      setGeminiConfigured(health.geminiConfigured);
-      if (health.geminiConfigured) {
-        setConnectorMode('gemini-api');
+      setClaudeConfigured(health.claudeConfigured);
+      if (health.claudeConfigured) {
+        setConnectorMode('claude-api');
       }
     });
     return () => {
@@ -272,7 +272,7 @@ export default function App() {
         timestamp: new Date().toISOString(),
         userProfile,
         connectorUsed: connectorMode,
-        modelLabel: 'API Gemini',
+        modelLabel: 'API Claude',
         sources: authorizedSources,
         blockedByRbacCount,
         error: errMsg,
@@ -610,7 +610,7 @@ export default function App() {
               pipelineConfig={pipelineConfig}
               userProfile={userProfile}
               connectorMode={connectorMode}
-              geminiConfigured={geminiConfigured}
+              claudeConfigured={claudeConfigured}
               messages={activeMessages}
               isChatLoading={isChatLoading}
               onBackHome={() => setActiveView('home')}
@@ -664,7 +664,7 @@ export default function App() {
         userProfile={userProfile}
         connectorMode={connectorMode}
         onChangeConnectorMode={setConnectorMode}
-        geminiConfigured={geminiConfigured}
+        claudeConfigured={claudeConfigured}
         items={homeItems}
         onSendPrompt={handleRobotPrompt}
         onAttachFile={handleRobotAttachFile}

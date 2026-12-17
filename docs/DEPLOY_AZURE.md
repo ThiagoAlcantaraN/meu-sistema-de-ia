@@ -10,7 +10,7 @@ push/PR na main ──► GitHub Actions: build ─────────► d
 ```
 
 - **Workflow:** [`.github/workflows/azure-webapp.yml`](../.github/workflows/azure-webapp.yml)
-- **Hospedagem:** Azure App Service Linux. O projeto tem backend Express (`server/`) que guarda a chave do Gemini, por isso não é um site estático.
+- **Hospedagem:** Azure App Service Linux. O projeto tem backend Express (`server/`) que guarda as chaves e a conexão com o banco, por isso não é um site estático.
 - **Autenticação GitHub → Azure:** OIDC (federated credentials). Não há senha, client secret nem publish profile salvos no GitHub.
 - **Permissão:** a identidade do pipeline tem só o papel *Website Contributor*, limitado ao Web App.
 
@@ -20,7 +20,9 @@ push/PR na main ──► GitHub Actions: build ─────────► d
 | --- | --- | --- |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | GitHub → Settings → Secrets | Identificadores do login OIDC (não são senhas). |
 | `AZURE_WEBAPP_NAME` | GitHub → Settings → Variables | Enquanto não existir, o job de deploy é pulado (só o build roda). |
-| `GEMINI_API_KEY` | **App Service → Configuração (App Settings)** | Nunca no GitHub nem no código. Opcional: sem ela o app usa o Simulador RAG Local. |
+| `DATABASE_URL` | **App Service → Configuração (App Settings)** | Postgres com pgvector (`meu_sistema_ia`). Nunca no GitHub nem no código. |
+| `COHERE_API_KEY` | **App Service → Configuração (App Settings)** | Embeddings e reranking da pipeline de RAG. |
+| `ANTHROPIC_API_KEY` | **App Service → Configuração (App Settings)** | Respostas do chat (Claude). Opcional: sem ela o app usa o Simulador RAG Local. |
 | `NODE_ENV=production`, `SCM_DO_BUILD_DURING_DEPLOYMENT=false` | App Service → App Settings | Definidos pelo script de setup. |
 
 ## Setup inicial (uma vez)
@@ -40,10 +42,10 @@ O script [`scripts/azure-setup.sh`](../scripts/azure-setup.sh):
 
 Variáveis opcionais: `RESOURCE_GROUP`, `LOCATION` (padrão `brazilsouth`), `PLAN_NAME`, `SKU` (`F1` gratuito ou `B1` pago), `RUNTIME`.
 
-Depois, configure a chave do Gemini, se for usar a API real:
+Depois, configure o banco e as chaves:
 
 ```bash
-az webapp config appsettings set -g rg-meu-sistema-de-ia -n <APP_NAME> --settings GEMINI_API_KEY=<sua-chave>
+az webapp config appsettings set -g rg-meu-sistema-de-ia -n <APP_NAME> --settings DATABASE_URL=<url> COHERE_API_KEY=<chave> ANTHROPIC_API_KEY=<chave>
 ```
 
 ## Rodando o pipeline
