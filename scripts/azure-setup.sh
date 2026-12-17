@@ -9,6 +9,8 @@
 #
 # Idempotente na medida do possível: recursos já existentes são reaproveitados.
 set -euo pipefail
+# Git Bash (Windows) converte "/subscriptions/..." em caminho de arquivo; desliga isso.
+export MSYS_NO_PATHCONV=1
 
 RESOURCE_GROUP="${RESOURCE_GROUP:-rg-meu-sistema-de-ia}"
 LOCATION="${LOCATION:-brazilsouth}"
@@ -62,7 +64,9 @@ fi
 
 # Permissão mínima: Website Contributor apenas no Web App (não na assinatura inteira).
 WEBAPP_ID="$(az webapp show -g "$RESOURCE_GROUP" -n "$APP_NAME" --query id -o tsv)"
-az role assignment create --assignee "$CLIENT_ID" --role "Website Contributor" --scope "$WEBAPP_ID" -o none 2>/dev/null || true
+if ! az role assignment list --assignee "$CLIENT_ID" --scope "$WEBAPP_ID" --role "Website Contributor" --query "[0].id" -o tsv | grep -q .; then
+  az role assignment create --assignee "$CLIENT_ID" --role "Website Contributor" --scope "$WEBAPP_ID" -o none
+fi
 
 echo "==> Configurando secrets/variables no GitHub (${GH_REPO})"
 gh api -X PUT "repos/${GH_REPO}/environments/${GH_ENVIRONMENT}" --silent
