@@ -249,8 +249,8 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
         <>
           <div className="flex flex-col gap-1 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <span>
-              Cada release mostra as histórias dela em cada fase. Clique num cartão para ver o detalhe e mudar o
-              status em "Mover para".
+              Cada release mostra as histórias dela em cada fase. Arraste os cartões entre as colunas, priorize
+              ou clique para ver o detalhe. Arraste a alça de uma release para mudar a ordem do roadmap.
             </span>
             {hasSessionChanges && (
               <button
@@ -267,6 +267,8 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
             stories={filteredStories}
             allStories={stories}
             onOpenStory={openStoryById}
+            onMoveStory={handleMoveStory}
+            onChangeDriver={handleChangeDriver}
           />
         </>
       )}

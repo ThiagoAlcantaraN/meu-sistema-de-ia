@@ -7,6 +7,10 @@ interface PrioritizeControlProps {
   storyId: string;
   driver?: BusinessDriver;
   onChange: (driver: BusinessDriver | null) => void;
+  /** Versão menor, para os cartões compactos do Roadmap. */
+  compact?: boolean;
+  /** Lado para onde o menu abre (à direita, para colunas no fim da tela). */
+  menuAlign?: 'left' | 'right';
 }
 
 /**
@@ -14,7 +18,13 @@ interface PrioritizeControlProps {
  * (Receita, Redução de despesa, Engajamento). Depois de escolhido, mostra
  * "Priorizado" e a hashtag do tipo logo abaixo.
  */
-export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({ storyId, driver, onChange }) => {
+export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({
+  storyId,
+  driver,
+  onChange,
+  compact = false,
+  menuAlign = 'left',
+}) => {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const style = driver ? DRIVER_STYLES[driver] : null;
@@ -49,14 +59,22 @@ export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({ storyId, d
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={menuId}
-        className={`inline-flex items-start gap-1.5 rounded-md px-1.5 py-1 text-left transition-colors ${
+        className={`inline-flex items-start rounded-md text-left transition-colors ${
+          compact ? 'gap-1 px-1 py-0.5' : 'gap-1.5 px-1.5 py-1'
+        } ${
           style ? `${style.accent} hover:bg-white/50` : 'text-slate-500 hover:bg-slate-100 hover:text-slate-900'
         }`}
       >
-        <Flag className={`mt-px h-3.5 w-3.5 shrink-0 ${style ? 'fill-current' : ''}`} />
+        <Flag className={`mt-px shrink-0 ${compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} ${style ? 'fill-current' : ''}`} />
         <span className="leading-tight">
-          <span className="block text-[11px] font-semibold">{style ? 'Priorizado' : 'Priorizar'}</span>
-          {style && <span className="block font-mono text-[11px] font-semibold">{style.hashtag}</span>}
+          <span className={`block font-semibold ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+            {style ? 'Priorizado' : 'Priorizar'}
+          </span>
+          {style && (
+            <span className={`block font-mono font-semibold ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+              {style.hashtag}
+            </span>
+          )}
         </span>
       </button>
 
@@ -65,7 +83,9 @@ export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({ storyId, d
           id={menuId}
           role="menu"
           aria-label="Objetivo da priorização"
-          className="absolute left-0 top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg"
+          className={`absolute top-full z-30 mt-1 w-60 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg ${
+            menuAlign === 'right' ? 'right-0' : 'left-0'
+          }`}
         >
           <div className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
             Priorizar por objetivo

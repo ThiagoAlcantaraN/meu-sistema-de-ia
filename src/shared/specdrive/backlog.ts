@@ -533,6 +533,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('05fd754'), file('src/modules/task-management/components/RoadmapView.tsx', 'RoadmapView.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-24',
+    featureId: 'FT-03.4',
+    title: 'Organizar e operar o roadmap',
+    asA: 'Product Owner',
+    iWant: 'recolher, reordenar e operar cada release do roadmap como um Kanban',
+    soThat: 'eu apresente o roadmap no nível de detalhe e na ordem que fazem sentido para quem está vendo',
+    acceptanceCriteria: [
+      'Cada release pode ser recolhida (mostra só o cartão do roadmap) ou expandida; há também Expandir/Recolher tudo',
+      'Histórias podem ser arrastadas entre as colunas do mini-Kanban da própria release',
+      'Cartões do roadmap têm o botão Priorizar, como no Kanban',
+      'Releases podem ser arrastadas para mudar de posição, e a ordem fica salva no navegador',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi recolher/expandir, arrastar histórias, priorizar e reordenar as releases com a posição salva.',
+      ai: 'Extraiu o arrastar de histórias para um hook reutilizável e implementou recolher, priorizar e reordenar no roadmap.',
+    },
+    aiTool: 'Claude Code',
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
