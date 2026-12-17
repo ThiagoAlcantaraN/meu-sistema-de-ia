@@ -481,6 +481,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou o arrastar e soltar, o "Mover para" e a restauração do quadro.',
     },
     aiTool: 'Claude Code',
+    evidence: [commit('c36604b'), file('src/modules/task-management/components/KanbanBoard.tsx', 'KanbanBoard.tsx')],
     completedAt: '2026-12-17',
   },
 
@@ -505,6 +506,7 @@ export const USER_STORIES: UserStory[] = [
     },
     aiTool: 'Claude Code',
     businessDriver: 'receita',
+    evidence: [commit('c36604b'), file('src/modules/profile/ProfileView.tsx', 'ProfileView.tsx')],
     completedAt: '2026-12-17',
   },
   {
