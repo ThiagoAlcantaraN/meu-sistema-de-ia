@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Check, ExternalLink, Lightbulb, Loader2, MessageSquarePlus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
 import { StudyModal } from './StudyModal';
+import { RetryRound, retryItemsFrom } from './RetryRound';
 import {
   PAGE_LABELS,
   StudyApiError,
@@ -15,7 +16,7 @@ import {
   type StudySession,
 } from './studyApi';
 
-type Phase = 'loading' | 'empty' | 'intro' | 'choice' | 'open' | 'grading' | 'result' | 'summary' | 'error';
+type Phase = 'loading' | 'empty' | 'intro' | 'choice' | 'open' | 'grading' | 'result' | 'retry' | 'summary' | 'error';
 
 const RATING_INFO: Record<RatingName, { label: string; hint: string; tone: string; ring: string }> = {
   again: { label: 'De novo', hint: 'Não lembrei ou precisei de dica', tone: 'border-rose-200 bg-rose-50 text-rose-900', ring: 'ring-rose-500' },
@@ -56,6 +57,8 @@ export const StudySessionDialog: React.FC<{
   const [grade, setGrade] = useState<GradeResult | null>(null);
   const [rated, setRated] = useState<RateResult | null>(null);
   const [rating, setRating] = useState(false);
+  /** Índices das perguntas que errei e acertei na rodada "Tentar de novo"; null = ainda não tentei. */
+  const [retryFixed, setRetryFixed] = useState<number[] | null>(null);
   const [summary, setSummary] = useState<SummaryRow[]>([]);
   const [error, setError] = useState<string | null>(null);
 
@@ -107,11 +110,13 @@ export const StudySessionDialog: React.FC<{
     setOpenText('');
     setGrade(null);
     setRated(null);
+    setRetryFixed(null);
   }
 
   const card = session?.cards[cardIndex];
   const totalCards = session?.cards.length ?? 0;
-  const inProgress = ['intro', 'choice', 'open', 'grading', 'result'].includes(phase) && !rated;
+  const inProgress = ['intro', 'choice', 'open', 'grading', 'result', 'retry'].includes(phase) && !rated;
+  const retryItems = useMemo(() => (grade ? retryItemsFrom(grade.results) : []), [grade]);
 
   const requestClose = async () => {
     if (
@@ -183,7 +188,7 @@ export const StudySessionDialog: React.FC<{
   // Progresso: 4 passos por conceito (2 escolhas, a aberta e a correção avaliada).
   const stepsDone =
     cardIndex * 4 +
-    (phase === 'choice' ? questionIndex : phase === 'open' || phase === 'grading' ? 2 : phase === 'result' ? (rated ? 4 : 3) : 0);
+    (phase === 'choice' ? questionIndex : phase === 'open' || phase === 'grading' ? 2 : phase === 'result' || phase === 'retry' ? (rated ? 4 : 3) : 0);
   const progress = phase === 'summary' ? 1 : totalCards ? stepsDone / (totalCards * 4) : 0;
   const scope = page === 'all' ? 'tudo o que vence hoje' : PAGE_LABELS[page];
 
@@ -340,6 +345,11 @@ export const StudySessionDialog: React.FC<{
                   )}
                   <div className="min-w-0 space-y-1.5 text-xs leading-relaxed">
                     <p className="font-medium text-slate-900">{r.question}</p>
+                    {!r.correct && retryFixed?.includes(i) && (
+                      <span className="inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                        Corrigi na nova tentativa
+                      </span>
+                    )}
                     <p className="text-slate-600">
                       <span className="font-medium text-slate-700">Sua resposta:</span> {r.yourAnswer}
                     </p>
@@ -363,9 +373,33 @@ export const StudySessionDialog: React.FC<{
             ))}
           </ol>
 
+          {!rated && retryItems.length > 0 && retryFixed === null && (
+            <div className="flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-sky-950">
+                Errou {retryItems.length === 1 ? '1 pergunta' : `${retryItems.length} perguntas`}. Tente de novo agora, com a
+                correção fresca, antes de dar a nota.
+              </p>
+              <button
+                type="button"
+                data-autofocus
+                onClick={() => setPhase('retry')}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-xl bg-sky-700 px-4 py-2 text-sm font-semibold text-white hover:bg-sky-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-700 focus-visible:ring-offset-2"
+              >
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Tentar de novo
+              </button>
+            </div>
+          )}
+
           {!rated ? (
             <div className="space-y-2">
               <p className="text-sm font-medium text-slate-900">Quão difícil foi lembrar?</p>
+              {retryFixed !== null && (
+                <p className="text-xs text-slate-600">
+                  A nota sugerida conta a primeira tentativa: é ela que mostra quanto você lembrava. A nova tentativa fixa a
+                  ideia, e o conceito volta logo para conferir.
+                </p>
+              )}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
                 {(Object.keys(RATING_INFO) as RatingName[]).map((name) => {
                   const info = RATING_INFO[name];
@@ -419,6 +453,16 @@ export const StudySessionDialog: React.FC<{
             </div>
           )}
         </div>
+      )}
+
+      {phase === 'retry' && grade && (
+        <RetryRound
+          items={retryItems}
+          onDone={(fixed) => {
+            setRetryFixed(fixed);
+            setPhase('result');
+          }}
+        />
       )}
 
       {phase === 'summary' && session && (

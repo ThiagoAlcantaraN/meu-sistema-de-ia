@@ -298,6 +298,16 @@ export interface QuestionResult {
   feedback: string;
   couldAdd: string;
   modelAnswer: string;
+  /** Múltipla escolha: as alternativas e a certa, para a rodada "Tentar de novo". */
+  options?: string[];
+  correctIndex?: number;
+  /** Aberta: a resposta modelo com um termo-chave em lacuna ("____") para completar. */
+  cloze?: Cloze | null;
+}
+
+export interface Cloze {
+  text: string;
+  answers: string[];
 }
 
 export interface GradeResult {
@@ -317,8 +327,17 @@ const OPEN_SCHEMA = {
     feedback: { type: 'string' },
     couldAdd: { type: 'string' },
     modelAnswer: { type: 'string' },
+    cloze: {
+      type: 'object',
+      properties: {
+        text: { type: 'string' },
+        answers: { type: 'array', items: { type: 'string' } },
+      },
+      required: ['text', 'answers'],
+      additionalProperties: false,
+    },
   },
-  required: ['passed', 'feedback', 'couldAdd', 'modelAnswer'],
+  required: ['passed', 'feedback', 'couldAdd', 'modelAnswer', 'cloze'],
   additionalProperties: false,
 } as const;
 
@@ -329,6 +348,8 @@ const OPEN_SYSTEM = [
   'feedback: se passou, uma frase dizendo a ideia central que a pessoa acertou; se não, uma frase completa dizendo o que ela não disse ou errou (ex.: "Você não disse o que o servidor faz quando a mesma chave chega de novo").',
   'couldAdd: um detalhe dos pontos-chave que faltou e enriqueceria a resposta, começando com "Você poderia acrescentar"; vazio se não faltou nada relevante.',
   'modelAnswer: 2 a 3 frases, como a pessoa diria numa entrevista.',
+  'cloze.text: a modelAnswer idêntica, com UM termo-chave do conceito (uma ou duas palavras, o que mais importa lembrar) trocado por "____", exatamente uma vez. Escolha um termo que não apareça em nenhum outro ponto do texto, para a frase não entregar a resposta.',
+  'cloze.answers: o termo retirado e até 3 variações que também valem (sigla, sinônimo, singular/plural), sem pontuação.',
   'Fale com a pessoa (você), sem elogios nem rodeios.',
 ].join('\n');
 
@@ -353,9 +374,24 @@ async function gradeOpen(card: StudyCard, question: string, answer: string) {
       },
     ],
   });
-  const parsed = response.parsed_output as { passed: boolean; feedback: string; couldAdd: string; modelAnswer: string } | null;
+  const parsed = response.parsed_output as
+    | { passed: boolean; feedback: string; couldAdd: string; modelAnswer: string; cloze: Cloze }
+    | null;
   if (response.stop_reason === 'refusal' || !parsed) throw new StudyError('Não consegui corrigir a resposta. Tente de novo.', 502);
-  return parsed;
+  return { ...parsed, cloze: checkCloze(parsed.cloze, parsed.modelAnswer) };
+}
+
+/**
+ * A lacuna só serve se aparecer uma vez e tiver resposta. Se o modelo errar o
+ * formato, tenta recortar o termo da resposta modelo; senão, fica sem lacuna.
+ */
+function checkCloze(cloze: Cloze | undefined, modelAnswer: string): Cloze | null {
+  const answers = (cloze?.answers ?? []).map((a) => a.trim()).filter(Boolean).slice(0, 4);
+  if (!answers.length) return null;
+  if (cloze && cloze.text.split('____').length === 2) return { text: cloze.text, answers };
+  const at = modelAnswer.toLowerCase().indexOf(answers[0].toLowerCase());
+  if (at < 0) return null;
+  return { text: modelAnswer.slice(0, at) + '____' + modelAnswer.slice(at + answers[0].length), answers };
 }
 
 export async function gradeCard(
@@ -379,6 +415,8 @@ export async function gradeCard(
       feedback: correct ? 'Certo.' : `A correta era: ${q.options[q.correct]}.`,
       couldAdd: '',
       modelAnswer: q.explanation,
+      options: q.options,
+      correctIndex: q.correct,
     };
   });
 
@@ -391,6 +429,7 @@ export async function gradeCard(
     feedback: open.feedback,
     couldAdd: open.couldAdd,
     modelAnswer: open.modelAnswer,
+    cloze: open.cloze,
   });
 
   const correctCount = results.filter((r) => r.correct).length;

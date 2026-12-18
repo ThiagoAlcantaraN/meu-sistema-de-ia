@@ -54,6 +54,9 @@ export interface QuestionResult {
   feedback: string;
   couldAdd: string;
   modelAnswer: string;
+  options?: string[];
+  correctIndex?: number;
+  cloze?: { text: string; answers: string[] } | null;
 }
 
 export interface GradeResult {
