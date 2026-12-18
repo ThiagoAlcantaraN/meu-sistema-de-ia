@@ -838,7 +838,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Levantou nas sessões quais Skills foram de fato carregadas e montou a tela.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/skills/SkillsModuleView.tsx', 'SkillsModuleView.tsx')],
+    evidence: [commit('303c7f5'), file('src/modules/skills/SkillsModuleView.tsx', 'SkillsModuleView.tsx')],
     completedAt: '2026-12-18',
   },
 
