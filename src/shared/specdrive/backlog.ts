@@ -855,6 +855,7 @@ export const USER_STORIES: UserStory[] = [
       'Um mapa por fluxo com setas numeradas: subir documento, pergunta no chat, agente pelo MCP e deploy',
       'Visão rápida (HLD) e banner no README; mapa completo e fluxos no docs/ARQUITETURA.md',
       'Seção "Mapas de arquitetura" na tela de Arquitetura, com uma aba por mapa e link para o script',
+      'Os mapas abrem a página de Arquitetura num carrossel que troca a cada 5 s, com pausa (botão, mouse em cima ou foco do teclado) e setas',
       'Os mapas saem de scripts versionados (Skill arch-maps), e cada PNG foi conferido antes de publicar',
     ],
     status: 'done',

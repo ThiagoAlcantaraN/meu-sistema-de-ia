@@ -161,9 +161,9 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
         </p>
       </div>
 
+      <ArchitectureMapsSection />
       <ArchitectureDecisionSection />
       <SystemOverviewSection />
-      <ArchitectureMapsSection />
       <TechStackSection />
       <SpecDriveMethodSection onOpenBoard={onOpenTasks} />
 

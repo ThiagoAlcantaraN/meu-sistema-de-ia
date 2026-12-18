@@ -6,7 +6,7 @@ import { ARCHITECTURE_ALTERNATIVES, ARCHITECTURE_DECISION as ADR } from '../arch
 export const ArchitectureDecisionSection: React.FC = () => (
   <section className="space-y-3">
     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-      <h2 className="text-sm font-semibold text-slate-900">01. Estilo arquitetural</h2>
+      <h2 className="text-sm font-semibold text-slate-900">02. Estilo arquitetural</h2>
       <span className="text-xs text-slate-500">Registro de decisão de arquitetura (ADR)</span>
     </div>
 
