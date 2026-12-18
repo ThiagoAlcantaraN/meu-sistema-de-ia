@@ -812,7 +812,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Mediu os tokens de cada chamada com um medidor por operação, gravou o custo no banco, estimou o cenário sem roteamento e montou o bloco com a cotação do dólar.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/usage.ts', 'usage.ts'), file('src/modules/rag/components/pipeline/CostPanel.tsx', 'CostPanel.tsx')],
+    evidence: [commit('d742236'), file('server/rag/usage.ts', 'usage.ts'), file('src/modules/rag/components/pipeline/CostPanel.tsx', 'CostPanel.tsx')],
     completedAt: '2026-12-17',
   },
 
