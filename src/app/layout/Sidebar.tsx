@@ -7,8 +7,10 @@ import {
   Home,
   Layers,
   Network,
+  GraduationCap,
   Sparkles,
 } from 'lucide-react';
+import { useStudy } from '../../modules/study/StudyAccess';
 import { ProfileAvatar } from '../../modules/profile/ProfileAvatar';
 import { ACCESS_PROFILES } from '../../shared/rbac/accessControl';
 import type { AccessProfile, AppView, DocumentRecord } from '../../shared/types/domain';
@@ -86,6 +88,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
   userProfile,
   onChangeUserProfile,
 }) => {
+  const { unlocked } = useStudy();
+  // "Estudos" só existe no menu com a área de estudo desbloqueada.
+  const items = unlocked
+    ? [...NAV_ITEMS, { id: 'studies' as AppView, label: 'Estudos', description: 'Score e desempenho', icon: GraduationCap }]
+    : NAV_ITEMS;
   return (
     <aside className="w-full lg:w-[264px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col justify-between">
       <div>
@@ -128,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
         {/* Navegação principal */}
         <nav aria-label="Navegação principal" className="p-3 space-y-1">
-          {NAV_ITEMS.map((item) => {
+          {items.map((item) => {
             const Icon = item.icon;
             const isActive = activeView === item.id;
             return (

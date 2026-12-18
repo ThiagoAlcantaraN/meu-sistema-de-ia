@@ -18,6 +18,9 @@ import { generateChunks, normalizeToMarkdown } from '../modules/rag/engine/chunk
 import { buildSimulatedDocumentFromTopic, detectHomeIntent, formatPipelineReceipt } from '../modules/agent-tai/homeWorkflowEngine';
 import { retrieveRelevantChunks } from '../modules/rag/engine/retrievalEngine';
 import { ragApi } from '../modules/rag/api/ragApi';
+import { useStudy } from '../modules/study/StudyAccess';
+import { StudyToolbar } from '../modules/study/StudyToolbar';
+import { StudiesView } from '../modules/study/StudiesView';
 import type {
   AccessProfile,
   AgentVisualState,
@@ -45,6 +48,11 @@ const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
 
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
+  const { unlocked: studyUnlocked } = useStudy();
+  // Ao sair da área de estudo estando na página Estudos, volta para a Home.
+  useEffect(() => {
+    if (!studyUnlocked && activeView === 'studies') setActiveView('home');
+  }, [studyUnlocked, activeView]);
   const [documents, setDocuments] = useState<DocumentRecord[]>(INITIAL_DOCUMENTS);
   const [activeDocumentId, setActiveDocumentId] = useState<string>(
     INITIAL_DOCUMENTS[0].id
@@ -607,7 +615,10 @@ export default function App() {
         onChangeUserProfile={setUserProfile}
       />
 
-      <main className="flex-1 min-w-0 px-6 pt-24 pb-10 lg:px-8 lg:pt-28 lg:pb-10">
+      <main className="relative flex-1 min-w-0 px-6 pt-24 pb-10 lg:px-8 lg:pt-28 lg:pb-10">
+        <div className="absolute right-6 top-6 lg:right-8 lg:top-8">
+          <StudyToolbar activeView={activeView} />
+        </div>
         <div className="mx-auto max-w-[1280px]">
           {activeView === 'home' && (
             <HomeView
@@ -675,6 +686,7 @@ export default function App() {
             <TaskManagementView onBackHome={() => setActiveView('home')} />
           )}
 
+          {activeView === 'studies' && studyUnlocked && <StudiesView />}
           {activeView === 'profile' && (
             <ProfileView onBackHome={() => setActiveView('home')} onNavigate={setActiveView} />
           )}

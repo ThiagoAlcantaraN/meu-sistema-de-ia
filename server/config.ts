@@ -15,4 +15,6 @@ export const config = {
   cohereEmbedModel: 'embed-v4.0',
   embeddingDimensions: 1024,
   databaseUrl: process.env.DATABASE_URL?.trim() || '',
+  // Senha da área de estudo: só no ambiente, nunca no código.
+  studyPassword: process.env.STUDY_PASSWORD ?? '',
 } as const;
