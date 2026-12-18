@@ -127,6 +127,10 @@ export interface CostSummary {
   }[];
   exchange: { rate: number; source: string; quotedAt: string | null; live: boolean };
   prices: { model: string; provider: string; unit: string; price: number }[];
+  modelPrices: Record<
+    string,
+    { provider: 'Anthropic' | 'Cohere'; lines: { label: string; usd: number; per: string }[]; usageField: string; pricingUrl: string }
+  >;
   pricesCheckedAt: string;
   baselineModel: string;
 }

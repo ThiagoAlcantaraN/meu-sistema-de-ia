@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { CircleDollarSign, Loader2 } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronRight, CircleDollarSign, ExternalLink, Info, Loader2, X } from 'lucide-react';
 import { ragApi, type CostSummary, type UsageOperation, type UsageStage } from '../../api/ragApi';
 
 /** Cores da comparação (validadas antes nos Evals): com roteamento azul, sem roteamento âmbar. */
@@ -49,6 +49,14 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
   const [scope, setScope] = useState<'all' | 'visit'>('all');
   const [data, setData] = useState<CostSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [priceModel, setPriceModel] = useState<string | null>(null);
+  // Aberto ou recolhido: a escolha fica guardada no navegador.
+  const [open, setOpen] = useState(() => localStorage.getItem('rag-cost-open') !== 'false');
+  const toggleOpen = () =>
+    setOpen((v) => {
+      localStorage.setItem('rag-cost-open', String(!v));
+      return !v;
+    });
 
   useEffect(() => {
     let active = true;
@@ -90,15 +98,46 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="cost-title">
       <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-        <div>
-          <h2 id="cost-title" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-900">
-            <CircleDollarSign className="h-4 w-4 text-emerald-600" aria-hidden="true" />
-            Custo da pipeline
+        <div className="min-w-0">
+          <h2 id="cost-title" className="text-sm font-semibold text-slate-900">
+            <button
+              type="button"
+              onClick={toggleOpen}
+              aria-expanded={open}
+              aria-controls="cost-body"
+              className="inline-flex items-center gap-1.5 rounded hover:text-blue-800"
+            >
+              {open ? <ChevronDown className="h-4 w-4 text-slate-500" /> : <ChevronRight className="h-4 w-4 text-slate-500" />}
+              <CircleDollarSign className="h-4 w-4 text-emerald-600" aria-hidden="true" />
+              Custo da pipeline
+              <span className="text-[11px] font-normal text-slate-500">({open ? 'recolher' : 'expandir'})</span>
+            </button>
           </h2>
-          <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500">
-            Calculado com os tokens e as buscas que a Cohere e a Anthropic cobraram em cada chamada. Atualiza a cada etapa
-            que você roda.
-          </p>
+          {data && (
+            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: WITH_COLOR }} aria-hidden="true" />
+                <span className="text-slate-600">Com roteamento</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                  {money(total, 'USD')} · {money(total * rate, 'BRL')}
+                </span>
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: WITHOUT_COLOR }} aria-hidden="true" />
+                <span className="text-slate-600">Sem roteamento</span>
+                <span className="font-mono font-semibold tabular-nums text-slate-900">
+                  {money(baselineTotal, 'USD')} · {money(baselineTotal * rate, 'BRL')}
+                </span>
+              </span>
+              {saving > 0 && <span className="font-medium text-emerald-700">{Math.round(saving * 100)}% mais barato com roteamento</span>}
+            </div>
+          )}
+          {open && (
+            <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
+              Calculado com os tokens e as buscas que a Cohere e a Anthropic cobraram em cada chamada. Atualiza a cada etapa
+              que você roda. Clique num modelo para ver o preço base dele.
+            </p>
+          )}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
           <div className="flex rounded-md border border-slate-200 p-0.5" role="group" aria-label="Período">
@@ -128,14 +167,14 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
         </div>
       </header>
 
-      {error ? (
+      {!open ? null : error ? (
         <p className="mt-4 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>
       ) : !data ? (
         <p className="mt-4 inline-flex items-center gap-1.5 text-[11px] text-slate-500">
           <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando os custos…
         </p>
       ) : (
-        <div className="mt-4 grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2">
+        <div id="cost-body" className="mt-4 grid grid-cols-1 gap-x-6 gap-y-5 lg:grid-cols-2">
           {/* Com roteamento */}
           <div className="min-w-0">
             <p className="text-xs font-semibold text-slate-900">Com roteamento: cada tarefa no modelo certo</p>
@@ -166,8 +205,18 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
                       <tr key={`${r.model}-${r.stage}`}>
                         {i === 0 && (
                           <td rowSpan={modelRows.length} className={`${td} align-top`}>
-                            <span className="block whitespace-nowrap font-mono font-medium text-slate-900">{r.model}</span>
-                            <span className="text-[10px] text-slate-500">{r.provider}</span>
+                            <button
+                              type="button"
+                              onClick={() => setPriceModel(r.model)}
+                              className="group text-left"
+                              aria-label={`Ver o preço base de ${r.model}`}
+                            >
+                              <span className="inline-flex items-center gap-1 whitespace-nowrap font-mono font-medium text-blue-700 underline decoration-dotted underline-offset-2 group-hover:text-blue-900">
+                                {r.model}
+                                <Info className="h-3 w-3" aria-hidden="true" />
+                              </span>
+                              <span className="block text-[10px] text-slate-500">{r.provider}</span>
+                            </button>
                           </td>
                         )}
                         <td className={`${td} text-slate-700`}>{STAGE_PURPOSE[r.stage]}</td>
@@ -182,7 +231,7 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
                 <tfoot className="border-t border-slate-300">
                   <tr>
                     <td colSpan={3} className={`${td} font-semibold text-slate-900`}>
-                      Total
+                      Total com roteamento
                     </td>
                     <Money usd={total} bold />
                   </tr>
@@ -236,7 +285,7 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
                 <tfoot className="border-t border-slate-300">
                   <tr>
                     <td colSpan={2} className={`${td} font-semibold text-slate-900`}>
-                      Total
+                      Total sem roteamento
                     </td>
                     <Money usd={baselineTotal} bold />
                   </tr>
@@ -286,6 +335,156 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
           )}
         </div>
       )}
+      {priceModel && data && (
+        <ModelPriceDialog
+          model={priceModel}
+          data={data}
+          rows={rows.filter((r) => r.model === priceModel)}
+          onClose={() => setPriceModel(null)}
+        />
+      )}
     </section>
+  );
+};
+
+/** Preço base do modelo e a conta do custo deste período, linha a linha. */
+const ModelPriceDialog: React.FC<{
+  model: string;
+  data: CostSummary;
+  rows: CostSummary['byModel'];
+  onClose: () => void;
+}> = ({ model, data, rows, onClose }) => {
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const previous = document.activeElement as HTMLElement | null;
+    closeRef.current?.focus();
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      previous?.focus?.();
+    };
+  }, [onClose]);
+
+  const price = data.modelPrices[model];
+  const rate = data.exchange.rate;
+  const unitPrice = (label: string) => price?.lines.find((l) => l.label.startsWith(label))?.usd ?? 0;
+  const checked = new Date(`${data.pricesCheckedAt}T12:00:00`).toLocaleDateString('pt-BR');
+
+  // A conta de cada uso: quantidade × preço por unidade.
+  const math = rows.flatMap((r) => {
+    const purpose = STAGE_PURPOSE[r.stage];
+    if (r.stage === 'rerank') {
+      const p = unitPrice('Busca');
+      return [{ purpose, text: `${int(r.searchUnits)} buscas × US$ ${p} / 1.000`, usd: (r.searchUnits * p) / 1000 }];
+    }
+    if (r.stage === 'answer' || r.stage === 'verification') {
+      const pin = unitPrice('Entrada');
+      const pout = unitPrice('Saída');
+      return [
+        { purpose: `${purpose} · entrada`, text: `${int(r.inputTokens)} tokens × US$ ${pin} / 1M`, usd: (r.inputTokens * pin) / 1e6 },
+        { purpose: `${purpose} · saída`, text: `${int(r.outputTokens)} tokens × US$ ${pout} / 1M`, usd: (r.outputTokens * pout) / 1e6 },
+      ];
+    }
+    const p = unitPrice('Entrada');
+    return [{ purpose, text: `${int(r.inputTokens)} tokens × US$ ${p} / 1M`, usd: (r.inputTokens * p) / 1e6 }];
+  });
+  const total = rows.reduce((sum, r) => sum + r.costUsd, 0);
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6" onClick={onClose}>
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="price-title"
+        className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <header className="flex items-start justify-between gap-3">
+          <div>
+            <p className="text-[11px] text-slate-500">{price?.provider ?? 'Modelo'} · preço base</p>
+            <h2 id="price-title" className="font-mono text-base font-semibold text-slate-900">
+              {model}
+            </h2>
+            <p className="mt-0.5 text-xs text-slate-600">Na pipeline: {rows.map((r) => STAGE_PURPOSE[r.stage].toLowerCase()).join('; ')}.</p>
+          </div>
+          <button
+            ref={closeRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Fechar"
+            className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </header>
+
+        {price ? (
+          <table className="mt-4 w-full text-left text-[11px]">
+            <thead className="border-b border-slate-200 text-slate-500">
+              <tr>
+                <th className={th}>Cobrança</th>
+                <th className={`${th} text-right`}>US$</th>
+                <th className={`${th} text-right`}>R$</th>
+                <th className={`${th} text-right`}>Por</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {price.lines.map((line) => (
+                <tr key={line.label}>
+                  <td className={`${td} text-slate-700`}>{line.label}</td>
+                  <td className={`${td} text-right font-mono tabular-nums text-slate-900`}>{money(line.usd, 'USD')}</td>
+                  <td className={`${td} text-right font-mono tabular-nums text-slate-600`}>{money(line.usd * rate, 'BRL')}</td>
+                  <td className={`${td} whitespace-nowrap text-right text-slate-500`}>{line.per}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <p className="mt-4 text-[11px] text-slate-500">Sem preço de tabela cadastrado para este modelo.</p>
+        )}
+
+        {math.length > 0 && (
+          <div className="mt-4">
+            <p className="text-xs font-semibold text-slate-900">A conta deste período</p>
+            <ul className="mt-1.5 divide-y divide-slate-100 rounded-lg border border-slate-200 text-[11px]">
+              {math.map((m) => (
+                <li key={m.purpose} className="flex flex-wrap items-baseline justify-between gap-x-3 px-3 py-1.5">
+                  <span className="text-slate-700">{m.purpose}</span>
+                  <span className="font-mono tabular-nums text-slate-500">
+                    {m.text} = <span className="font-semibold text-slate-900">{money(m.usd, 'USD')}</span>
+                  </span>
+                </li>
+              ))}
+              <li className="flex justify-between gap-3 bg-slate-50 px-3 py-1.5 font-semibold text-slate-900">
+                <span>Total do modelo</span>
+                <span className="font-mono tabular-nums">
+                  {money(total, 'USD')} · {money(total * rate, 'BRL')}
+                </span>
+              </li>
+            </ul>
+          </div>
+        )}
+
+        {price && (
+          <div className="mt-4 rounded-lg bg-blue-50/70 p-3 text-[11px] leading-relaxed text-slate-700">
+            <p className="font-semibold text-slate-900">De onde vêm esses números</p>
+            <p className="mt-1">
+              <strong className="font-semibold">Quantidade:</strong> a cada chamada, a própria resposta da API da {price.provider}{' '}
+              informa quanto foi cobrado, no campo <code className="font-mono text-[10px]">{price.usageField}</code>. O servidor
+              grava esse número em rag.usage_operations; não é estimativa.
+            </p>
+            <p className="mt-1">
+              <strong className="font-semibold">Preço por unidade:</strong> a resposta da API não traz o preço. Ele vem da tabela
+              pública da {price.provider}, conferida em {checked} e guardada em{' '}
+              <code className="font-mono text-[10px]">server/ai/pricing.ts</code>.{' '}
+              <a href={price.pricingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-700 underline">
+                Ver a tabela <ExternalLink className="h-3 w-3" />
+              </a>
+            </p>
+          </div>
+        )}
+      </div>
+    </div>
   );
 };

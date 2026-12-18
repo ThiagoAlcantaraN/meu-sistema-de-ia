@@ -47,7 +47,7 @@ import {
 } from '../rag/guardrails';
 import { metered, usageSummary } from '../rag/usage';
 import { usdToBrl } from '../ai/exchangeRate';
-import { BASELINE_MODEL, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
+import { BASELINE_MODEL, MODEL_PRICES, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
 import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery } from '../rag/search';
 
 export const ragRouter = Router();
@@ -345,7 +345,14 @@ ragRouter.get('/rag/costs', async (req, res) => {
   const since = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
   try {
     const [summary, exchange] = await Promise.all([usageSummary(since), usdToBrl()]);
-    res.json({ ...summary, exchange, prices: PRICE_TABLE, pricesCheckedAt: PRICES_CHECKED_AT, baselineModel: BASELINE_MODEL });
+    res.json({
+      ...summary,
+      exchange,
+      prices: PRICE_TABLE,
+      modelPrices: MODEL_PRICES,
+      pricesCheckedAt: PRICES_CHECKED_AT,
+      baselineModel: BASELINE_MODEL,
+    });
   } catch (error) {
     fail(res, error, 'GET /api/rag/costs');
   }

@@ -803,6 +803,8 @@ export const USER_STORIES: UserStory[] = [
       'O bloco lista modelo, para que serve, uso, US$ e R$, com o total',
       'Ao lado, o custo estimado sem roteamento (Claude Opus com os documentos inteiros no prompt) e a economia',
       'A conversão usa a cotação do dia (AwesomeAPI) e o bloco atualiza a cada etapa rodada',
+      'O bloco expande e recolhe; recolhido, mostra os totais com e sem roteamento',
+      'Clicar num modelo abre o preço base dele, a conta quantidade × preço e de onde vem cada número',
     ],
     status: 'done',
     priority: 'Should',

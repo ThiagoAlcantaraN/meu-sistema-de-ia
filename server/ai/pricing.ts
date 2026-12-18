@@ -47,6 +47,64 @@ export const embedCost = (model: string, tokens: number) => (tokens * (COHERE_EM
 
 export const rerankCost = (model: string, searches: number) => (searches * (COHERE_RERANK[model] ?? 2)) / 1000;
 
+export interface PriceLine {
+  /** Ex.: entrada, saída, leitura de cache. */
+  label: string;
+  usd: number;
+  /** Unidade do preço: '1M tokens' ou '1.000 buscas'. */
+  per: string;
+}
+
+export interface ModelPrice {
+  provider: 'Anthropic' | 'Cohere';
+  lines: PriceLine[];
+  /** Campo da resposta da API de onde vem a quantidade cobrada. */
+  usageField: string;
+  pricingUrl: string;
+}
+
+/** Preço base de cada modelo, mostrado no modal ao clicar no modelo. */
+export const MODEL_PRICES: Record<string, ModelPrice> = {
+  ...Object.fromEntries(
+    Object.entries(CLAUDE).map(([model, p]) => [
+      model,
+      {
+        provider: 'Anthropic' as const,
+        lines: [
+          { label: 'Entrada', usd: p.input, per: '1M tokens' },
+          { label: 'Saída (inclui o raciocínio)', usd: p.output, per: '1M tokens' },
+          { label: 'Escrita de cache (1,25× a entrada)', usd: p.input * 1.25, per: '1M tokens' },
+          { label: 'Leitura de cache', usd: p.cacheRead, per: '1M tokens' },
+        ],
+        usageField: 'usage.input_tokens e usage.output_tokens',
+        pricingUrl: 'https://www.anthropic.com/pricing',
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    Object.entries(COHERE_EMBED).map(([model, usd]) => [
+      model,
+      {
+        provider: 'Cohere' as const,
+        lines: [{ label: 'Entrada (texto)', usd, per: '1M tokens' }],
+        usageField: 'meta.billed_units.input_tokens',
+        pricingUrl: 'https://cohere.com/pricing',
+      },
+    ])
+  ),
+  ...Object.fromEntries(
+    Object.entries(COHERE_RERANK).map(([model, usd]) => [
+      model,
+      {
+        provider: 'Cohere' as const,
+        lines: [{ label: 'Busca (1 pergunta + até 100 trechos)', usd, per: '1.000 buscas' }],
+        usageField: 'meta.billed_units.search_units',
+        pricingUrl: 'https://cohere.com/pricing',
+      },
+    ])
+  ),
+};
+
 /** Tabela mostrada na tela, ao lado dos custos. */
 export const PRICE_TABLE = [
   { model: 'embed-v4.0', provider: 'Cohere', unit: '1M tokens', price: COHERE_EMBED['embed-v4.0'] },
