@@ -943,7 +943,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Achou a causa (o campo só aceitava texto e o navegador lia o arquivo como texto), criou a extração no servidor com o unpdf, ligou o upload a ela e testou com um PDF de duas páginas.',
     },
     aiTool: 'Claude Code',
-    evidence: [commit('42aadac'), file('server/rag/pdf.ts', 'pdf.ts'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
+    evidence: [commit('6051e80'), commit('42aadac'), file('server/rag/pdf.ts', 'pdf.ts'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
     completedAt: '2026-12-18',
   },
 
