@@ -136,14 +136,14 @@ v.append(box(A, R6, "GitHub Actions", "CI/CD · login OIDC", "slate", "git push 
 v.append('<rect x="410" y="250" width="650" height="560" rx="8" fill="#5B5BD6" fill-opacity="0.06" stroke="#5B5BD6" stroke-width="1.5" stroke-dasharray="6 4"/>'
          '<text x="424" y="798" class="gl" style="fill:#5B5BD6">AZURE APP SERVICE · NODE + EXPRESS</text>')
 v.append(box(X1, R2, "Telas (SPA)", "React · coruja TAI", "indigo", icons=("monitor",), kind="part"))
-v.append(box(X2, R2, "API do RAG", "/api/rag · ask · evals", "indigo", icons=("terminal",), kind="part"))
+v.append(box(X2, R2, "API do RAG", "/api/rag · grafo LangGraph", "indigo", icons=("terminal",), kind="part"))
 v.append(box(X2, R4, "API da tela MCP", "/api/mcp · tool use", "indigo", icons=("terminal",), kind="part"))
 v.append(box(X1, R5, "Servidor MCP", "/mcp · JSON-RPC 2.0", "indigo", icons=("workflow",), kind="part"))
 v.append(box(X2, R5, "Tools", "CEP · dólar", "indigo", icons=("box",), kind="part"))
 # serviço gerenciado e APIs externas
 v.append(box(X3, R1, "PostgreSQL", "pgvector · trechos · custos", "red", icons=("database",)))
 v.append(box(X3, R2, "Cohere", "embed-v4.0 · rerank-v3.5", "teal", icons=("search",), kind="api"))
-v.append(box(X3, R3, "Claude API", "claude-opus-5-5", "teal", icons=("claude",), kind="api"))
+v.append(box(X3, R3, "Claude API", "Opus 5.5 · Haiku 5.5", "teal", icons=("claude",), kind="api"))
 v.append(box(X3, R4, "Banco Central", "PTAX · cotação do dólar", "green", icons=("globe",), kind="api"))
 v.append(box(X3, R5, "ViaCEP", "endereço por CEP", "green", icons=("globe",), kind="api"))
 # navegador
@@ -156,7 +156,7 @@ v.append(arrow([(550, R2 + 64), (550, R4 + 32), (800, R4 + 32)], "/api/mcp", at=
 v.append(arrow([(960, R2), (960, R1 + 32), (1200, R1 + 32)], "busca híbrida · grava", at=0.5, flow="rag"))
 v.append(arrow([(1020, R2 + 32), (1200, R2 + 32)], "embeddings · rerank", flow="rag", dy=-22))
 v.append(arrow([(1020, R2 + 32), (1200, R2 + 32)], flow="rag"))
-v.append(arrow([(1020, R2 + 52), (1110, R2 + 52), (1110, R3 + 32), (1200, R3 + 32)], "resposta · verificação", at=0.5, flow="rag"))
+v.append(arrow([(1020, R2 + 52), (1110, R2 + 52), (1110, R3 + 32), (1200, R3 + 32)], "análise · resposta · verificação", at=0.5, flow="rag"))
 # tela de MCP, tools e agentes
 v.append(arrow([(1020, R4 + 20), (1150, R4 + 20), (1150, R3 + 48), (1200, R3 + 48)], "tool use", at=0.4, flow="mcp"))
 v.append(arrow([(910, R4 + 64), (910, R5)], "roda a tool", flow="mcp"))

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileInput, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ClipboardCheck, FileInput, GitBranch, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
 import type { AccessProfile } from '../../../shared/types/domain';
 import {
   ragApi,
@@ -21,12 +21,14 @@ import { IngestStage } from './pipeline/IngestStage';
 import { PipelineStepper, type PipelineStage } from './pipeline/PipelineStepper';
 import { RerankingStage } from './pipeline/RerankingStage';
 import { SetupPanel } from './pipeline/SetupPanel';
+import { UnderstandingStage } from './pipeline/UnderstandingStage';
 
-type StageId = 'ingest' | 'chunking' | 'search' | 'rerank' | 'answer' | 'evals';
+type StageId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'answer' | 'evals';
 
 const STAGES: PipelineStage<StageId>[] = [
   { id: 'ingest', label: 'Documento', caption: 'Upload e parse para Markdown ou JSON', Icon: FileInput },
   { id: 'chunking', label: 'Chunking', caption: 'Divisão, overlap e embedding', Icon: Scissors },
+  { id: 'understand', label: 'Entendimento', caption: 'Desambiguação e roteamento com LangGraph', Icon: GitBranch },
   { id: 'search', label: 'Busca híbrida', caption: 'Lexical + embeddings no Postgres', Icon: SearchCode },
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
   { id: 'answer', label: 'Guardrails', caption: 'Resposta verificada antes de sair', Icon: ShieldCheck },
@@ -241,6 +243,14 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             status={status}
             parseFormat={parseFormat}
             onReindex={handleReindex}
+          />
+        ) : stage === 'understand' ? (
+          <UnderstandingStage
+            ready={Boolean(ready)}
+            claudeReady={Boolean(status?.claude)}
+            userProfile={userProfile}
+            onChangeUserProfile={onChangeUserProfile}
+            onUsage={bumpCost}
           />
         ) : stage === 'search' ? (
           <HybridSearchStage

@@ -82,7 +82,7 @@ export interface SearchHit {
   matchedTerms?: string[];
 }
 
-export type QuerySource = 'pipeline' | 'chat' | 'guardrails';
+export type QuerySource = 'pipeline' | 'chat' | 'guardrails' | 'entendimento';
 
 export interface SearchResult {
   queryId: string;
@@ -108,7 +108,7 @@ export interface SearchResult {
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
 }
 
-export type UsageStage = 'embed-documents' | 'embed-query' | 'rerank' | 'answer' | 'verification';
+export type UsageStage = 'embed-documents' | 'embed-query' | 'analysis' | 'rerank' | 'answer' | 'verification';
 export type UsageOperation = 'ingest' | 'search' | 'ask' | 'eval';
 
 export interface CostSummary {
@@ -262,7 +262,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
 export type GuardrailStatus = 'passed' | 'failed' | 'skipped';
-export type GuardrailVerdict = 'passed' | 'blocked-input' | 'no-context' | 'blocked-output' | 'no-documents';
+export type GuardrailVerdict = 'passed' | 'blocked-input' | 'no-context' | 'blocked-output' | 'no-documents' | 'clarify';
 
 export interface GuardrailCheck {
   id: 'injection' | 'pii' | 'relevance' | 'citations' | 'faithfulness';
@@ -299,7 +299,57 @@ export interface AskSource {
   score: number;
 }
 
+export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'buscar' | 'responder' | 'verificar';
+
+/** Um passo do grafo do LangGraph: o que o nó decidiu e para onde foi. */
+export interface GraphStep {
+  node: GraphNode;
+  ms: number;
+  model?: string;
+  detail: string;
+  next: GraphNode | 'fim';
+}
+
+export interface QuestionAnalysis {
+  ambiguous: boolean;
+  standaloneQuestion: string;
+  clarification: string;
+  complexity: 'simples' | 'complexa';
+  reason: string;
+}
+
+/** O caminho da pergunta no grafo, devolvido junto com a resposta. */
+export interface AskRoute {
+  runId: string | null;
+  question: string;
+  analysis: QuestionAnalysis | null;
+  answerModel: string | null;
+  attempts: number;
+  path: GraphNode[];
+  steps: GraphStep[];
+}
+
+/** Uma execução do grafo gravada em rag.ask_runs. */
+export interface StoredAskRun {
+  id: string;
+  createdAt: string;
+  source: string;
+  accessProfile: string;
+  question: string;
+  standaloneQuestion: string | null;
+  ambiguous: boolean | null;
+  complexity: 'simples' | 'complexa' | null;
+  reason: string | null;
+  answerModel: string | null;
+  attempts: number;
+  verdict: GuardrailVerdict;
+  path: GraphNode[];
+  steps: GraphStep[];
+  totalMs: number;
+}
+
 export interface AskResult {
+  route?: AskRoute;
   answer: string;
   model: string | null;
   sources: AskSource[];
@@ -328,8 +378,14 @@ export const ragApi = {
   costs: (since?: string) => request<CostSummary>(`/costs${since ? `?since=${encodeURIComponent(since)}` : ''}`),
   queries: () => request<{ queries: QuerySummary[] }>('/queries?limit=15').then((r) => r.queries),
   query: (id: string) => request<SearchResult>(`/queries/${id}`),
-  ask: (params: { question: string; accessProfile: AccessProfile }) =>
-    post<AskResult>('/ask', { ...params, history: [], source: 'guardrails' }),
+  ask: (params: {
+    question: string;
+    accessProfile: AccessProfile;
+    history?: { role: 'user' | 'assistant'; text: string }[];
+    source?: 'guardrails' | 'entendimento';
+  }) => post<AskResult>('/ask', { history: [], source: 'guardrails', ...params }),
+  graph: () => request<{ mermaid: string; smallModel: string; largeModel: string }>('/graph'),
+  askRuns: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15').then((r) => r.runs),
   evalCases: () => request<{ cases: EvalCase[] }>('/evals/cases').then((r) => r.cases),
   addEvalCase: (payload: { question: string; expectedEvidence: string; accessProfile: AccessProfile; kind: EvalCase['kind'] }) =>
     post<{ id: string }>('/evals/cases', payload),

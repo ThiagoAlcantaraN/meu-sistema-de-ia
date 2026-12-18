@@ -336,7 +336,7 @@ interface EvalsStageProps {
 }
 
 /**
- * Etapa 6 da pipeline: avaliação contínua. Um conjunto fixo de perguntas com a
+ * Etapa 7 da pipeline: avaliação contínua. Um conjunto fixo de perguntas com a
  * evidência esperada roda contra a pipeline real; cada rodada fica gravada com
  * a versão do código e a configuração, para comparar a release nova com a
  * anterior depois de subir um documento ou mudar qualquer parâmetro.
@@ -501,7 +501,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="font-mono text-[11px] font-semibold text-blue-700">6.1</p>
+            <p className="font-mono text-[11px] font-semibold text-blue-700">7.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Avaliação contínua</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
               {cases.length} perguntas fixas rodam contra a pipeline real. Depois de subir um documento ou mudar um parâmetro,
@@ -657,7 +657,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-mono text-[11px] font-semibold text-blue-700">6.2</p>
+                <p className="font-mono text-[11px] font-semibold text-blue-700">7.2</p>
                 <h2 className="text-sm font-semibold text-slate-900">Por etapa da pipeline</h2>
                 <p className="mt-0.5 text-[11px] text-slate-500">{metricInfo.help}.</p>
               </div>
@@ -687,7 +687,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="font-mono text-[11px] font-semibold text-blue-700">6.3</p>
+            <p className="font-mono text-[11px] font-semibold text-blue-700">7.3</p>
             <h2 className="text-sm font-semibold text-slate-900">Respostas e o que mudou</h2>
             <AnswerSummary baseline={baseline} candidate={candidate} />
             <div className="mt-4 border-t border-slate-100 pt-3 text-[11px]">

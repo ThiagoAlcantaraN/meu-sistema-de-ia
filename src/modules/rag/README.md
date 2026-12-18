@@ -1,6 +1,6 @@
 # RAG — Retrieval-Augmented Generation com RBAC
 
-**O que demonstra:** uma pipeline de RAG rodando de verdade, do upload à avaliação. O documento é normalizado para Markdown (ou JSON), dividido em chunks com overlap, vira embeddings na Cohere e fica num PostgreSQL com pgvector. A busca híbrida é uma única consulta SQL, com o filtro de acesso dentro dela; o Cohere Rerank reordena os candidatos e o Claude responde citando as fontes. Os Evals medem a qualidade a cada mudança.
+**O que demonstra:** uma pipeline de RAG rodando de verdade, do upload à avaliação. O documento é normalizado para Markdown (ou JSON), dividido em chunks com overlap, vira embeddings na Cohere e fica num PostgreSQL com pgvector. Antes de buscar, um grafo do LangGraph entende a pergunta (desambigua com a conversa e escolhe o modelo pela complexidade). A busca híbrida é uma única consulta SQL, com o filtro de acesso dentro dela; o Cohere Rerank reordena os candidatos e o Claude responde citando as fontes. Os Evals medem a qualidade a cada mudança.
 
 | Arquivo | Papel |
 | --- | --- |
@@ -10,9 +10,11 @@
 | `components/pipeline/SetupPanel.tsx` | Só aparece quando falta o banco ou a chave da Cohere (ou o servidor não responde), e diz o que configurar. |
 | `components/pipeline/IngestStage.tsx` | Etapa 1: upload ou texto colado, parse para Markdown ou JSON e gravação em `rag.documents`. |
 | `components/pipeline/ChunkingStage.tsx` | Etapa 2: chunks, overlap e o embedding de 1024 posições lido do banco, com os vizinhos calculados pelo pgvector. |
-| `components/pipeline/HybridSearchStage.tsx` | Etapa 3: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
-| `components/pipeline/RerankingStage.tsx` | Etapa 4: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
-| `components/pipeline/EvalsStage.tsx` | Etapa 5: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
+| `components/pipeline/UnderstandingStage.tsx` | Etapa 3: o grafo do LangGraph desenhado com o caminho de cada pergunta, a análise (pergunta reescrita, complexidade e o porquê), o modelo que respondeu e as últimas execuções de `rag.ask_runs`. |
+| `components/pipeline/HybridSearchStage.tsx` | Etapa 4: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
+| `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
+| `components/pipeline/AnswerStage.tsx` | Etapa 6: a resposta com os guardrails de entrada e de saída. |
+| `components/pipeline/EvalsStage.tsx` | Etapa 7: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
 | `components/AgentChatView.tsx` | Chat com o agente, citações e alternância Simulador Local / API Claude. |
 | `engine/chunkingEngine.ts` | Conversão TXT/MD/CSV/JSON → Markdown e chunking com overlap (usado também pelo servidor). |
 | `engine/documentParser.ts` | Parse para JSON: seções com título, perfil de acesso e conteúdo em campos separados. |
@@ -37,6 +39,7 @@ Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mes
 
 | Etapa | Tabela | O que tem |
 |---|---|---|
+| Entendimento | `rag.ask_runs` | Pergunta (mascarada), pergunta reescrita, ambígua, complexidade e motivo, modelo que respondeu, tentativas, caminho e cada passo do grafo |
 | Chunking | `rag.chunks` | Texto de cada chunk, posições (`char_start`, `char_end`), `token_estimate`, `overlap_chars` e o embedding |
 | Busca híbrida | `rag.queries` | Uma linha por pergunta: `created_at`, `access_profile`, `source` (pipeline, chat ou guardrails) e as listas `lexical`, `semantic` e `fused` |
 | Reranking | `rag.queries.reranked` | Os 10 candidatos reavaliados, com `previousRank` (posição na fusão), `rank` (depois do rerank) e a nota |

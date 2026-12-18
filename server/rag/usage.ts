@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { pool } from '../db/pool';
 import { BASELINE_MODEL, claudeCost } from '../ai/pricing';
 
-export type UsageStage = 'embed-documents' | 'embed-query' | 'rerank' | 'answer' | 'verification';
+export type UsageStage = 'embed-documents' | 'embed-query' | 'analysis' | 'rerank' | 'answer' | 'verification';
 export type UsageOperation = 'ingest' | 'search' | 'ask' | 'eval';
 
 export interface UsageEvent {
@@ -37,7 +37,7 @@ export function recordUsage(event: Omit<UsageEvent, 'inputTokens' | 'outputToken
 
 /** Registra uma resposta do Claude com os tokens que a API cobrou. */
 export function recordClaudeUsage(
-  stage: 'answer' | 'verification',
+  stage: 'analysis' | 'answer' | 'verification',
   model: string,
   usage: {
     input_tokens: number;

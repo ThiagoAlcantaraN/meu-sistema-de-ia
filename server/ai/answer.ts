@@ -19,6 +19,8 @@ export class AnswerError extends Error {
 }
 
 export async function generateGroundedAnswer(params: {
+  /** Modelo da resposta; sem ele, o modelo padrão do servidor. */
+  model?: string;
   question: string;
   documentTitle: string;
   userProfile: string;
@@ -27,15 +29,18 @@ export async function generateGroundedAnswer(params: {
 }): Promise<{ answer: string; model: string }> {
   if (!claudeClient) throw new AnswerError('ANTHROPIC_API_KEY não configurada no servidor.', 503);
 
+  const model = params.model ?? config.claudeModel;
   try {
     const response = await claudeClient.beta.messages.create({
-      model: config.claudeModel,
+      model,
       max_tokens: 16000,
       // Resposta curta e fundamentada nos trechos: esforço baixo basta e responde mais rápido.
       output_config: { effort: 'low' },
       // Se o modelo recusar por política, a API refaz a mesma chamada num modelo de fallback.
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
+      // O Haiku não tem fallback no servidor: a recusa volta como stop_reason 'refusal'.
+      ...(model.startsWith('claude-haiku')
+        ? {}
+        : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
       system: buildSystemInstruction(params.userProfile),
       messages: [{ role: 'user', content: buildPromptInput(params) }],
     });

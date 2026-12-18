@@ -39,7 +39,7 @@ export interface FaithfulnessClaim {
   reason: string;
 }
 
-export type GuardrailVerdict = 'passed' | 'blocked-input' | 'no-context' | 'blocked-output' | 'no-documents';
+export type GuardrailVerdict = 'passed' | 'blocked-input' | 'no-context' | 'blocked-output' | 'no-documents' | 'clarify';
 
 export interface GuardrailReport {
   verdict: GuardrailVerdict;

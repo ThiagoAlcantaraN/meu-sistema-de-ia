@@ -66,6 +66,12 @@ const VERDICTS: Record<GuardrailVerdict, { title: string; text: string; tone: st
     tone: 'border-rose-200 bg-rose-50 text-rose-900',
     Icon: ShieldAlert,
   },
+  clarify: {
+    title: 'Pergunta devolvida',
+    text: 'A análise achou a pergunta ambígua: o agente pergunta de volta em vez de buscar e arriscar uma resposta errada.',
+    tone: 'border-sky-200 bg-sky-50 text-sky-900',
+    Icon: ShieldQuestion,
+  },
   'no-documents': {
     title: 'Sem documentos para consultar',
     text: 'Nenhum documento está marcado para consulta na etapa Documento.',
@@ -103,7 +109,7 @@ const NotRun: React.FC<{ text: string }> = ({ text }) => (
 );
 
 /**
- * Etapa 5: a resposta e os guardrails. Diferente dos Evals (uma medição feita à
+ * Etapa 6: a resposta e os guardrails. Diferente dos Evals (uma medição feita à
  * parte), os guardrails rodam em toda pergunta real, no caminho entre a busca e
  * o usuário: o que não passa não é entregue.
  */
@@ -146,7 +152,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
       {/* 5.1 Perguntar */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header>
-          <p className="font-mono text-[11px] font-semibold text-blue-700">5.1</p>
+          <p className="font-mono text-[11px] font-semibold text-blue-700">6.1</p>
           <h2 className="text-sm font-semibold text-slate-900">Resposta com os guardrails ligados</h2>
           <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-slate-500">
             Guardrails são verificações que rodam em <strong className="font-medium text-slate-700">toda pergunta real</strong>,
@@ -232,7 +238,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
           {/* 5.2 Trilha */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-[11px] font-semibold text-blue-700">5.2</p>
+              <p className="font-mono text-[11px] font-semibold text-blue-700">6.2</p>
               <h2 className="text-sm font-semibold text-slate-900">O caminho da pergunta</h2>
               <p className="mt-0.5 text-xs text-slate-500">Cada verificação, na ordem em que rodou no servidor.</p>
             </header>
@@ -313,7 +319,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <header className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] font-semibold text-blue-700">5.3</p>
+                  <p className="font-mono text-[11px] font-semibold text-blue-700">6.3</p>
                   <h2 className="text-sm font-semibold text-slate-900">Afirmações conferidas</h2>
                   <p className="mt-0.5 max-w-3xl text-xs text-slate-500">
                     Um segundo Claude separa a resposta em afirmações e confere cada uma contra os trechos. Uma afirmação sem

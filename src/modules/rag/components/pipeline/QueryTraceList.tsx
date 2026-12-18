@@ -4,7 +4,12 @@ import { ragApi, type QuerySource, type QuerySummary, type SearchHit, type Searc
 import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
 
-const SOURCE_LABELS: Record<QuerySource, string> = { pipeline: 'Pipeline', chat: 'Chat', guardrails: 'Guardrails' };
+const SOURCE_LABELS: Record<QuerySource, string> = {
+  pipeline: 'Pipeline',
+  chat: 'Chat',
+  guardrails: 'Guardrails',
+  entendimento: 'Entendimento',
+};
 /** Quantos candidatos da fusão seguem para o reranking (igual ao servidor). */
 const RERANK_CANDIDATES = 10;
 
@@ -155,7 +160,7 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
 };
 
 /**
- * Seção 3.2: cada busca gravada em rag.queries, da mais nova para a mais antiga.
+ * Seção 4.2: cada busca gravada em rag.queries, da mais nova para a mais antiga.
  * Abrir uma mostra o caminho da pergunta até os candidatos do reranking.
  */
 export const QueryTraceList: React.FC<{
@@ -191,7 +196,7 @@ export const QueryTraceList: React.FC<{
 
   return (
     <StageSection
-      step="3.2"
+      step="4.2"
       title="Rastro de cada busca"
       description="Toda pergunta fica gravada em rag.queries, venha ela daqui, do chat ou da etapa Guardrails. Abra uma para ver o caminho: quem perguntou e quando, o embedding da pergunta e os trechos que a busca híbrida achou, com o motivo de cada um entrar."
     >

@@ -869,6 +869,33 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-18',
   },
 
+  {
+    id: 'US-37',
+    featureId: 'FT-01.2',
+    title: 'Entender a pergunta antes de buscar, com LangGraph',
+    asA: 'avaliador técnico',
+    iWant: 'ver uma etapa que desambigua a pergunta e escolhe o modelo pela complexidade, orquestrada por um grafo',
+    soThat: 'eu veja como a pipeline reduz alucinação e custo, e por onde cada pergunta passou',
+    acceptanceCriteria: [
+      'O caminho da pergunta é um grafo do LangGraph (@langchain/langgraph) com nós e arestas condicionais, usado pelo chat, pela TAI e pela pipeline',
+      'O Haiku analisa a pergunta com a conversa: reescreve para ficar completa sozinha, diz se é ambígua e classifica a complexidade com o motivo',
+      'Pergunta ambígua recebe uma pergunta de volta, sem busca nem geração',
+      'Pergunta simples responde no Haiku; complexa, no Opus; se a resposta do Haiku for reprovada na verificação, o grafo volta e responde com o Opus',
+      'Cada execução fica em rag.ask_runs com o caminho e cada passo (tempo e modelo), e a etapa "Entendimento" desenha o caminho em azul',
+      'O custo da análise aparece no bloco de custo da pipeline',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Propus a etapa entre o chunking e a busca, para desambiguar, escolher o modelo pela complexidade e mostrar o uso do LangGraph.',
+      ai: 'Ajustou a ideia (a etapa roda na hora da pergunta; roteamento reduz custo, a nova tentativa reduz alucinação), montou o grafo, a migração, a tela e testou os caminhos com perguntas reais.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/askGraph.ts', 'askGraph.ts'), file('src/modules/rag/components/pipeline/UnderstandingStage.tsx', 'UnderstandingStage.tsx')],
+    completedAt: '2026-12-18',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

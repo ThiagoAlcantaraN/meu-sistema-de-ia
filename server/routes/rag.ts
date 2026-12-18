@@ -11,6 +11,8 @@
  * DELETE /api/rag/documents/:id              remove o documento (e os chunks, em cascata)
  * GET    /api/rag/chunks/:id/embedding       vetor do chunk e os vizinhos mais próximos
  * POST   /api/rag/search                     busca híbrida + reranking
+ * GET    /api/rag/graph                      o grafo do LangGraph (Mermaid)
+ * GET    /api/rag/ask-runs                   rastro das últimas perguntas no grafo
  * POST   /api/rag/ask                        pergunta ao agente: busca no banco + resposta do Claude
  * GET    /api/rag/costs                      custo por modelo e comparação sem roteamento
  * GET    /api/rag/evals/cases                casos de avaliação (golden set)
@@ -32,23 +34,12 @@ import { rateLimit } from '../http/rateLimit';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
 import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest';
-import {
-  MIN_RERANK_SCORE,
-  blockedOutputAnswer,
-  checkCitations,
-  checkInjection,
-  checkRelevance,
-  maskSensitiveData,
-  verifyFaithfulness,
-  type FaithfulnessClaim,
-  type GuardrailCheck,
-  type GuardrailReport,
-  type GuardrailVerdict,
-} from '../rag/guardrails';
+import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
+import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
 import { metered, usageSummary } from '../rag/usage';
 import { usdToBrl } from '../ai/exchangeRate';
 import { BASELINE_MODEL, MODEL_PRICES, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
-import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery } from '../rag/search';
+import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery, type QuerySource } from '../rag/search';
 
 export const ragRouter = Router();
 
@@ -444,28 +435,28 @@ ragRouter.get('/rag/evals/runs/:id', async (req, res) => {
   }
 });
 
+const ASK_SOURCES = ['chat', 'guardrails', 'entendimento'] as const;
+const askSource = (value: unknown): QuerySource =>
+  ASK_SOURCES.includes(value as (typeof ASK_SOURCES)[number]) ? (value as QuerySource) : 'chat';
+
 /**
- * Chat do agente com a pipeline real: a busca (híbrida + rerank, com o filtro
- * de acesso no SQL) acontece aqui no servidor e só os trechos que voltam dela
- * vão para o Claude. A tela não escolhe nem envia os trechos.
- */
-/**
- * O chat: guardrails de entrada → busca híbrida + rerank → resposta do Claude →
- * guardrails de saída. A resposta traz o relatório de cada verificação, que a
- * etapa "Resposta & Guardrails" da pipeline mostra.
+ * O chat: a pergunta passa pelo grafo do LangGraph (server/rag/askGraph.ts):
+ * guardrails de entrada → análise (desambiguação e complexidade) → busca híbrida
+ * + rerank → resposta com o modelo escolhido → guardrails de saída, com uma
+ * segunda tentativa no modelo maior se o menor for reprovado. Só os trechos que
+ * voltam da busca vão para o Claude; a tela não escolhe nem envia os trechos.
  */
 ragRouter.post('/rag/ask', searchLimit, (req, res) =>
   metered(
     {
       operation: 'ask',
-      source: req.body?.source === 'guardrails' ? 'guardrails' : 'chat',
+      source: askSource(req.body?.source),
       question: typeof req.body?.question === 'string' ? req.body.question.slice(0, 500) : '',
     },
     () => askHandler(req, res)
   )
 );
 
-/** Pergunta real: guardrails de entrada → busca → Claude → guardrails de saída. */
 async function askHandler(req: Request, res: Response) {
   if (!requireReady(res)) return;
   if (!claudeClient) return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada no servidor.' });
@@ -480,168 +471,62 @@ async function askHandler(req: Request, res: Response) {
     .slice(-6)
     .map((t: { role: 'user' | 'assistant'; text: string }) => ({ role: t.role, text: t.text.slice(0, 2000) }));
 
-  const started = performance.now();
-  const timings = { embedding: 0, hybridSql: 0, rerank: 0, answer: 0, verification: 0, total: 0 };
-  const checks: GuardrailCheck[] = [];
-  type Source = {
-    chunkId: string;
-    documentId: string;
-    documentTitle: string;
-    fileName: string;
-    chunkIndex: number;
-    sectionHeading: string;
-    accessProfile: string;
-    content: string;
-    score: number;
-  };
-  const reply = (body: {
-    verdict: GuardrailVerdict;
-    answer: string;
-    model?: string | null;
-    sources?: Source[];
-    blockedByAccess?: number;
-    queryId?: string | null;
-    draftAnswer?: string | null;
-    claims?: FaithfulnessClaim[];
-    faithfulness?: number | null;
-  }) => {
+  try {
+    const run = await runAskGraph({ question: rawQuestion, accessProfile, history, source: askSource(req.body?.source) });
     const guardrails: GuardrailReport = {
-      verdict: body.verdict,
-      checks,
-      claims: body.claims ?? [],
-      draftAnswer: body.draftAnswer ?? null,
-      faithfulness: body.faithfulness ?? null,
+      verdict: run.verdict,
+      checks: run.checks,
+      claims: run.claims,
+      draftAnswer: run.draft,
+      faithfulness: run.faithfulness,
     };
     res.json({
-      answer: body.answer,
-      model: body.model ?? null,
-      sources: body.sources ?? [],
-      blockedByAccess: body.blockedByAccess ?? 0,
-      queryId: body.queryId ?? null,
-      noDocuments: body.verdict === 'no-documents',
+      answer: run.answer,
+      model: run.answerModel,
+      sources: run.sources,
+      blockedByAccess: run.blockedByAccess,
+      queryId: run.queryId,
+      noDocuments: run.verdict === 'no-documents',
       guardrails,
-      timingsMs: { ...timings, total: Math.round(performance.now() - started) },
-    });
-  };
-
-  try {
-    // 1. Guardrails de entrada: antes de qualquer chamada externa.
-    const injection = checkInjection(rawQuestion);
-    checks.push(injection);
-    if (injection.status === 'failed') {
-      return reply({
-        verdict: 'blocked-input',
-        answer:
-          'Não posso atender a esse pedido: ele tenta mudar as regras do agente ou contornar o controle de acesso. ' +
-          'Faça uma pergunta sobre o conteúdo dos documentos.',
-      });
-    }
-    const masked = maskSensitiveData(rawQuestion);
-    checks.push(masked.check);
-    const question = masked.text;
-
-    // Sem documento marcado para consulta, não há onde buscar.
-    const base = await pool!.query<{ total: string; active: string }>(
-      'SELECT count(*) AS total, count(*) FILTER (WHERE active) AS active FROM rag.documents'
-    );
-    if (Number(base.rows[0].active) === 0) {
-      return reply({
-        verdict: 'no-documents',
-        answer:
-          Number(base.rows[0].total) === 0
-            ? 'Não existem documentos na base para consultar. Envie um documento na etapa **Documento** da Pipeline de RAG e pergunte de novo.'
-            : 'Não existem documentos marcados para consulta. Marque pelo menos um documento na lista da etapa **Documento** da Pipeline de RAG e pergunte de novo.',
-      });
-    }
-
-    // 2. Recuperação: busca híbrida + rerank, com o filtro de acesso no SQL.
-    const source = req.body?.source === 'guardrails' ? 'guardrails' : 'chat';
-    const search = await hybridSearch({ query: question, accessProfile, documentId: null, topN: 4, source });
-    timings.embedding = search.timingsMs.embedding;
-    timings.hybridSql = search.timingsMs.hybridSql;
-    timings.rerank = search.timingsMs.rerank;
-    const byId = new Map(search.hits.map((h) => [h.chunkId, h]));
-    const documentIds = [...new Set(search.reranked.map((r) => byId.get(r.chunkId)!.documentId))];
-    const docs = documentIds.length
-      ? await pool!.query<{ id: string; title: string; file_name: string }>(
-          'SELECT id, title, file_name FROM rag.documents WHERE id = ANY($1::uuid[])',
-          [documentIds]
-        )
-      : { rows: [] };
-    const docById = new Map(docs.rows.map((d) => [d.id, d]));
-
-    const relevant = search.reranked.slice(0, search.topN).filter((r) => r.score >= MIN_RERANK_SCORE);
-    const sources: Source[] = relevant.map((r) => {
-      const hit = byId.get(r.chunkId)!;
-      const doc = docById.get(hit.documentId);
-      return {
-        chunkId: hit.chunkId,
-        documentId: hit.documentId,
-        documentTitle: doc?.title ?? 'Documento',
-        fileName: doc?.file_name ?? '',
-        chunkIndex: hit.chunkIndex,
-        sectionHeading: hit.sectionHeading,
-        accessProfile: hit.accessProfile,
-        content: hit.content,
-        score: r.score,
-      };
-    });
-    checks.push(checkRelevance(search.reranked[0]?.score ?? null, sources.length));
-
-    if (sources.length === 0) {
-      return reply({
-        verdict: 'no-context',
-        answer:
-          `Não encontrei, nos documentos que o perfil **${accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
-          ((search.blockedByAccess ?? 0) > 0
-            ? `${(search.blockedByAccess ?? 0)} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
-            : 'Tente reformular a pergunta ou indexar o documento que a responde.'),
-        blockedByAccess: (search.blockedByAccess ?? 0),
-        queryId: search.queryId,
-      });
-    }
-
-    // 3. Geração.
-    let t = performance.now();
-    const { answer: draft, model } = await generateGroundedAnswer({
-      question,
-      documentTitle: `${docById.size} documento(s) marcado(s) para consulta`,
-      userProfile: accessProfile,
-      history,
-      chunks: sources.map((s) => ({
-        id: s.chunkId,
-        index: s.chunkIndex,
-        heading: s.sectionHeading,
-        content: s.content,
-        accessProfile: s.accessProfile,
-        score: s.score,
-        documentTitle: s.documentTitle,
-      })),
-    });
-    timings.answer = Math.round(performance.now() - t);
-
-    // 4. Guardrails de saída: citações e fidelidade.
-    const citations = checkCitations(draft, sources.length);
-    checks.push(citations);
-    t = performance.now();
-    const verification = await verifyFaithfulness(draft, sources);
-    checks.push(verification.check);
-    timings.verification = Math.round(performance.now() - t);
-
-    const blocked = citations.status === 'failed' || verification.check.status === 'failed';
-    reply({
-      verdict: blocked ? 'blocked-output' : 'passed',
-      answer: blocked ? blockedOutputAnswer(checks) : draft,
-      model,
-      sources,
-      blockedByAccess: (search.blockedByAccess ?? 0),
-      queryId: search.queryId,
-      draftAnswer: draft,
-      claims: verification.claims,
-      faithfulness: verification.faithfulness,
+      route: {
+        runId: run.runId,
+        question: run.question,
+        analysis: run.analysis,
+        answerModel: run.answerModel,
+        attempts: run.attempts,
+        path: run.path,
+        steps: run.steps,
+      },
+      timingsMs: {
+        embedding: run.timings.embedding ?? 0,
+        hybridSql: run.timings.hybridSql ?? 0,
+        rerank: run.timings.rerank ?? 0,
+        answer: run.timings.answer ?? 0,
+        verification: run.timings.verification ?? 0,
+        total: run.totalMs,
+      },
     });
   } catch (error) {
     if (error instanceof AnswerError) return res.status(error.status).json({ error: error.message });
     fail(res, error, 'POST /api/rag/ask');
   }
 }
+
+/** O grafo como o LangGraph o descreve (Mermaid) e os modelos de cada caminho. */
+ragRouter.get('/rag/graph', async (_req, res) => {
+  try {
+    res.json({ mermaid: await askGraphMermaid(), smallModel: SMALL_MODEL, largeModel: LARGE_MODEL });
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/graph');
+  }
+});
+
+/** Últimas execuções do grafo, com o caminho e cada passo. */
+ragRouter.get('/rag/ask-runs', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  try {
+    res.json({ runs: await listAskRuns(clamp(req.query.limit, 1, 50, 15)) });
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/ask-runs');
+  }
+});

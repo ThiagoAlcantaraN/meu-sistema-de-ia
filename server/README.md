@@ -12,10 +12,11 @@ Servidor Node/Express que entrega a aplicação e roda a pipeline de RAG. **As c
 | `ai/claudeClient.ts` | Cliente do SDK `@anthropic-ai/sdk`, criado só se houver chave. |
 | `ai/ragPrompt.ts` | Instrução de sistema (governança e citações) e montagem do prompt com o contexto recuperado. |
 | `rag/ingest.ts` | Parse, chunks, embeddings e gravação em uma transação; o mesmo conteúdo não é indexado duas vezes (hash). |
+| `rag/askGraph.ts` | O caminho da pergunta como um grafo do LangGraph: guardrails de entrada → análise no Haiku (ambígua? reescreve, classifica a complexidade) → busca → resposta no Haiku ou no Opus → verificação, voltando ao Opus se o Haiku for reprovado. Grava cada execução em `rag.ask_runs`. |
 | `rag/search.ts` | A busca híbrida em uma consulta SQL (full-text + pgvector + RRF, com o filtro de acesso) e o rerank. |
 | `rag/evals.ts` | Rodadas de avaliação: Hit@k, MRR e vazamentos de acesso por etapa, gravados com o commit do código. |
 | `http/rateLimit.ts` | Limite de requisições por IP nas rotas que gastam a API. |
-| `routes/rag.ts` | `/api/rag/*`: documentos, chunks, embedding, busca, evals e `POST /api/rag/ask` (o chat: busca no banco + resposta do Claude). |
+| `routes/rag.ts` | `/api/rag/*`: documentos, chunks, embedding, busca, evals e `POST /api/rag/ask` (o chat, pelo grafo de `rag/askGraph.ts`), `GET /api/rag/graph` e `GET /api/rag/ask-runs`. |
 | `rag/guardrails.ts` | Guardrails de entrada (prompt injection, dados pessoais) e de saída (citações, fidelidade com um segundo Claude). |
 | `ai/answer.ts` | Chamada ao Claude com os trechos recuperados (fallback em recusa, erros tratados por tipo). |
 | `routes/agentChat.ts` | `POST /api/agent/chat`: o Claude responde com os trechos do motor local, quando o servidor não tem o banco. |

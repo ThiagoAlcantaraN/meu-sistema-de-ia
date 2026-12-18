@@ -1,0 +1,583 @@
+/**
+ * O caminho de uma pergunta, orquestrado como um grafo do LangGraph.
+ *
+ *   entrada → analisar ─┬─ ambígua → esclarecer → fim
+ *                       └─ clara   → buscar ─┬─ sem trechos → fim
+ *                                            └─ responder → verificar ─┬─ aprovada → fim
+ *                                                                      ├─ reprovada com o modelo menor → responder (com o maior)
+ *                                                                      └─ reprovada com o maior → fim (bloqueada)
+ *
+ * - analisar: um modelo pequeno (Haiku) lê a pergunta com o histórico, diz se ela é
+ *   ambígua, reescreve a pergunta para ficar completa sozinha e classifica a complexidade.
+ * - responder: pergunta simples vai para o modelo menor; complexa, para o maior.
+ * - verificar: citações + fidelidade. Se o modelo menor errou, o grafo volta e
+ *   tenta de novo com o maior antes de desistir.
+ *
+ * Cada nó grava um passo (o que decidiu, quanto tempo levou, qual modelo usou) e
+ * a execução inteira vai para rag.ask_runs, que a etapa "Entendimento" mostra.
+ */
+import Anthropic from '@anthropic-ai/sdk';
+import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
+import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
+import type { AccessProfile } from '../../src/shared/types/domain';
+import { generateGroundedAnswer } from '../ai/answer';
+import { claudeClient } from '../ai/claudeClient';
+import type { ChatTurn } from '../ai/ragPrompt';
+import { config } from '../config';
+import { pool } from '../db/pool';
+import {
+  MIN_RERANK_SCORE,
+  blockedOutputAnswer,
+  checkCitations,
+  checkInjection,
+  checkRelevance,
+  maskSensitiveData,
+  verifyFaithfulness,
+  type FaithfulnessClaim,
+  type GuardrailCheck,
+  type GuardrailVerdict,
+} from './guardrails';
+import { hybridSearch, type QuerySource } from './search';
+import { recordClaudeUsage } from './usage';
+
+/** Modelo para perguntas simples e para a análise da pergunta. */
+export const SMALL_MODEL = 'claude-haiku-5-5';
+/** Modelo para perguntas complexas e para a segunda tentativa. */
+export const LARGE_MODEL = config.claudeModel;
+
+export type AskVerdict = GuardrailVerdict;
+export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'buscar' | 'responder' | 'verificar';
+
+export interface GraphStep {
+  node: GraphNode;
+  ms: number;
+  model?: string;
+  /** O que o nó decidiu, em uma frase. */
+  detail: string;
+  /** Para onde o grafo foi depois deste nó. */
+  next: GraphNode | 'fim';
+}
+
+export interface QuestionAnalysis {
+  ambiguous: boolean;
+  /** A pergunta reescrita para ser entendida sem o histórico. */
+  standaloneQuestion: string;
+  /** Pergunta de volta ao usuário, quando a original é ambígua. */
+  clarification: string;
+  complexity: 'simples' | 'complexa';
+  reason: string;
+}
+
+export interface AskSource {
+  chunkId: string;
+  documentId: string;
+  documentTitle: string;
+  fileName: string;
+  chunkIndex: number;
+  sectionHeading: string;
+  accessProfile: string;
+  content: string;
+  score: number;
+}
+
+const concat = <T>(a: T[], b: T[]) => a.concat(b);
+
+const AskState = Annotation.Root({
+  rawQuestion: Annotation<string>,
+  accessProfile: Annotation<AccessProfile>,
+  history: Annotation<ChatTurn[]>,
+  source: Annotation<QuerySource>,
+
+  question: Annotation<string>,
+  analysis: Annotation<QuestionAnalysis | null>,
+  sources: Annotation<AskSource[]>,
+  documentCount: Annotation<number>,
+  blockedByAccess: Annotation<number>,
+  queryId: Annotation<string | null>,
+  answerModel: Annotation<string | null>,
+  attempts: Annotation<number>,
+  draft: Annotation<string | null>,
+  claims: Annotation<FaithfulnessClaim[]>,
+  faithfulness: Annotation<number | null>,
+  verdict: Annotation<AskVerdict | null>,
+  answer: Annotation<string | null>,
+
+  checks: Annotation<GuardrailCheck[]>({ reducer: concat, default: () => [] }),
+  steps: Annotation<GraphStep[]>({ reducer: concat, default: () => [] }),
+  timings: Annotation<Record<string, number>>({ reducer: (a, b) => ({ ...a, ...b }), default: () => ({}) }),
+});
+type State = typeof AskState.State;
+
+const since = (t: number) => Math.round(performance.now() - t);
+
+// ---------------------------------------------------------------------------
+// Nós
+// ---------------------------------------------------------------------------
+
+/** Guardrails de entrada e a checagem de que há documentos: nada sai do servidor antes disso. */
+async function entrada(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  const injection = checkInjection(state.rawQuestion);
+  if (injection.status === 'failed') {
+    return {
+      checks: [injection],
+      verdict: 'blocked-input',
+      answer:
+        'Não posso atender a esse pedido: ele tenta mudar as regras do agente ou contornar o controle de acesso. ' +
+        'Faça uma pergunta sobre o conteúdo dos documentos.',
+      question: state.rawQuestion,
+      steps: [{ node: 'entrada', ms: since(t), detail: 'Tentativa de mudar as regras do agente: parou aqui.', next: 'fim' }],
+    };
+  }
+  const masked = maskSensitiveData(state.rawQuestion);
+  const base = await pool!.query<{ total: string; active: string }>(
+    'SELECT count(*) AS total, count(*) FILTER (WHERE active) AS active FROM rag.documents'
+  );
+  if (Number(base.rows[0].active) === 0) {
+    return {
+      checks: [injection, masked.check],
+      question: masked.text,
+      verdict: 'no-documents',
+      answer:
+        Number(base.rows[0].total) === 0
+          ? 'Não existem documentos na base para consultar. Envie um documento na etapa **Documento** da Pipeline de RAG e pergunte de novo.'
+          : 'Não existem documentos marcados para consulta. Marque pelo menos um documento na lista da etapa **Documento** da Pipeline de RAG e pergunte de novo.',
+      steps: [{ node: 'entrada', ms: since(t), detail: 'Nenhum documento marcado para consulta: parou aqui.', next: 'fim' }],
+    };
+  }
+  return {
+    checks: [injection, masked.check],
+    question: masked.text,
+    steps: [
+      {
+        node: 'entrada',
+        ms: since(t),
+        detail:
+          masked.check.status === 'failed' || masked.text !== state.rawQuestion
+            ? 'Sem tentativa de mudar as regras; dados pessoais mascarados antes de seguir.'
+            : 'Sem tentativa de mudar as regras e sem dados pessoais.',
+        next: 'analisar',
+      },
+    ],
+  };
+}
+
+const ANALYSIS_SCHEMA = {
+  type: 'object',
+  properties: {
+    ambiguous: { type: 'boolean' },
+    standaloneQuestion: { type: 'string' },
+    clarification: { type: 'string' },
+    complexity: { type: 'string', enum: ['simples', 'complexa'] },
+    reason: { type: 'string' },
+  },
+  required: ['ambiguous', 'standaloneQuestion', 'clarification', 'complexity', 'reason'],
+  additionalProperties: false,
+} as const;
+
+const ANALYSIS_SYSTEM = [
+  'Você prepara perguntas para a busca de um sistema RAG corporativo em português.',
+  'Recebe a pergunta atual e, se houver, as últimas mensagens da conversa.',
+  '1. standaloneQuestion: reescreva a pergunta para ser entendida sozinha, trocando pronomes e referências ("isso", "e o prazo?") pelo assunto que a conversa deixa claro. Se ela já for completa, repita-a. Não invente assunto que não está na conversa.',
+  '2. ambiguous: true só quando não dá para saber do que a pessoa fala nem com o histórico (ex.: "e o prazo?" sem conversa antes). Nesse caso, clarification é uma pergunta curta e gentil de volta pedindo o assunto; não sugira exemplos de assuntos, porque você não sabe quais documentos existem. Senão, clarification é "".',
+  '3. complexity: "simples" quando a resposta é um fato direto de um trecho (um prazo, um valor, uma regra). "complexa" quando pede comparar, juntar várias partes, calcular, explicar um porquê ou aplicar regras a um caso.',
+  '4. reason: uma frase curta dizendo por que escolheu a complexidade (e a ambiguidade, se for o caso).',
+].join('\n');
+
+/** Modelo pequeno: desambigua, reescreve e classifica a pergunta. */
+async function analisar(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  const conversation = state.history.map((turn) => `${turn.role === 'user' ? 'Usuário' : 'Agente'}: ${turn.text}`).join('\n');
+  const fallback = (why: string): Partial<State> => ({
+    analysis: {
+      ambiguous: false,
+      standaloneQuestion: state.question,
+      clarification: '',
+      complexity: 'complexa',
+      reason: `${why} Na dúvida, a pergunta segue como está e vai para o modelo maior.`,
+    },
+    steps: [{ node: 'analisar', ms: since(t), model: SMALL_MODEL, detail: why, next: 'buscar' }],
+  });
+  if (!claudeClient) return fallback('Claude não configurado.');
+
+  try {
+    const response = await claudeClient.beta.messages.parse({
+      model: SMALL_MODEL,
+      max_tokens: 2000,
+      output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(ANALYSIS_SCHEMA) },
+      system: ANALYSIS_SYSTEM,
+      messages: [
+        {
+          role: 'user',
+          content: `${conversation ? `CONVERSA ATÉ AQUI:\n${conversation}\n\n` : 'CONVERSA ATÉ AQUI: (nenhuma)\n\n'}PERGUNTA ATUAL:\n${state.question}`,
+        },
+      ],
+    });
+    recordClaudeUsage('analysis', response.model, response.usage);
+    const parsed = response.parsed_output as QuestionAnalysis | null;
+    if (response.stop_reason === 'refusal' || !parsed) return fallback('A análise não devolveu um resultado válido.');
+    const analysis: QuestionAnalysis = {
+      ...parsed,
+      standaloneQuestion: parsed.standaloneQuestion.trim().slice(0, 500) || state.question,
+    };
+    return {
+      analysis,
+      steps: [
+        {
+          node: 'analisar',
+          ms: since(t),
+          model: response.model,
+          detail: analysis.ambiguous
+            ? `Ambígua: ${analysis.reason}`
+            : `Clara e ${analysis.complexity}: ${analysis.reason}`,
+          next: analysis.ambiguous ? 'esclarecer' : 'buscar',
+        },
+      ],
+    };
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError) return fallback('Limite de uso da Anthropic atingido na análise.');
+    return fallback(`Análise indisponível (${error instanceof Error ? error.message : 'erro'}).`);
+  }
+}
+
+/** Pergunta ambígua: em vez de buscar e arriscar uma resposta errada, devolve uma pergunta. */
+async function esclarecer(state: State): Promise<Partial<State>> {
+  return {
+    verdict: 'clarify',
+    answer:
+      state.analysis?.clarification ||
+      'Não entendi a que assunto a pergunta se refere. Pode dizer de qual documento, regra ou processo você está falando?',
+    steps: [
+      { node: 'esclarecer', ms: 0, detail: 'Devolveu uma pergunta ao usuário; nada foi buscado nem gerado.', next: 'fim' },
+    ],
+  };
+}
+
+/** Busca híbrida + rerank com a pergunta reescrita, com o filtro de acesso no SQL. */
+async function buscar(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  const query = state.analysis?.standaloneQuestion ?? state.question;
+  const search = await hybridSearch({ query, accessProfile: state.accessProfile, documentId: null, topN: 4, source: state.source });
+  const byId = new Map(search.hits.map((h) => [h.chunkId, h]));
+  const documentIds = [...new Set(search.reranked.map((r) => byId.get(r.chunkId)!.documentId))];
+  const docs = documentIds.length
+    ? await pool!.query<{ id: string; title: string; file_name: string }>(
+        'SELECT id, title, file_name FROM rag.documents WHERE id = ANY($1::uuid[])',
+        [documentIds]
+      )
+    : { rows: [] };
+  const docById = new Map(docs.rows.map((d) => [d.id, d]));
+  const sources: AskSource[] = search.reranked
+    .slice(0, search.topN)
+    .filter((r) => r.score >= MIN_RERANK_SCORE)
+    .map((r) => {
+      const hit = byId.get(r.chunkId)!;
+      const doc = docById.get(hit.documentId);
+      return {
+        chunkId: hit.chunkId,
+        documentId: hit.documentId,
+        documentTitle: doc?.title ?? 'Documento',
+        fileName: doc?.file_name ?? '',
+        chunkIndex: hit.chunkIndex,
+        sectionHeading: hit.sectionHeading,
+        accessProfile: hit.accessProfile,
+        content: hit.content,
+        score: r.score,
+      };
+    });
+  const blockedByAccess = search.blockedByAccess ?? 0;
+  const timings = { embedding: search.timingsMs.embedding, hybridSql: search.timingsMs.hybridSql, rerank: search.timingsMs.rerank };
+  const common = {
+    sources,
+    blockedByAccess,
+    queryId: search.queryId,
+    documentCount: docById.size,
+    checks: [checkRelevance(search.reranked[0]?.score ?? null, sources.length)],
+    timings,
+  };
+  if (sources.length === 0) {
+    return {
+      ...common,
+      verdict: 'no-context',
+      answer:
+        `Não encontrei, nos documentos que o perfil **${state.accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
+        (blockedByAccess > 0
+          ? `${blockedByAccess} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
+          : 'Tente reformular a pergunta ou indexar o documento que a responde.'),
+      steps: [{ node: 'buscar', ms: since(t), detail: 'Nenhum trecho passou da nota mínima do rerank: parou sem inventar.', next: 'fim' }],
+    };
+  }
+  return {
+    ...common,
+    steps: [
+      {
+        node: 'buscar',
+        ms: since(t),
+        detail: `${search.hits.length} candidato(s) na busca híbrida; ${sources.length} trecho(s) passaram do rerank.`,
+        next: 'responder',
+      },
+    ],
+  };
+}
+
+/** Escreve a resposta. Primeira tentativa: modelo pela complexidade. Segunda: sempre o maior. */
+async function responder(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  const attempt = state.attempts + 1;
+  const model = attempt > 1 || state.analysis?.complexity !== 'simples' ? LARGE_MODEL : SMALL_MODEL;
+  const { answer, model: usedModel } = await generateGroundedAnswer({
+    model,
+    question: state.analysis?.standaloneQuestion ?? state.question,
+    documentTitle: `${state.documentCount} documento(s) marcado(s) para consulta`,
+    userProfile: state.accessProfile,
+    history: state.history,
+    chunks: state.sources.map((s) => ({
+      id: s.chunkId,
+      index: s.chunkIndex,
+      heading: s.sectionHeading,
+      content: s.content,
+      accessProfile: s.accessProfile as AccessProfile,
+      score: s.score,
+      documentTitle: s.documentTitle,
+    })),
+  });
+  return {
+    attempts: attempt,
+    draft: answer,
+    answerModel: usedModel,
+    timings: { answer: (state.timings.answer ?? 0) + since(t) },
+    steps: [
+      {
+        node: 'responder',
+        ms: since(t),
+        model: usedModel,
+        detail:
+          attempt > 1
+            ? 'Segunda tentativa, com o modelo maior, depois da reprovação.'
+            : state.analysis?.complexity === 'simples'
+              ? 'Pergunta simples: respondeu com o modelo menor.'
+              : 'Pergunta complexa: respondeu com o modelo maior.',
+        next: 'verificar',
+      },
+    ],
+  };
+}
+
+/** Guardrails de saída. Reprovou com o modelo menor? Volta e tenta com o maior. */
+async function verificar(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  const draft = state.draft ?? '';
+  const citations = checkCitations(draft, state.sources.length);
+  const verification = await verifyFaithfulness(draft, state.sources);
+  const failed = citations.status === 'failed' || verification.check.status === 'failed';
+  const retry = failed && state.answerModel !== null && !state.answerModel.startsWith(LARGE_MODEL) && state.attempts < 2;
+  const checks = [citations, verification.check];
+  const base = {
+    checks,
+    claims: verification.claims,
+    faithfulness: verification.faithfulness,
+    timings: { verification: (state.timings.verification ?? 0) + since(t) },
+  };
+  if (retry) {
+    return {
+      ...base,
+      steps: [
+        {
+          node: 'verificar',
+          ms: since(t),
+          model: config.claudeModel,
+          detail: 'Reprovada com o modelo menor: volta para responder com o maior.',
+          next: 'responder',
+        },
+      ],
+    };
+  }
+  return {
+    ...base,
+    verdict: failed ? 'blocked-output' : 'passed',
+    answer: failed ? blockedOutputAnswer([...state.checks, ...checks]) : draft,
+    steps: [
+      {
+        node: 'verificar',
+        ms: since(t),
+        model: config.claudeModel,
+        detail: failed
+          ? 'Reprovada com o modelo maior: a resposta não é entregue.'
+          : `Aprovada: citações válidas e ${verification.claims.filter((c) => c.supported).length} de ${verification.claims.length} afirmação(ões) apoiadas.`,
+        next: 'fim',
+      },
+    ],
+  };
+}
+
+// ---------------------------------------------------------------------------
+// O grafo
+// ---------------------------------------------------------------------------
+
+const stopIfDone = (next: GraphNode) => (state: State) => (state.verdict ? END : next);
+
+export const askGraph = new StateGraph(AskState)
+  .addNode('entrada', entrada)
+  .addNode('analisar', analisar)
+  .addNode('esclarecer', esclarecer)
+  .addNode('buscar', buscar)
+  .addNode('responder', responder)
+  .addNode('verificar', verificar)
+  .addEdge(START, 'entrada')
+  .addConditionalEdges('entrada', stopIfDone('analisar'), ['analisar', END])
+  .addConditionalEdges('analisar', (s: State) => (s.analysis?.ambiguous ? 'esclarecer' : 'buscar'), ['esclarecer', 'buscar'])
+  .addEdge('esclarecer', END)
+  .addConditionalEdges('buscar', stopIfDone('responder'), ['responder', END])
+  .addEdge('responder', 'verificar')
+  .addConditionalEdges('verificar', stopIfDone('responder'), ['responder', END])
+  .compile();
+
+/** O grafo como o próprio LangGraph o descreve, em Mermaid. */
+export async function askGraphMermaid() {
+  return (await askGraph.getGraphAsync()).drawMermaid();
+}
+
+export interface AskRunResult {
+  runId: string | null;
+  verdict: AskVerdict;
+  answer: string;
+  question: string;
+  analysis: QuestionAnalysis | null;
+  answerModel: string | null;
+  attempts: number;
+  path: GraphNode[];
+  steps: GraphStep[];
+  checks: GuardrailCheck[];
+  claims: FaithfulnessClaim[];
+  draft: string | null;
+  faithfulness: number | null;
+  sources: AskSource[];
+  blockedByAccess: number;
+  queryId: string | null;
+  timings: Record<string, number>;
+  totalMs: number;
+}
+
+/** Roda o grafo e grava a execução. Falha ao gravar o rastro nunca derruba a resposta. */
+export async function runAskGraph(input: {
+  question: string;
+  accessProfile: AccessProfile;
+  history: ChatTurn[];
+  source: QuerySource;
+}): Promise<AskRunResult> {
+  const started = performance.now();
+  const state = await askGraph.invoke({
+    rawQuestion: input.question,
+    accessProfile: input.accessProfile,
+    history: input.history,
+    source: input.source,
+    question: input.question,
+    analysis: null,
+    sources: [],
+    documentCount: 0,
+    blockedByAccess: 0,
+    queryId: null,
+    answerModel: null,
+    attempts: 0,
+    draft: null,
+    claims: [],
+    faithfulness: null,
+    verdict: null,
+    answer: null,
+  });
+  const result: Omit<AskRunResult, 'runId'> = {
+    verdict: state.verdict ?? 'blocked-output',
+    answer: state.answer ?? '',
+    question: state.question,
+    analysis: state.analysis,
+    answerModel: state.answerModel,
+    attempts: state.attempts,
+    path: state.steps.map((s) => s.node),
+    steps: state.steps,
+    checks: state.checks,
+    claims: state.claims,
+    draft: state.draft,
+    faithfulness: state.faithfulness,
+    sources: state.sources,
+    blockedByAccess: state.blockedByAccess,
+    queryId: state.queryId,
+    timings: state.timings,
+    totalMs: since(started),
+  };
+  const runId = await saveRun(input, result).catch((e) => {
+    console.error('Rastro do grafo não gravado:', e.message);
+    return null;
+  });
+  return { runId, ...result };
+}
+
+async function saveRun(input: { accessProfile: AccessProfile; source: QuerySource }, r: Omit<AskRunResult, 'runId'>) {
+  const { rows } = await pool!.query<{ id: string }>(
+    `INSERT INTO rag.ask_runs
+       (source, access_profile, question, standalone_question, ambiguous, complexity, reason,
+        answer_model, attempts, verdict, path, steps, query_id, total_ms)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+     RETURNING id`,
+    [
+      input.source,
+      input.accessProfile,
+      r.question,
+      r.analysis?.standaloneQuestion ?? null,
+      r.analysis?.ambiguous ?? null,
+      r.analysis?.complexity ?? null,
+      r.analysis?.reason ?? null,
+      r.answerModel,
+      r.attempts,
+      r.verdict,
+      r.path,
+      JSON.stringify(r.steps),
+      r.queryId,
+      r.totalMs,
+    ]
+  );
+  return rows[0].id;
+}
+
+export interface StoredAskRun {
+  id: string;
+  createdAt: string;
+  source: string;
+  accessProfile: string;
+  question: string;
+  standaloneQuestion: string | null;
+  ambiguous: boolean | null;
+  complexity: 'simples' | 'complexa' | null;
+  reason: string | null;
+  answerModel: string | null;
+  attempts: number;
+  verdict: AskVerdict;
+  path: GraphNode[];
+  steps: GraphStep[];
+  totalMs: number;
+}
+
+export async function listAskRuns(limit: number): Promise<StoredAskRun[]> {
+  const { rows } = await pool!.query(
+    `SELECT id, created_at, source, access_profile, question, standalone_question, ambiguous, complexity,
+            reason, answer_model, attempts, verdict, path, steps, total_ms
+       FROM rag.ask_runs ORDER BY created_at DESC LIMIT $1`,
+    [limit]
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    createdAt: r.created_at.toISOString(),
+    source: r.source,
+    accessProfile: r.access_profile,
+    question: r.question,
+    standaloneQuestion: r.standalone_question,
+    ambiguous: r.ambiguous,
+    complexity: r.complexity,
+    reason: r.reason,
+    answerModel: r.answer_model,
+    attempts: r.attempts,
+    verdict: r.verdict,
+    path: r.path,
+    steps: r.steps,
+    totalMs: r.total_ms,
+  }));
+}

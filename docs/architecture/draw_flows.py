@@ -16,7 +16,7 @@ spa = lambda x, y, cap=None: box(x, y, "Telas (SPA)", "React", "indigo", cap, ic
 rag = lambda x, y, cap=None: box(x, y, "API do RAG", "/api/rag", "indigo", cap, icons=("terminal",), kind="part")
 db = lambda x, y, cap=None: box(x, y, "PostgreSQL", "pgvector", "red", cap, icons=("database",))
 cohere = lambda x, y, cap=None: box(x, y, "Cohere", "embed · rerank", "teal", cap, icons=("search",), kind="api")
-claude = lambda x, y, cap=None: box(x, y, "Claude API", "claude-opus-5-5", "teal", cap, icons=("claude",), kind="api")
+claude = lambda x, y, cap=None: box(x, y, "Claude API", "Opus 5.5 · Haiku 5.5", "teal", cap, icons=("claude",), kind="api")
 
 # 1. subir um documento
 save("1-documento", 1560, 460, "Fluxo 1 · Subir um documento",
@@ -32,15 +32,18 @@ save("1-documento", 1560, 460, "Fluxo 1 · Subir um documento",
 
 # 2. uma pergunta no chat
 save("2-pergunta", 1560, 500, "Fluxo 2 · Uma pergunta no chat",
-     "Guardrails de entrada antes de tudo; o Claude responde só com os trechos que o perfil pode ler, e um segundo Claude confere a fidelidade.", [
-    spa(40, 210), rag(460, 210), cohere(880, 80), db(880, 360, "busca e custo gravados"), claude(1300, 210),
+     "Um grafo do LangGraph: o Haiku desambigua e classifica; pergunta simples responde no Haiku, complexa no Opus; reprovou no Haiku, tenta no Opus.", [
+    spa(40, 210), rag(460, 210), cohere(880, 80), db(880, 360, "busca, rastro e custo"), claude(1300, 210),
     arrow([(260, 226), (460, 226)], "1. pergunta + perfil", flow="web", dy=-22),
     arrow([(260, 226), (460, 226)], flow="web"),
-    arrow([(460, 258), (260, 258)], "8. resposta + fontes", flow="web", dy=22),
+    arrow([(460, 258), (260, 258)], "9. resposta + fontes", flow="web", dy=22),
     arrow([(460, 258), (260, 258)], flow="web"),
-    arrow([(570, 210), (570, 112), (880, 112)], "2. embedding · 4. rerank", at=0.6, flow="rag"),
-    arrow([(570, 274), (570, 392), (880, 392)], "3. busca híbrida · 7. grava", at=0.6, flow="rag"),
-    arrow([(680, 242), (1300, 242)], "5. resposta com os trechos · 6. verificação", at=0.5, flow="rag"),
+    arrow([(570, 210), (570, 112), (880, 112)], "3. embedding · 5. rerank", at=0.6, flow="rag"),
+    arrow([(570, 274), (570, 392), (880, 392)], "4. busca híbrida · 8. grava", at=0.6, flow="rag"),
+    arrow([(680, 226), (1300, 226)], "2. análise (Haiku)", at=0.5, flow="rag", dy=-22),
+    arrow([(680, 226), (1300, 226)], flow="rag"),
+    arrow([(680, 258), (1300, 258)], "6. resposta (Haiku ou Opus) · 7. verificação", at=0.5, flow="rag", dy=22),
+    arrow([(680, 258), (1300, 258)], flow="rag"),
 ])
 
 # 3. um agente usa as tools pelo MCP

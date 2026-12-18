@@ -70,7 +70,7 @@ const RankedList: React.FC<{ hits: SearchHit[]; kind: 'lexical' | 'semantic'; co
 };
 
 /**
- * Etapa 3 da pipeline: busca híbrida no Postgres. Uma única consulta SQL faz a
+ * Etapa 4 da pipeline: busca híbrida no Postgres. Uma única consulta SQL faz a
  * busca por palavras (full-text) e a busca por embeddings (pgvector), já com o
  * filtro de acesso, e funde as duas listas por Reciprocal Rank Fusion.
  */
@@ -98,7 +98,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
     <div className="space-y-5">
       {/* 3.1 Pergunta */}
       <StageSection
-        step="3.1"
+        step="4.1"
         title="Pergunta e filtro de acesso"
         description="A pergunta vira duas coisas: termos para a busca por palavras e um embedding (Cohere, input_type search_query) para a busca por significado. O filtro de acesso entra no próprio SQL: um chunk que o perfil não pode ler nunca é candidato, nem chega ao prompt."
       >
@@ -181,7 +181,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
         <>
           <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
             <StageSection
-              step="3.3"
+              step="4.3"
               title="Busca lexical por palavras"
               description="Full-text search do Postgres em português: tira acentos, reduz as palavras ao radical (prazo, prazos → praz) e ranqueia com ts_rank_cd, que valoriza termos que aparecem mais e mais próximos. Imbatível para siglas, códigos e números (LGPD, KMS, 120 req/min), mas não entende sinônimos."
             >
@@ -194,7 +194,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
             </StageSection>
 
             <StageSection
-              step="3.4"
+              step="4.4"
               title="Busca por embeddings"
               description="O embedding da pergunta é comparado com o de cada chunk pela distância de cosseno do pgvector (operador <=>, índice HNSW). Acha trechos com o mesmo significado mesmo sem as mesmas palavras, mas pode deixar passar um código ou sigla específicos."
             >
@@ -203,7 +203,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
           </div>
 
           <StageSection
-            step="3.5"
+            step="4.5"
             title="Fusão das duas buscas (Reciprocal Rank Fusion)"
             description="As notas das duas buscas estão em escalas diferentes, então a fusão usa só a posição: cada chunk soma 1 / (60 + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Os 10 primeiros seguem para o reranking."
             aside={

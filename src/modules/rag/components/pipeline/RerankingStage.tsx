@@ -51,7 +51,7 @@ SELECT r."previousRank" AS antes, r.rank AS depois,
  ORDER BY r.rank;`;
 
 /**
- * Etapa 4 da pipeline: o Cohere Rerank reavalia os candidatos da busca híbrida
+ * Etapa 5 da pipeline: o Cohere Rerank reavalia os candidatos da busca híbrida
  * lendo a pergunta e cada trecho juntos, e só os melhores seguem para o prompt.
  */
 export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, onChangeTopN, onSearchAgain, busy }) => {
@@ -88,7 +88,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
   return (
     <div className="space-y-5">
       <StageSection
-        step="4.1"
+        step="5.1"
         title="Reranking com Cohere"
         description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. O reranker é um cross-encoder: lê a pergunta e cada candidato juntos e dá uma nota de relevância de 0 a 1, bem mais precisa. Ele reavalia os 10 candidatos da fusão e só os melhores viram contexto do modelo."
       >
@@ -113,7 +113,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
       </StageSection>
 
       <StageSection
-        step="4.2"
+        step="5.2"
         title="Antes e depois do reranking"
         description={result ? <>Pergunta: “{result.query}” · perfil {result.accessProfile}</> : 'Faça uma busca na etapa Busca híbrida ou abra uma consulta do histórico.'}
         aside={
@@ -241,7 +241,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
 
       {result && kept.length > 0 && (
         <StageSection
-          step="4.3"
+          step="5.3"
           title={`Os ${kept.length} trechos que vão para o prompt`}
           description="É este texto, com a fonte de cada trecho, que o modelo recebe como contexto para responder. No chat, um trecho com nota abaixo de 0,1 também fica de fora: é o guardrail de relevância."
         >
