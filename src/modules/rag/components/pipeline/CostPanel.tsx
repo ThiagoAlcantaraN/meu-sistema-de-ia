@@ -114,22 +114,25 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
             </button>
           </h2>
           {data && (
-            <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px]">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: WITH_COLOR }} aria-hidden="true" />
-                <span className="text-slate-600">Com roteamento</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
-                  {money(total, 'USD')} · {money(total * rate, 'BRL')}
-                </span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm" style={{ background: WITHOUT_COLOR }} aria-hidden="true" />
-                <span className="text-slate-600">Sem roteamento</span>
-                <span className="font-mono font-semibold tabular-nums text-slate-900">
-                  {money(baselineTotal, 'USD')} · {money(baselineTotal * rate, 'BRL')}
-                </span>
-              </span>
-              {saving > 0 && <span className="font-medium text-emerald-700">{Math.round(saving * 100)}% mais barato com roteamento</span>}
+            <div className="mt-2 inline-grid grid-cols-[auto_auto_auto] items-center gap-x-3 gap-y-1 text-[11px] sm:grid-cols-[auto_auto_auto_auto]">
+              {[
+                { label: 'Com roteamento', usd: total, color: WITH_COLOR, note: saving > 0 ? `${Math.round(saving * 100)}% mais barato com roteamento` : '' },
+                { label: 'Sem roteamento', usd: baselineTotal, color: WITHOUT_COLOR, note: '' },
+              ].map((row) => (
+                <React.Fragment key={row.label}>
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600">
+                    <span className="h-2.5 w-2.5 rounded-sm" style={{ background: row.color }} aria-hidden="true" />
+                    {row.label}
+                  </span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{money(row.usd, 'USD')}</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{money(row.usd * rate, 'BRL')}</span>
+                  {row.note ? (
+                    <span className="col-span-3 whitespace-nowrap font-medium text-emerald-700 sm:col-span-1">{row.note}</span>
+                  ) : (
+                    <span className="hidden sm:block" aria-hidden="true" />
+                  )}
+                </React.Fragment>
+              ))}
             </div>
           )}
           {open && (
