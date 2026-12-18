@@ -89,8 +89,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'MCP',
       subtitle: 'Model Context Protocol',
       description:
-        'Padronização de conectores e ferramentas corporativas com JSON Schema, execução controlada em tempo real e validação de permissões por perfil.',
-      meta: `${mcpToolCount} ferramentas · JSON-RPC 2.0`,
+        'Duas APIs públicas reais (CEP e cotação do dólar) da API pura à tool do agente e ao servidor MCP que qualquer agente pode conectar.',
+      meta: `${mcpToolCount} APIs reais · servidor MCP em /mcp`,
       icon: Network,
     },
     {

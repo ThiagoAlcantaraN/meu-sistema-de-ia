@@ -11,7 +11,7 @@ import { Sidebar } from './layout/Sidebar';
 import { TaskManagementView } from '../modules/task-management/TaskManagementView';
 import { SAMPLE_DOCUMENTS } from '../modules/rag/data/sampleDocuments';
 import { FINE_TUNING_SAMPLES } from '../modules/fine-tuning/fineTuningSamples';
-import { MCP_TOOLS } from '../modules/mcp/mcpTools';
+import { MCP_APIS } from '../modules/mcp/mcpCatalog';
 import { fetchServerHealth, queryAgentConnector } from '../modules/rag/engine/agentConnector';
 import { generateChunks, normalizeToMarkdown } from '../modules/rag/engine/chunkingEngine';
 import { buildSimulatedDocumentFromTopic, detectHomeIntent, formatPipelineReceipt } from '../modules/agent-tai/homeWorkflowEngine';
@@ -591,7 +591,7 @@ export default function App() {
             <HomeView
               documentCount={documents.length}
               chunkCount={activeChunks.length}
-              mcpToolCount={MCP_TOOLS.length}
+              mcpToolCount={MCP_APIS.length}
               fineTuningSampleCount={FINE_TUNING_SAMPLES.length}
               auditEventCount={auditLogs.length}
               userProfile={userProfile}
@@ -631,10 +631,7 @@ export default function App() {
           )}
 
           {activeView === 'mcp' && (
-            <McpModuleView
-              userProfile={userProfile}
-              onBackHome={() => setActiveView('home')}
-            />
+            <McpModuleView onBackHome={() => setActiveView('home')} />
           )}
 
           {activeView === 'fine-tuning' && (

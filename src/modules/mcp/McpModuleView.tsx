@@ -1,284 +1,547 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Lock, Play, Terminal } from 'lucide-react';
-import { MCP_TOOLS, type McpToolSpec } from './mcpTools';
-import { isChunkAuthorized } from '../../shared/rbac/accessControl';
-import type { AccessProfile } from '../../shared/types/domain';
+import React, { useEffect, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bot,
+  Check,
+  Copy,
+  ExternalLink,
+  Globe,
+  Loader2,
+  MapPin,
+  Play,
+  Plug,
+  Server,
+  User,
+  Wrench,
+} from 'lucide-react';
+import { MCP_APIS, type ApiId, type McpApi } from './mcpCatalog';
+import { mcpApi, type AgentStep, type ClaudeTool, type RawCall } from './mcpApi';
 
 interface McpModuleViewProps {
-  userProfile: AccessProfile;
   onBackHome: () => void;
 }
 
-export const McpModuleView: React.FC<McpModuleViewProps> = ({
-  userProfile,
-  onBackHome,
-}) => {
-  const [selectedToolName, setSelectedToolName] = useState<string>(
-    MCP_TOOLS[0].name
-  );
-  const [executionResult, setExecutionResult] = useState<{
-    allowed: boolean;
-    latencyMs: number;
-    payload: Record<string, unknown>;
-  } | null>(null);
+const API_ICONS: Record<ApiId, React.ElementType> = { cep: MapPin, dolar: Globe };
+const json = (value: unknown) => JSON.stringify(value, null, 2);
 
-  const selectedTool: McpToolSpec =
-    MCP_TOOLS.find((t) => t.name === selectedToolName) ?? MCP_TOOLS[0];
+// ---------------------------------------------------------------------------
+// Peças
+// ---------------------------------------------------------------------------
 
-  const isAuthorized = isChunkAuthorized(
-    userProfile,
-    selectedTool.requiredProfile
-  );
-
-  const handleSelectTool = (toolName: string) => {
-    setSelectedToolName(toolName);
-    setExecutionResult(null);
-  };
-
-  const handleSimulateCall = () => {
-    const simulatedLatency = Math.min(selectedTool.timeoutMs - 400, 145);
-    if (!isAuthorized) {
-      setExecutionResult({
-        allowed: false,
-        latencyMs: 18,
-        payload: {
-          jsonrpc: '2.0',
-          error: {
-            code: -32003,
-            message: `Acesso negado pela política RBAC: ferramenta "${selectedTool.name}" exige perfil "${selectedTool.requiredProfile}", mas a sessão opera como "${userProfile}".`,
-          },
-        },
-      });
-      return;
+const CodeBlock: React.FC<{ title: string; code: string; meta?: string }> = ({ title, code, meta }) => {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      /* sem permissão: o texto continua visível para copiar à mão */
     }
+  };
+  return (
+    <div className="min-w-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
+      <div className="flex items-center justify-between gap-2 border-b border-slate-700 px-3 py-1.5">
+        <span className="min-w-0 truncate text-[11px] font-medium text-slate-200">{title}</span>
+        <span className="flex shrink-0 items-center gap-2">
+          {meta && <span className="font-mono text-[10px] text-slate-400">{meta}</span>}
+          <button
+            type="button"
+            onClick={copy}
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white"
+          >
+            {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
+            {copied ? 'Copiado' : 'Copiar'}
+          </button>
+        </span>
+      </div>
+      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[10px] leading-relaxed text-slate-100">{code}</pre>
+    </div>
+  );
+};
 
-    setExecutionResult({
-      allowed: true,
-      latencyMs: simulatedLatency,
-      payload: {
-        jsonrpc: '2.0',
-        tool: selectedTool.name,
-        server: selectedTool.serverName,
-        result: selectedTool.sampleOutput,
-      },
-    });
+const Step: React.FC<{ n: number; icon: React.ElementType; title: string; lead: React.ReactNode; children: React.ReactNode }> = ({
+  n,
+  icon: Icon,
+  title,
+  lead,
+  children,
+}) => (
+  <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby={`mcp-step-${n}`}>
+    <div className="flex items-start gap-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-xs font-semibold text-white">
+        {n}
+      </span>
+      <div className="min-w-0">
+        <h2 id={`mcp-step-${n}`} className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+          <Icon className="h-4 w-4 text-slate-500" aria-hidden="true" />
+          {title}
+        </h2>
+        <div className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">{lead}</div>
+      </div>
+    </div>
+    <div className="mt-4 space-y-4">{children}</div>
+  </section>
+);
+
+const RunButton: React.FC<{ busy: boolean; onClick: () => void; children: React.ReactNode; disabled?: boolean }> = ({
+  busy,
+  onClick,
+  children,
+  disabled,
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={busy || disabled}
+    className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50"
+  >
+    {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+    {children}
+  </button>
+);
+
+const ErrorText: React.FC<{ text: string | null }> = ({ text }) =>
+  text ? <p className="text-[11px] text-rose-700">{text}</p> : null;
+
+// ---------------------------------------------------------------------------
+// 1. A API pura
+// ---------------------------------------------------------------------------
+
+const RawStep: React.FC<{ api: McpApi }> = ({ api }) => {
+  const [value, setValue] = useState(api.rawInput.initial);
+  const [call, setCall] = useState<RawCall | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      setCall(await mcpApi.raw(api.id, value));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
-    <div className="space-y-6">
-      {/* Cabeçalho */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 pb-4">
-        <div className="min-w-0">
-          <div className="flex items-center gap-2 text-xs text-slate-500 mb-1">
-            <button
-              type="button"
-              onClick={onBackHome}
-              className="inline-flex items-center gap-1 hover:text-slate-900 transition-colors"
-            >
-              <ArrowLeft className="h-3 w-3" />
-              Home
-            </button>
-            <span aria-hidden="true">/</span>
-            <span>MCP</span>
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
-            MCP — Model Context Protocol e Ferramentas Conectadas
-          </h1>
-        </div>
+    <Step
+      n={1}
+      icon={Globe}
+      title="A API pura"
+      lead={
+        <>
+          Do jeito que o {api.provider} entrega: uma URL que devolve JSON. Foi feita para um programador ler a documentação e
+          escrever o código; um modelo de linguagem não chama URL nenhuma sozinho.
+        </>
+      }
+    >
+      <p className="break-all rounded-md bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700 ring-1 ring-slate-200">{api.request}</p>
 
-        <div className="text-xs font-mono text-slate-600 shrink-0">
-          Perfil ativo: <strong className="text-slate-900">{userProfile}</strong>
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_3fr]">
+        <div className="min-w-0 space-y-3">
+          <div>
+            <label htmlFor={`raw-${api.id}`} className="text-[11px] font-medium text-slate-700">
+              {api.rawInput.label}
+            </label>
+            <div className="mt-1 flex gap-2">
+              <input
+                id={`raw-${api.id}`}
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && run()}
+                placeholder={api.rawInput.placeholder}
+                className="min-w-0 flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 font-mono text-xs focus:border-slate-500 focus:outline-none"
+              />
+              <RunButton busy={busy} onClick={run}>
+                Chamar a API
+              </RunButton>
+            </div>
+            <p className="mt-1 text-[10px] text-slate-500">{api.rawInput.hint}</p>
+          </div>
+          <div>
+            <p className="text-[11px] font-medium text-slate-700">O que atrapalha um agente nessa resposta</p>
+            <ul className="mt-1 space-y-1">
+              {api.gotchas.map((g) => (
+                <li key={g} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">
+                  <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
+                  {g}
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
+        <div className="min-w-0 space-y-2">
+          <ErrorText text={error} />
+          {call ? (
+            <CodeBlock
+              title={`HTTP ${call.status} · ${call.contentType.split(';')[0] || 'sem tipo'}`}
+              meta={`${call.ms} ms`}
+              code={typeof call.body === 'string' ? call.body : json(call.body)}
+            />
+          ) : (
+            <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-[11px] text-slate-500">
+              Chame a API para ver a resposta crua, ao vivo.
+            </p>
+          )}
+        </div>
+      </div>
+    </Step>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 2. A tradução para o agente (tool)
+// ---------------------------------------------------------------------------
+
+const StepLine: React.FC<{ icon: React.ElementType; who: string; tone: string; children: React.ReactNode }> = ({
+  icon: Icon,
+  who,
+  tone,
+  children,
+}) => (
+  <li className="flex gap-2.5">
+    <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${tone}`}>
+      <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+    </span>
+    <div className="min-w-0 flex-1">
+      <p className="text-[11px] font-semibold text-slate-800">{who}</p>
+      <div className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{children}</div>
+    </div>
+  </li>
+);
+
+const Payload: React.FC<{ value: unknown }> = ({ value }) => (
+  <pre className="mt-1 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 font-mono text-[10px] text-slate-700 ring-1 ring-slate-200">{json(value)}</pre>
+);
+
+const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigured: boolean }> = ({ api, tool, claudeConfigured }) => {
+  const [question, setQuestion] = useState(api.question);
+  const [result, setResult] = useState<{ steps: AgentStep[]; model: string; usage: { input: number; output: number } } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const run = async () => {
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    try {
+      setResult(await mcpApi.agent(api.toolName, question));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Step
+      n={2}
+      icon={Wrench}
+      title="A tradução para o agente: uma tool"
+      lead={
+        <>
+          O modelo não chama a API. Ele recebe uma <strong className="font-semibold text-slate-800">definição</strong> da
+          ferramenta e, quando precisa dela, responde com um pedido estruturado (<code className="font-mono">tool_use</code>)
+          com os argumentos. Quem chama a API é o código do app, num <strong className="font-semibold text-slate-800">adaptador</strong>{' '}
+          que limpa a entrada e a resposta. Definição + adaptador = a tradução.
+        </>
+      }
+    >
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-[11px] font-medium text-slate-700">a) A definição: o que o modelo lê</p>
+          <p className="text-[10px] leading-relaxed text-slate-500">
+            Vai no campo <code className="font-mono">tools</code> de cada chamada à API do Claude. A{' '}
+            <code className="font-mono">description</code> é o que faz o modelo decidir usar a tool; o{' '}
+            <code className="font-mono">input_schema</code> (JSON Schema) diz que argumentos mandar.
+          </p>
+          {tool ? (
+            <CodeBlock title="Definição enviada ao Claude (ao vivo)" code={json(tool)} />
+          ) : (
+            <p className="text-[11px] text-slate-500">Carregando a definição…</p>
+          )}
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-[11px] font-medium text-slate-700">b) O adaptador: o código que roda no app</p>
+          <p className="text-[10px] leading-relaxed text-slate-500">
+            Resolve o que atrapalhava na etapa 1. Versão resumida; o código inteiro está em{' '}
+            <code className="font-mono">server/mcp/tools.ts</code>.
+          </p>
+          <CodeBlock title={`${api.toolName}.run()`} code={api.adapter} />
         </div>
       </div>
 
-      {/* Resumo arquitetural do protocolo */}
-      <section className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
-        <h2 className="text-sm font-semibold text-slate-900">
-          01. Papel do MCP na Arquitetura
-        </h2>
-        <p className="text-xs leading-relaxed text-slate-600 max-w-4xl">
-          Enquanto o pipeline RAG recupera conhecimento documental estático ou versionado, o{' '}
-          <strong className="font-semibold text-slate-900">MCP (Model Context Protocol)</strong>{' '}
-          padroniza como o Agente invoca ferramentas corporativas em tempo real (APIs internas, bancos transacionais e filas) com esquema tipado, escopo OAuth/RBAC e limites rígidos de timeout.
-        </p>
+      <div className="rounded-lg border border-slate-200 p-4">
+        <p className="text-[11px] font-medium text-slate-700">c) Funcionando: uma conversa com o Claude usando só essa tool</p>
+        <div className="mt-2 flex flex-col gap-2 sm:flex-row">
+          <input
+            aria-label="Mensagem para o Claude"
+            value={question}
+            maxLength={300}
+            onChange={(e) => setQuestion(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && run()}
+            className="min-w-0 flex-1 rounded-md border border-slate-300 px-2.5 py-1.5 text-xs focus:border-slate-500 focus:outline-none"
+          />
+          <RunButton busy={busy} onClick={run} disabled={!claudeConfigured || !question.trim()}>
+            Perguntar ao Claude
+          </RunButton>
+        </div>
+        {!claudeConfigured && <p className="mt-1 text-[10px] text-amber-700">ANTHROPIC_API_KEY não configurada no servidor.</p>}
+        <ErrorText text={error} />
+        {result && (
+          <ol className="mt-4 space-y-3">
+            <StepLine icon={User} who="Pessoa" tone="bg-slate-100 text-slate-700">
+              “{question}”
+            </StepLine>
+            {result.steps.map((step, i) =>
+              step.kind === 'tool_use' ? (
+                <StepLine key={i} icon={Bot} who="Claude pede a tool (tool_use)" tone="bg-violet-100 text-violet-700">
+                  Não responde ainda: devolve o nome <code className="font-mono">{step.name}</code> e os argumentos que tirou da
+                  frase.
+                  <Payload value={step.input} />
+                </StepLine>
+              ) : step.kind === 'tool_result' ? (
+                <StepLine key={i} icon={Wrench} who={`O app roda o adaptador e devolve (tool_result) · ${step.ms} ms`} tone="bg-amber-100 text-amber-700">
+                  Chamou a API, limpou a resposta e mandou isto de volta ao Claude{step.isError ? ', marcado como erro' : ''}:
+                  <Payload value={step.content} />
+                </StepLine>
+              ) : (
+                <StepLine key={i} icon={Bot} who="Claude responde" tone="bg-blue-100 text-blue-700">
+                  <span className="text-xs text-slate-900">{step.text.replace(/\*\*/g, '')}</span>
+                </StepLine>
+              )
+            )}
+            <li className="pl-8 text-[10px] text-slate-400">
+              {result.model} · {result.usage.input} tokens de entrada, {result.usage.output} de saída, somando as chamadas
+            </li>
+          </ol>
+        )}
+      </div>
 
-        <div className="grid grid-cols-1 gap-4 pt-2 border-t border-slate-200 md:grid-cols-3 text-xs">
-          <div>
-            <div className="font-medium text-slate-500 mb-1">Contrato Padronizado</div>
-            <div className="text-slate-800">
-              JSON-RPC 2.0 com descoberta dinâmica de ferramentas e validação de schema antes da execução.
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+        Essa tradução vive <strong className="font-semibold">dentro deste app</strong>. Outro agente (outro sistema, o Claude
+        Desktop, o Cursor, o agente de um parceiro) não enxerga nada disso: para usar a mesma API, teria que copiar a definição e o
+        adaptador para dentro dele, e manter as cópias iguais.
+      </p>
+    </Step>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// 3. O servidor MCP
+// ---------------------------------------------------------------------------
+
+type Exchange = { request: Record<string, unknown>; status: number; ms: number; response: unknown };
+
+const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
+  const [list, setList] = useState<Exchange | null>(null);
+  const [call, setCall] = useState<Exchange | null>(null);
+  const [busy, setBusy] = useState<'list' | 'call' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const endpoint = `${window.location.origin}/mcp`;
+  const command = `claude mcp add --transport http meu-sistema-de-ia ${endpoint}`;
+
+  const send = async (which: 'list' | 'call') => {
+    const request =
+      which === 'list'
+        ? { jsonrpc: '2.0', id: 1, method: 'tools/list' }
+        : { jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: api.toolName, arguments: api.sampleArguments } };
+    setBusy(which);
+    setError(null);
+    try {
+      const res = await mcpApi.rpc(request);
+      const exchange = { request, status: res.status, ms: res.ms, response: res.body };
+      if (which === 'list') setList(exchange);
+      else setCall(exchange);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const ExchangeView: React.FC<{ value: Exchange | null; empty: string }> = ({ value, empty }) =>
+    value ? (
+      <div className="grid grid-cols-1 gap-2 lg:grid-cols-2">
+        <CodeBlock title="O agente manda" code={json(value.request)} meta="POST /mcp" />
+        <CodeBlock title="O servidor MCP responde" code={json(value.response)} meta={`HTTP ${value.status} · ${value.ms} ms`} />
+      </div>
+    ) : (
+      <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">{empty}</p>
+    );
+
+  return (
+    <Step
+      n={3}
+      icon={Server}
+      title="O servidor MCP: a tradução publicada para qualquer agente"
+      lead={
+        <>
+          A mesma definição e o mesmo adaptador da etapa 2, agora atrás de um servidor que fala o{' '}
+          <strong className="font-semibold text-slate-800">Model Context Protocol</strong>, no endereço{' '}
+          <code className="break-all font-mono text-slate-800">{endpoint}</code>. O protocolo é JSON-RPC 2.0 por HTTP: o agente
+          pergunta o que existe (<code className="font-mono">tools/list</code>) e pede para rodar (
+          <code className="font-mono">tools/call</code>). Quem conecta não escreve tradução nenhuma.
+        </>
+      }
+    >
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RunButton busy={busy === 'list'} onClick={() => send('list')}>
+            tools/list
+          </RunButton>
+          <span className="text-[11px] text-slate-500">
+            O catálogo: é assim que um agente descobre as tools. Repare que o schema se chama{' '}
+            <code className="font-mono">inputSchema</code> aqui e <code className="font-mono">input_schema</code> na API do Claude:
+            o cliente MCP de cada agente converte para o formato do seu modelo.
+          </span>
+        </div>
+        <ExchangeView value={list} empty="Peça o catálogo ao servidor MCP, ao vivo." />
+      </div>
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <RunButton busy={busy === 'call'} onClick={() => send('call')}>
+            tools/call · {api.toolName}
+          </RunButton>
+          <span className="text-[11px] text-slate-500">
+            O agente pede para rodar a tool; o servidor roda o adaptador e devolve o resultado em{' '}
+            <code className="font-mono">content</code> (texto para o modelo) e <code className="font-mono">structuredContent</code>{' '}
+            (JSON).
+          </span>
+        </div>
+        <ExchangeView value={call} empty="Rode a tool pelo protocolo, ao vivo." />
+      </div>
+      <ErrorText text={error} />
+
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <div className="min-w-0 space-y-1.5">
+          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
+            <Plug className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
+            Como outro agente conecta
+          </p>
+          <CodeBlock title="Claude Code (terminal)" code={command} />
+          <p className="text-[10px] leading-relaxed text-slate-500">
+            No Claude (site ou app), em Conectores, adicionando um conector personalizado com a URL{' '}
+            <code className="break-all font-mono">{endpoint}</code>. Qualquer outro cliente MCP usa a mesma URL.
+          </p>
+        </div>
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-[11px] font-medium text-slate-700">Sem MCP × com MCP</p>
+          <div className="grid grid-cols-2 gap-2 text-[11px] leading-relaxed">
+            <div className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
+              <p className="font-semibold text-slate-800">Tool dentro do app</p>
+              <p className="mt-1 text-slate-600">Cada agente tem a sua cópia da tradução. 3 agentes × 2 APIs = 6 traduções para manter.</p>
             </div>
-          </div>
-          <div>
-            <div className="font-medium text-slate-500 mb-1">Isolamento de Credenciais</div>
-            <div className="text-slate-800">
-              O modelo recebe apenas o resultado estruturado; tokens e strings de conexão permanecem no servidor MCP.
-            </div>
-          </div>
-          <div>
-            <div className="font-medium text-slate-500 mb-1">Governança de Escrita</div>
-            <div className="text-slate-800">
-              Ferramentas de escrita exigem escopo elevado e confirmação explícita fora do fluxo autônomo.
+            <div className="rounded-lg bg-emerald-50 p-3 ring-1 ring-emerald-200">
+              <p className="font-semibold text-emerald-900">Servidor MCP</p>
+              <p className="mt-1 text-emerald-900/80">
+                Uma tradução por API, num lugar só. Mudou a API? Corrige no servidor e todos os agentes recebem.
+              </p>
             </div>
           </div>
         </div>
-      </section>
+      </div>
+    </Step>
+  );
+};
 
-      {/* Catálogo e Simulador Interativo de Chamada MCP */}
-      <div className="grid grid-cols-1 gap-6 xl:grid-cols-12 items-start">
-        {/* Lista de ferramentas */}
-        <section className="xl:col-span-5 rounded-lg border border-slate-200 bg-white overflow-hidden">
-          <div className="border-b border-slate-200 bg-slate-50/70 px-4 py-3">
-            <h2 className="text-sm font-semibold text-slate-900">
-              02. Catálogo de Ferramentas MCP ({MCP_TOOLS.length})
-            </h2>
-            <p className="text-xs text-slate-500">
-              Selecione uma ferramenta para inspecionar contrato e testar permissão RBAC.
-            </p>
-          </div>
+// ---------------------------------------------------------------------------
+// Tela
+// ---------------------------------------------------------------------------
 
-          <div className="divide-y divide-slate-200">
-            {MCP_TOOLS.map((tool) => {
-              const selected = tool.name === selectedTool.name;
-              const allowed = isChunkAuthorized(userProfile, tool.requiredProfile);
+export const McpModuleView: React.FC<McpModuleViewProps> = ({ onBackHome }) => {
+  const [apiId, setApiId] = useState<ApiId>('cep');
+  const [tools, setTools] = useState<ClaudeTool[]>([]);
+  const [claudeConfigured, setClaudeConfigured] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const api = MCP_APIS.find((a) => a.id === apiId) ?? MCP_APIS[0];
+
+  useEffect(() => {
+    mcpApi
+      .tools()
+      .then((r) => {
+        setTools(r.claudeTools);
+        setClaudeConfigured(r.claudeConfigured);
+      })
+      .catch((e: Error) => setLoadError(e.message));
+  }, []);
+
+  return (
+    <div className="space-y-6">
+      <div className="border-b border-slate-200 pb-4">
+        <div className="mb-1 flex items-center gap-2 text-xs text-slate-500">
+          <button type="button" onClick={onBackHome} className="inline-flex items-center gap-1 transition-colors hover:text-slate-900">
+            <ArrowLeft className="h-3 w-3" />
+            Home
+          </button>
+          <span aria-hidden="true">/</span>
+          <span>MCP</span>
+        </div>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">MCP: de uma API a uma ferramenta para qualquer agente</h1>
+        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
+          Duas APIs públicas de verdade, cada uma em três camadas: a API pura, a tradução que deixa um agente usá-la (uma tool) e o
+          servidor MCP que publica essa tradução para qualquer agente. Tudo abaixo roda ao vivo.
+        </p>
+        <ErrorText text={loadError} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <nav aria-label="APIs" className="lg:sticky lg:top-28 lg:self-start">
+          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">APIs</p>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
+            {MCP_APIS.map((a) => {
+              const Icon = API_ICONS[a.id];
+              const active = a.id === apiId;
               return (
-                <button
-                  key={tool.name}
-                  type="button"
-                  onClick={() => handleSelectTool(tool.name)}
-                  className={`w-full p-4 text-left transition-colors ${
-                    selected ? 'bg-slate-900 text-white' : 'hover:bg-slate-50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2 mb-1">
-                    <span className="font-mono text-xs font-semibold truncate">
-                      {tool.name}
-                    </span>
-                    <span
-                      className={`font-mono text-[11px] shrink-0 ${
-                        selected
-                          ? 'text-slate-300'
-                          : allowed
-                            ? 'text-emerald-700'
-                            : 'text-amber-700'
-                      }`}
-                    >
-                      {allowed ? 'Autorizada' : 'Restrita'}
-                    </span>
-                  </div>
-                  <p
-                    className={`text-xs leading-relaxed ${
-                      selected ? 'text-slate-300' : 'text-slate-600'
+                <li key={a.id}>
+                  <button
+                    type="button"
+                    onClick={() => setApiId(a.id)}
+                    aria-current={active ? 'true' : undefined}
+                    className={`w-full rounded-xl border p-3 text-left transition-colors ${
+                      active ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-white hover:border-slate-400'
                     }`}
                   >
-                    {tool.description}
-                  </p>
-                  <div
-                    className={`mt-2 flex flex-wrap items-center gap-1.5 font-mono text-[11px] tabular-nums ${
-                      selected ? 'text-slate-400' : 'text-slate-500'
-                    }`}
-                  >
-                    <span>{tool.serverName}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{tool.mode}</span>
-                    <span aria-hidden="true">·</span>
-                    <span>{tool.requiredProfile}</span>
-                  </div>
-                </button>
+                    <span className="flex items-center gap-2 text-sm font-semibold">
+                      <Icon className="h-4 w-4" aria-hidden="true" />
+                      {a.name}
+                    </span>
+                    <span className={`mt-0.5 block text-[11px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>{a.provider}</span>
+                    <span className={`mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>
+                      <Wrench className="h-3 w-3" aria-hidden="true" />
+                      {a.toolName}
+                    </span>
+                  </button>
+                </li>
               );
             })}
+          </ul>
+          <a
+            href={api.docsUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="mt-3 inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+          >
+            Documentação do {api.provider.split(' (')[0]} <ExternalLink className="h-3 w-3" />
+          </a>
+          <div className="mt-4 hidden items-center gap-1 text-[10px] text-slate-400 lg:flex">
+            API pura <ArrowRight className="h-3 w-3" /> tool <ArrowRight className="h-3 w-3" /> servidor MCP
           </div>
-        </section>
+        </nav>
 
-        {/* Inspetor & Executor */}
-        <section className="xl:col-span-7 rounded-lg border border-slate-200 bg-white overflow-hidden">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-b border-slate-200 bg-slate-50/70 px-4 py-3">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900 font-mono">
-                {selectedTool.name}
-              </h2>
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-500 font-mono tabular-nums">
-                <span>Timeout {selectedTool.timeoutMs} ms</span>
-                <span aria-hidden="true">·</span>
-                <span>Rate limit {selectedTool.rateLimit}</span>
-                <span aria-hidden="true">·</span>
-                <span>Exige {selectedTool.requiredProfile}</span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleSimulateCall}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-xs font-medium text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
-            >
-              {isAuthorized ? (
-                <Play className="h-3.5 w-3.5" />
-              ) : (
-                <Lock className="h-3.5 w-3.5" />
-              )}
-              Simular Chamada MCP
-            </button>
-          </div>
-
-          <div className="p-5 space-y-5">
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <div>
-                <div className="text-xs font-medium text-slate-700 mb-1.5">
-                  Schema de Entrada (JSON Schema)
-                </div>
-                <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-700">
-                  {JSON.stringify(selectedTool.inputSchema, null, 2)}
-                </pre>
-              </div>
-              <div>
-                <div className="text-xs font-medium text-slate-700 mb-1.5">
-                  Argumentos Enviados pelo Agente
-                </div>
-                <pre className="overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-700">
-                  {JSON.stringify(selectedTool.sampleInput, null, 2)}
-                </pre>
-              </div>
-            </div>
-
-            <div className="border-t border-slate-200 pt-4">
-              <div className="flex items-center justify-between mb-2">
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700">
-                  <Terminal className="h-3.5 w-3.5 text-slate-400" />
-                  Resposta do Servidor MCP
-                </span>
-                {executionResult && (
-                  <span
-                    className={`font-mono text-xs tabular-nums ${
-                      executionResult.allowed
-                        ? 'text-emerald-700'
-                        : 'text-red-700'
-                    }`}
-                  >
-                    {executionResult.allowed ? '200 OK' : '403 RBAC_DENIED'} ·{' '}
-                    {executionResult.latencyMs} ms
-                  </span>
-                )}
-              </div>
-
-              {executionResult ? (
-                <pre
-                  className={`overflow-x-auto rounded-md border p-3.5 font-mono text-[11px] leading-relaxed ${
-                    executionResult.allowed
-                      ? 'border-slate-200 bg-slate-900 text-slate-100'
-                      : 'border-red-200 bg-red-50 text-red-900'
-                  }`}
-                >
-                  {JSON.stringify(executionResult.payload, null, 2)}
-                </pre>
-              ) : (
-                <div className="rounded-md border border-dashed border-slate-300 bg-slate-50 p-6 text-center text-xs text-slate-500">
-                  Clique em <strong>Simular Chamada MCP</strong> para observar o retorno estruturado ou a validação de permissão para o perfil{' '}
-                  <strong>{userProfile}</strong>.
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
+        <div className="min-w-0 space-y-5" key={api.id}>
+          <p className="text-xs text-slate-600">
+            <strong className="font-semibold text-slate-900">{api.name}</strong> · {api.summary}
+          </p>
+          <RawStep api={api} />
+          <ToolStep api={api} tool={tools.find((t) => t.name === api.toolName) ?? null} claudeConfigured={claudeConfigured} />
+          <McpStep api={api} />
+        </div>
       </div>
     </div>
   );

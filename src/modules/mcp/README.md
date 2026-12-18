@@ -1,10 +1,23 @@
 # MCP — Model Context Protocol
 
-**O que demonstra:** como expor ferramentas corporativas a um agente de IA de forma controlada. Cada ferramenta tem contrato de entrada em JSON Schema, modo (`read-only` ou `controlled-write`), perfil RBAC mínimo, timeout e rate limit.
+**O que demonstra:** como uma API vira uma ferramenta que um agente de IA usa, em três camadas, com duas APIs públicas reais:
+o ViaCEP (consulta de CEP) e a PTAX do Banco Central (cotação do dólar).
+
+1. **A API pura:** a URL e a resposta crua, com o que atrapalharia um agente.
+2. **A tradução em tool:** a definição que vai para o Claude (nome, descrição e JSON Schema) e o adaptador que chama a API
+   e limpa a resposta. A tela roda uma conversa real com o Claude e mostra o `tool_use` e o `tool_result`.
+3. **O servidor MCP:** as mesmas tools publicadas em `/mcp` (JSON-RPC 2.0 por HTTP), para qualquer agente conectar.
 
 | Arquivo | Papel |
 | --- | --- |
-| `McpModuleView.tsx` | Catálogo de ferramentas, inspeção do contrato e simulação de chamada com checagem de permissão. |
-| `mcpTools.ts` | Catálogo das ferramentas (servidores `mcp-pix-core`, `mcp-billing-audit`, `mcp-security-ops`) com exemplos de entrada e saída. |
+| `McpModuleView.tsx` | A tela: lista de APIs e as três etapas, tudo chamado ao vivo. |
+| `mcpCatalog.ts` | Texto de cada API: o que atrapalha na resposta crua, o adaptador resumido e os exemplos. |
+| `mcpApi.ts` | Chamadas ao backend e ao servidor MCP. |
+| `server/mcp/apis.ts` | As chamadas cruas às APIs. |
+| `server/mcp/tools.ts` | As tools: definição e adaptador, usadas pelo agente do app e pelo servidor MCP. |
+| `server/mcp/server.ts` | O servidor MCP escrito à mão, sem SDK: `initialize`, `ping`, `tools/list` e `tools/call`. |
+| `server/routes/mcp.ts` | `POST /mcp` e as rotas da tela (`/api/mcp/*`). |
 
-**Real vs. simulado:** **simulado.** As chamadas devolvem respostas de exemplo, sem conexão com sistemas externos. A checagem de permissão é real e usa a mesma regra RBAC do RAG.
+**Real vs. simulado:** **real.** As APIs, o Claude e o servidor MCP respondem de verdade.
+
+**Conectar outro agente:** `claude mcp add --transport http meu-sistema-de-ia https://meu-sistema-de-ia.azurewebsites.net/mcp`

@@ -1,7 +1,8 @@
 /**
  * Ponto de entrada do servidor Express (porta 3000 por padrão).
  *
- * - /api/*: rotas do backend (health, chat do agente com Claude e a pipeline de RAG).
+ * - /api/*: rotas do backend (health, chat do agente com Claude, pipeline de RAG e a tela de MCP).
+ * - /mcp: o servidor MCP (JSON-RPC por HTTP), para qualquer agente usar as tools.
  * - Desenvolvimento: monta o Vite como middleware (hot reload do front-end).
  * - Produção: serve o build estático de dist/ com fallback de SPA.
  */
@@ -12,6 +13,7 @@ import { config } from './config';
 import { runMigrations } from './db/migrate';
 import { agentChatRouter } from './routes/agentChat';
 import { healthRouter } from './routes/health';
+import { mcpApiRouter, mcpRouter } from './routes/mcp';
 import { ragRouter } from './routes/rag';
 
 async function startServer() {
@@ -32,6 +34,9 @@ async function startServer() {
   app.use('/api', healthRouter);
   app.use('/api', agentChatRouter);
   app.use('/api', ragRouter);
+  app.use('/api', mcpApiRouter);
+  // O servidor MCP fica em /mcp, fora de /api: é o endereço que outros agentes configuram.
+  app.use(mcpRouter);
 
   if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');
