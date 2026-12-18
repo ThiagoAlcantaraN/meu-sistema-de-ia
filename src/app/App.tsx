@@ -17,6 +17,7 @@ import { fetchServerHealth, queryAgentConnector } from '../modules/rag/engine/ag
 import { generateChunks, normalizeToMarkdown } from '../modules/rag/engine/chunkingEngine';
 import { buildSimulatedDocumentFromTopic, detectHomeIntent, formatPipelineReceipt } from '../modules/agent-tai/homeWorkflowEngine';
 import { retrieveRelevantChunks } from '../modules/rag/engine/retrievalEngine';
+import { ragApi } from '../modules/rag/api/ragApi';
 import type {
   AccessProfile,
   AgentVisualState,
@@ -495,7 +496,7 @@ export default function App() {
     title: string;
     fileName: string;
     sourceType: DocumentSourceType;
-    rawContent: string;
+    file: File;
   }) => {
     const userItem: HomeConversationItem = {
       id: `home-u-${Date.now()}`,
@@ -508,12 +509,32 @@ export default function App() {
     setHomeItems((prev) => [...prev, userItem]);
     setAgentVisualState('processing');
 
-    await new Promise((resolve) => setTimeout(resolve, 350));
+    // Um PDF não pode ser lido como texto no navegador: o servidor extrai o texto de cada página.
+    let rawContent: string;
+    try {
+      rawContent =
+        input.sourceType === 'pdf' ? (await ragApi.extractPdf(input.file)).text : await input.file.text();
+      if (!rawContent.trim()) throw new Error('O arquivo está vazio.');
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : 'Não consegui ler o arquivo.';
+      setHomeItems((prev) => [
+        ...prev,
+        {
+          id: `home-a-${Date.now()}`,
+          role: 'assistant',
+          content: `Não consegui usar o arquivo **${input.fileName}**: ${reason}`,
+          timestamp: new Date().toISOString(),
+          userProfile,
+        },
+      ]);
+      setAgentVisualState('idle');
+      return;
+    }
 
     const newId = `doc-file-${Date.now()}`;
     const uploadedAt = new Date().toISOString();
     const markdownContent = normalizeToMarkdown(
-      input.rawContent,
+      rawContent,
       input.title,
       input.sourceType
     );
@@ -523,9 +544,9 @@ export default function App() {
       title: input.title,
       fileName: input.fileName,
       sourceType: input.sourceType,
-      sizeBytes: new Blob([input.rawContent]).size,
+      sizeBytes: new Blob([rawContent]).size,
       uploadedAt,
-      rawContent: input.rawContent,
+      rawContent: rawContent,
       markdownContent,
       suggestedQuestions: [
         `Resuma os principais pontos do arquivo "${input.fileName}".`,

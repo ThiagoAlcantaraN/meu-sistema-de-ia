@@ -933,6 +933,7 @@ export const USER_STORIES: UserStory[] = [
       'O seletor de arquivos lista PDFs junto com .md, .txt, .csv e .json',
       'O servidor extrai o texto de cada página com o unpdf e a ingestão segue como texto (Markdown, chunks, embeddings), gravada com source_type pdf',
       'Arquivo que não é PDF, PDF acima de 5 MB, texto acima de 200 KB e PDF escaneado sem texto recebem uma mensagem clara',
+      'A TAI também aceita PDF no anexo, com o texto extraído pelo mesmo endpoint, e responde com o motivo quando o arquivo não serve',
     ],
     status: 'done',
     priority: 'Should',

@@ -40,12 +40,8 @@ interface OwlAssistantProps {
   claudeConfigured: boolean;
   items: HomeConversationItem[];
   onSendPrompt: (message: string) => Promise<void>;
-  onAttachFile: (input: {
-    title: string;
-    fileName: string;
-    sourceType: DocumentSourceType;
-    rawContent: string;
-  }) => Promise<void>;
+  /** O App lê o arquivo: texto direto no navegador, PDF pelo servidor. */
+  onAttachFile: (input: { title: string; fileName: string; sourceType: DocumentSourceType; file: File }) => Promise<void>;
   onNavigate: (view: AppView) => void;
   onResetConversation: () => void;
 }
@@ -77,7 +73,7 @@ function sourceTypeOf(fileName: string): DocumentSourceType {
   if (ext === 'md' || ext === 'markdown') return 'md';
   if (ext === 'csv') return 'csv';
   if (ext === 'json') return 'json';
-  if (ext === 'pdf') return 'pdf-simulado';
+  if (ext === 'pdf') return 'pdf';
   return 'txt';
 }
 
@@ -221,7 +217,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
       title: file.name.replace(/\.[^.]+$/, ''),
       fileName: file.name,
       sourceType: sourceTypeOf(file.name),
-      rawContent: await file.text(),
+      file,
     });
   };
 
@@ -412,7 +408,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".md,.markdown,.txt,.csv,.json"
+              accept=".pdf,application/pdf,.md,.markdown,.txt,.csv,.json"
               onChange={handleFileChange}
               className="hidden"
             />
