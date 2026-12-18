@@ -130,7 +130,7 @@ export interface CostSummary {
     baselineOutputTokens: number;
     baselineUsd: number;
   }[];
-  exchange: { rate: number; source: string; quotedAt: string | null; live: boolean };
+  exchange: { rate: number; source: string; quotedAt: string | null; live: boolean; detail?: string };
   prices: { model: string; provider: string; unit: string; price: number }[];
   modelPrices: Record<
     string,

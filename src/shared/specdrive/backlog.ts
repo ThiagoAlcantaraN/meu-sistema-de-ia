@@ -802,7 +802,7 @@ export const USER_STORIES: UserStory[] = [
       'Cada operação (indexar, buscar, perguntar, caso de eval) grava o custo em rag.usage_operations',
       'O bloco lista modelo, para que serve, uso, US$ e R$, com o total',
       'Ao lado, o custo estimado sem roteamento (Claude Opus com os documentos inteiros no prompt) e a economia',
-      'A conversão usa a cotação do dia (AwesomeAPI) e o bloco atualiza a cada etapa rodada',
+      'A conversão usa a cotação PTAX do Banco Central (AwesomeAPI de reserva) e o bloco atualiza a cada etapa rodada',
       'O bloco expande e recolhe; recolhido, mostra os totais com e sem roteamento',
       'Clicar num modelo abre o preço base dele, a conta quantidade × preço e de onde vem cada número',
     ],

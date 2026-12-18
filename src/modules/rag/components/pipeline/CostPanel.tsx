@@ -162,9 +162,9 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
             ))}
           </div>
           {data && (
-            <p className={`text-[10px] ${data.exchange.live ? 'text-slate-500' : 'text-amber-700'}`}>
+            <p className={`text-[10px] ${data.exchange.live ? 'text-slate-500' : 'text-amber-700'}`} title={data.exchange.detail}>
               US$ 1 = {money(rate, 'BRL')} · {data.exchange.source}
-              {data.exchange.quotedAt && `, ${new Date(data.exchange.quotedAt.replace(' ', 'T')).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`}
+              {data.exchange.quotedAt && `, ${new Date(data.exchange.quotedAt).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}`}
             </p>
           )}
         </div>
