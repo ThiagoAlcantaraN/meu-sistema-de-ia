@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { ArchitectureGovernanceView } from '../modules/architecture-specdrive/ArchitectureGovernanceView';
 import { FineTuningModuleView } from '../modules/fine-tuning/FineTuningModuleView';
+import { SkillsModuleView } from '../modules/skills/SkillsModuleView';
 import { OwlAssistant } from '../modules/agent-tai/OwlAssistant';
 import { HomeView } from '../modules/home/HomeView';
 import { McpModuleView } from '../modules/mcp/McpModuleView';
@@ -637,6 +638,8 @@ export default function App() {
           {activeView === 'fine-tuning' && (
             <FineTuningModuleView onBackHome={() => setActiveView('home')} />
           )}
+
+          {activeView === 'skills' && <SkillsModuleView onBackHome={() => setActiveView('home')} />}
 
           {activeView === 'architecture' && (
             <ArchitectureGovernanceView

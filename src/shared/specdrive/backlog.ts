@@ -818,6 +818,30 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-17',
   },
 
+  {
+    id: 'US-35',
+    featureId: 'FT-03.3',
+    title: 'Tela de Skills usadas no desenvolvimento',
+    asA: 'avaliador técnico',
+    iWant: 'ver quais Skills do Claude Code foram usadas para construir o sistema e onde cada uma entrou',
+    soThat: 'eu entenda como a IA foi guiada além do prompt',
+    acceptanceCriteria: [
+      'Menu Skills depois de Fine-tuning',
+      'Cada Skill mostra nome, autor, onde fica instalada, o que faz e os arquivos em que entrou',
+      'Explicação de como uma Skill é montada e onde ela pode ficar (embutida, projeto ou usuário)',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 2,
+    split: {
+      me: 'Pedi um menu de Skills com a lista das que estamos usando, para crescer depois.',
+      ai: 'Levantou nas sessões quais Skills foram de fato carregadas e montou a tela.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/skills/SkillsModuleView.tsx', 'SkillsModuleView.tsx')],
+    completedAt: '2026-12-18',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

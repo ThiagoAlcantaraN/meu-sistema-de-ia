@@ -7,6 +7,7 @@ import {
   Home,
   Layers,
   Network,
+  Sparkles,
 } from 'lucide-react';
 import { ProfileAvatar } from '../../modules/profile/ProfileAvatar';
 import { ACCESS_PROFILES } from '../../shared/rbac/accessControl';
@@ -68,6 +69,12 @@ const NAV_ITEMS: Array<{
     label: 'Fine-tuning',
     description: 'Dataset e especialização',
     icon: Cpu,
+  },
+  {
+    id: 'skills',
+    label: 'Skills',
+    description: 'Habilidades do Claude Code',
+    icon: Sparkles,
   },
 ];
 
