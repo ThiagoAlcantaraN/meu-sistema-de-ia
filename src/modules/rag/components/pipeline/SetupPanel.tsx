@@ -1,5 +1,5 @@
 import React from 'react';
-import { CheckCircle2, CircleAlert, Database, Loader2 } from 'lucide-react';
+import { CheckCircle2, CircleAlert } from 'lucide-react';
 import type { RagStatus } from '../../api/ragApi';
 
 interface SetupPanelProps {
@@ -21,8 +21,8 @@ const Item: React.FC<{ ok: boolean; label: string; detail: string }> = ({ ok, la
 );
 
 /**
- * O que está ligado no servidor. Quando falta algo (banco ou chave), diz o que
- * configurar em vez de simular o resultado.
+ * Aviso de configuração: só aparece quando o servidor não responde ou falta o
+ * banco ou a chave da Cohere, e diz o que configurar em vez de simular o resultado.
  */
 export const SetupPanel: React.FC<SetupPanelProps> = ({ status, error }) => {
   if (error) {
@@ -32,36 +32,8 @@ export const SetupPanel: React.FC<SetupPanelProps> = ({ status, error }) => {
       </div>
     );
   }
-  if (!status) {
-    return (
-      <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-500">
-        <Loader2 className="h-4 w-4 animate-spin" />
-        Verificando o banco e as chaves no servidor…
-      </div>
-    );
-  }
-
-  const ready = status.database === 'ok' && status.cohere;
-  if (ready) {
-    return (
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-emerald-200 bg-emerald-50/60 px-4 py-2.5 font-mono text-[11px] text-emerald-900">
-        <span className="inline-flex items-center gap-1.5 font-sans font-semibold">
-          <Database className="h-3.5 w-3.5" />
-          PostgreSQL + pgvector conectado
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          {status.documents} documentos · {status.chunks} chunks
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>
-          embeddings {status.embeddingModel} ({status.embeddingDimensions} dim)
-        </span>
-        <span aria-hidden="true">·</span>
-        <span>rerank {status.rerankModel}</span>
-      </div>
-    );
-  }
+  // Carregando ou tudo ligado: nada a mostrar. O painel só aparece quando falta algo.
+  if (!status || (status.database === 'ok' && status.cohere)) return null;
 
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs">

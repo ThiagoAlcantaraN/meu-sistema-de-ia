@@ -7,7 +7,7 @@
 | `RagModuleView.tsx` | Tela do módulo: a pipeline e o chat. |
 | `api/ragApi.ts` | Cliente das rotas `/api/rag/*` (documentos, chunks, busca e evals), com os tipos das respostas. |
 | `components/RagPipelineView.tsx` | A pipeline como trilha de etapas; cada etapa mostra o que aconteceu no servidor. |
-| `components/pipeline/SetupPanel.tsx` | Mostra se o banco, a Cohere e o Claude estão configurados, e o que falta. |
+| `components/pipeline/SetupPanel.tsx` | Só aparece quando falta o banco ou a chave da Cohere (ou o servidor não responde), e diz o que configurar. |
 | `components/pipeline/IngestStage.tsx` | Etapa 1: upload ou texto colado, parse para Markdown ou JSON e gravação em `rag.documents`. |
 | `components/pipeline/ChunkingStage.tsx` | Etapa 2: chunks, overlap e o embedding de 1024 posições lido do banco, com os vizinhos calculados pelo pgvector. |
 | `components/pipeline/HybridSearchStage.tsx` | Etapa 3: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
