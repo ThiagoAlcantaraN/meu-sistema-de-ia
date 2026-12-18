@@ -12,8 +12,11 @@ export interface SkillEntry {
   /** Onde a Skill fica instalada. */
   scope: 'Embutida no Claude Code' | 'Projeto' | 'Usuário';
   summary: string;
-  /** Onde ela entrou neste projeto. */
+  /** Onde ela entrou neste projeto; vazio enquanto só estiver instalada. */
   usedFor: string[];
+  /** Repositório de origem, nas Skills de terceiros. */
+  sourceUrl?: string;
+  license?: string;
   files?: { label: string; path: string }[];
 }
 
@@ -45,6 +48,18 @@ export const SKILLS: SkillEntry[] = [
       'Método para gráficos e painéis: escolher a forma certa, cores por função com validador de daltonismo, marcas finas e acessibilidade.',
     usedFor: ['Cores e barras de comparação do bloco "Custo da pipeline" (com e sem roteamento)'],
     files: [{ label: 'CostPanel.tsx', path: 'src/modules/rag/components/pipeline/CostPanel.tsx' }],
+  },
+  {
+    name: 'arch-maps',
+    title: 'Architecture Maps',
+    origin: 'Yudi Ganeko',
+    scope: 'Projeto',
+    summary:
+      'Desenha os mapas de arquitetura de um sistema a partir de scripts Python: o LLD com todas as peças, um mapa por fluxo com setas numeradas, o HLD e o banner do README. Renderiza em PNG com o Chrome e confere cada imagem.',
+    usedFor: [],
+    sourceUrl: 'https://github.com/YudiG12/ganeko-skills/tree/main/skills/beta/arch-maps',
+    license: 'MIT',
+    files: [{ label: '.claude/skills/arch-maps', path: '.claude/skills/arch-maps/SKILL.md' }],
   },
 ];
 

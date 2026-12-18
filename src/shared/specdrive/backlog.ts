@@ -829,6 +829,7 @@ export const USER_STORIES: UserStory[] = [
       'Menu Skills depois de Fine-tuning',
       'Cada Skill mostra nome, autor, onde fica instalada, o que faz e os arquivos em que entrou',
       'Explicação de como uma Skill é montada e onde ela pode ficar (embutida, projeto ou usuário)',
+      'Skill de terceiros (arch-maps, MIT) lida antes de instalar, versionada em .claude/skills com o crédito ao autor',
     ],
     status: 'done',
     priority: 'Should',
