@@ -16,6 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
+import { recordClaudeUsage } from './usage';
 import { claudeClient } from '../ai/claudeClient';
 import { config } from '../config';
 import { normalizeText } from './textSearch';
@@ -220,6 +221,7 @@ export async function verifyFaithfulness(
       system: VERIFIER_SYSTEM,
       messages: [{ role: 'user', content: `TRECHOS:\n\n${context}\n\nRESPOSTA A VERIFICAR:\n\n${answer}` }],
     });
+    recordClaudeUsage('verification', response.model, response.usage);
     if (response.stop_reason === 'refusal' || !response.parsed_output) {
       return skipped('O verificador não devolveu um resultado válido.');
     }

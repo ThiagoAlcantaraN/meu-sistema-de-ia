@@ -43,6 +43,14 @@ Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mes
 
 As listas são `jsonb`; `jsonb_to_recordset` transforma cada uma em linhas para juntar com `rag.chunks`. O registro guarda o perfil de acesso de quem perguntou (o site não tem login) e a pergunta já com dados pessoais mascarados.
 
+## Custo da pipeline
+
+O bloco acima das etapas soma o custo real de cada chamada (`server/rag/usage.ts`):
+
+- Cohere e Anthropic informam o que cobraram em cada resposta (`meta.billed_units` e `usage`). Um medidor por operação (AsyncLocalStorage) junta essas chamadas e grava uma linha em `rag.usage_operations`.
+- Os preços de tabela ficam em `server/ai/pricing.ts`; a cotação do dólar vem da AwesomeAPI (`server/ai/exchangeRate.ts`), com cache de 10 minutos.
+- **Sem roteamento** é uma estimativa: o Claude Opus faz tudo, sem índice nem reranker, então os documentos inteiros vão para o prompt (≈ 4 caracteres por token). Indexar não custaria nada; cada busca e cada pergunta pagam a leitura da base inteira.
+
 ## Guardrails (etapa 5)
 
 Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`server/rag/guardrails.ts`):

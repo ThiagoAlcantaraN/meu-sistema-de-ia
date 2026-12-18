@@ -103,6 +103,34 @@ export interface SearchResult {
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
 }
 
+export type UsageStage = 'embed-documents' | 'embed-query' | 'rerank' | 'answer' | 'verification';
+export type UsageOperation = 'ingest' | 'search' | 'ask' | 'eval';
+
+export interface CostSummary {
+  byModel: {
+    provider: string;
+    model: string;
+    stage: UsageStage;
+    calls: number;
+    inputTokens: number;
+    outputTokens: number;
+    searchUnits: number;
+    costUsd: number;
+  }[];
+  byOperation: {
+    operation: UsageOperation;
+    operations: number;
+    costUsd: number;
+    baselineInputTokens: number;
+    baselineOutputTokens: number;
+    baselineUsd: number;
+  }[];
+  exchange: { rate: number; source: string; quotedAt: string | null; live: boolean };
+  prices: { model: string; provider: string; unit: string; price: number }[];
+  pricesCheckedAt: string;
+  baselineModel: string;
+}
+
 export interface QuerySummary {
   id: string;
   createdAt: string;
@@ -288,6 +316,7 @@ export const ragApi = {
   chunkEmbedding: (id: string) => request<ChunkEmbedding>(`/chunks/${id}/embedding`),
   search: (params: { query: string; accessProfile: AccessProfile; documentId: string | null; topN: number }) =>
     post<SearchResult>('/search', params),
+  costs: (since?: string) => request<CostSummary>(`/costs${since ? `?since=${encodeURIComponent(since)}` : ''}`),
   queries: () => request<{ queries: QuerySummary[] }>('/queries?limit=15').then((r) => r.queries),
   query: (id: string) => request<SearchResult>(`/queries/${id}`),
   ask: (params: { question: string; accessProfile: AccessProfile }) =>

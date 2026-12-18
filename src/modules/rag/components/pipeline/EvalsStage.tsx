@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, ShieldCheck, ShieldX, Trash2, XCircle } from 'lucide-react';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
@@ -331,6 +331,8 @@ const CaseVerdict: React.FC<{ result: EvalCaseResult; previous?: EvalCaseResult 
 
 interface EvalsStageProps {
   ready: boolean;
+  /** Avisa o bloco de custos a cada caso avaliado. */
+  onUsage?: () => void;
 }
 
 /**
@@ -339,7 +341,7 @@ interface EvalsStageProps {
  * a versão do código e a configuração, para comparar a release nova com a
  * anterior depois de subir um documento ou mudar qualquer parâmetro.
  */
-export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
+export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
   const confirm = useConfirm();
   const [runs, setRuns] = useState<EvalRun[]>([]);
   const [cases, setCases] = useState<EvalCase[]>([]);
@@ -377,6 +379,14 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
     const timer = window.setInterval(refresh, 1500);
     return () => window.clearInterval(timer);
   }, [running, refresh]);
+
+  // O custo cresce a cada caso avaliado: atualiza o bloco de custos junto com o progresso.
+  const onUsageRef = useRef(onUsage);
+  onUsageRef.current = onUsage;
+  const progressKey = running ? `${running.id}:${running.progress}` : 'idle';
+  useEffect(() => {
+    onUsageRef.current?.();
+  }, [progressKey]);
 
   const done = useMemo(() => runs.filter((r) => r.status === 'done' && r.metrics), [runs]);
   const candidate = done.find((r) => r.id === candidateId) ?? done[0] ?? null;

@@ -790,6 +790,31 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('ad420ed'), file('src/shared/components/ConfirmDialog.tsx', 'ConfirmDialog.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-34',
+    featureId: 'FT-03.5',
+    title: 'Custo da pipeline por modelo, com e sem roteamento',
+    asA: 'candidato em entrevista',
+    iWant: 'ver quanto cada modelo custou e quanto a pipeline custaria se um modelo grande fizesse tudo',
+    soThat: 'eu mostre o ganho de mandar cada tarefa para o modelo certo, em dólar e em reais',
+    acceptanceCriteria: [
+      'O custo vem dos tokens e buscas que a Cohere e a Anthropic informam em cada resposta',
+      'Cada operação (indexar, buscar, perguntar, caso de eval) grava o custo em rag.usage_operations',
+      'O bloco lista modelo, para que serve, uso, US$ e R$, com o total',
+      'Ao lado, o custo estimado sem roteamento (Claude Opus com os documentos inteiros no prompt) e a economia',
+      'A conversão usa a cotação do dia (AwesomeAPI) e o bloco atualiza a cada etapa rodada',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi o bloco de custos acima da pipeline, com a comparação sem roteamento e a coluna em reais.',
+      ai: 'Mediu os tokens de cada chamada com um medidor por operação, gravou o custo no banco, estimou o cenário sem roteamento e montou o bloco com a cotação do dólar.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/usage.ts', 'usage.ts'), file('src/modules/rag/components/pipeline/CostPanel.tsx', 'CostPanel.tsx')],
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

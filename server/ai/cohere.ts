@@ -3,6 +3,10 @@
  * (embed-v4.0) e o reranking (rerank). A chave nunca sai do servidor.
  */
 import { config } from '../config';
+import { recordUsage } from '../rag/usage';
+import { embedCost, rerankCost } from './pricing';
+
+type BilledUnits = { meta?: { billed_units?: { input_tokens?: number; search_units?: number } } };
 
 const BASE_URL = 'https://api.cohere.com/v2';
 /** A API aceita até 96 textos por chamada de embed. */
@@ -57,7 +61,7 @@ async function call<T>(endpoint: string, body: unknown): Promise<T> {
 export async function embedTexts(texts: string[], inputType: 'search_document' | 'search_query'): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let i = 0; i < texts.length; i += EMBED_BATCH) {
-    const data = await call<{ embeddings: { float: number[][] } }>('embed', {
+    const data = await call<{ embeddings: { float: number[][] } } & BilledUnits>('embed', {
       model: config.cohereEmbedModel,
       texts: texts.slice(i, i + EMBED_BATCH),
       input_type: inputType,
@@ -65,17 +69,33 @@ export async function embedTexts(texts: string[], inputType: 'search_document' |
       output_dimension: config.embeddingDimensions,
     });
     vectors.push(...data.embeddings.float);
+    const tokens = data.meta?.billed_units?.input_tokens ?? 0;
+    recordUsage({
+      stage: inputType === 'search_document' ? 'embed-documents' : 'embed-query',
+      provider: 'Cohere',
+      model: config.cohereEmbedModel,
+      inputTokens: tokens,
+      costUsd: embedCost(config.cohereEmbedModel, tokens),
+    });
   }
   return vectors;
 }
 
 /** Reordena os documentos pela relevância para a pergunta (cross-encoder). */
 export async function rerank(query: string, documents: string[], topN: number) {
-  const data = await call<{ results: { index: number; relevance_score: number }[] }>('rerank', {
+  const data = await call<{ results: { index: number; relevance_score: number }[] } & BilledUnits>('rerank', {
     model: config.cohereRerankModel,
     query,
     documents,
     top_n: topN,
+  });
+  const searches = data.meta?.billed_units?.search_units ?? 1;
+  recordUsage({
+    stage: 'rerank',
+    provider: 'Cohere',
+    model: config.cohereRerankModel,
+    searchUnits: searches,
+    costUsd: rerankCost(config.cohereRerankModel, searches),
   });
   return data.results.map((r) => ({ index: r.index, score: r.relevance_score }));
 }

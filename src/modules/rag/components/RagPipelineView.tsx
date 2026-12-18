@@ -14,6 +14,7 @@ import {
 import type { ParseFormat } from '../engine/documentParser';
 import { AnswerStage } from './pipeline/AnswerStage';
 import { ChunkingStage } from './pipeline/ChunkingStage';
+import { CostPanel } from './pipeline/CostPanel';
 import { EvalsStage } from './pipeline/EvalsStage';
 import { HybridSearchStage } from './pipeline/HybridSearchStage';
 import { IngestStage } from './pipeline/IngestStage';
@@ -96,6 +97,10 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
   }, [activeId]);
 
   /** Executa uma ação no servidor mostrando o que está acontecendo e o erro, se houver. */
+  // Cada operação que chama a Cohere ou o Claude atualiza o bloco de custos.
+  const [costKey, setCostKey] = useState(0);
+  const bumpCost = useCallback(() => setCostKey((k) => k + 1), []);
+
   const run = async (label: string, action: () => Promise<void>) => {
     setBusy(label);
     setError(null);
@@ -106,6 +111,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       setError((e as Error).message);
     } finally {
       setBusy(null);
+      bumpCost();
     }
   };
 
@@ -195,6 +201,8 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
 
       <SetupPanel status={status} error={statusError} />
 
+      {status?.database === 'ok' && <CostPanel refreshKey={costKey} />}
+
       <PipelineStepper stages={STAGES} activeId={stage} onSelect={setStage} />
 
       {(busy || error || notice) && (
@@ -256,9 +264,10 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             claudeReady={Boolean(status?.claude)}
             userProfile={userProfile}
             onChangeUserProfile={onChangeUserProfile}
+            onUsage={bumpCost}
           />
         ) : stage === 'evals' ? (
-          <EvalsStage ready={Boolean(ready)} />
+          <EvalsStage ready={Boolean(ready)} onUsage={bumpCost} />
         ) : (
           <RerankingStage
             result={searchResult}

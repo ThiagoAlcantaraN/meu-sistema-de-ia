@@ -21,6 +21,8 @@ interface AnswerStageProps {
   claudeReady: boolean;
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
+  /** Avisa o bloco de custos que houve chamadas pagas. */
+  onUsage?: () => void;
 }
 
 /** Perguntas prontas que acionam cada guardrail. */
@@ -105,7 +107,7 @@ const NotRun: React.FC<{ text: string }> = ({ text }) => (
  * parte), os guardrails rodam em toda pergunta real, no caminho entre a busca e
  * o usuário: o que não passa não é entregue.
  */
-export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, userProfile, onChangeUserProfile }) => {
+export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, userProfile, onChangeUserProfile, onUsage }) => {
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState<AskResult | null>(null);
   const [busy, setBusy] = useState(false);
@@ -121,6 +123,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      onUsage?.();
     }
   };
 

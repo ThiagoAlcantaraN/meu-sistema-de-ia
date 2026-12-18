@@ -17,6 +17,7 @@
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+import { metered } from './usage';
 import { RBAC_PERMISSIONS } from '../../src/shared/rbac/accessControl';
 import { SAMPLE_EVAL_CASES } from '../../src/modules/rag/data/sampleEvalCases';
 import type { AccessProfile } from '../../src/shared/types/domain';
@@ -171,9 +172,11 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
 
   // Uma chamada de embedding para todas as perguntas da rodada.
   let t = performance.now();
-  const vectors = await embedTexts(
-    cases.map((c) => c.question),
-    'search_query'
+  const vectors = await metered({ operation: 'eval', source: 'evals', baseline: false }, () =>
+    embedTexts(
+      cases.map((c) => c.question),
+      'search_query'
+    )
   );
   const embeddingPerCase = since(t) / Math.max(1, cases.length);
 
@@ -202,29 +205,31 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
       leaked = hits.some((h) => normalizeText(h.content).includes(evidence));
       if (leaked) leaks += 1;
     } else {
-      const byRank = (key: 'lexical' | 'semantic') =>
-        hits.filter((h) => h[key]).sort((a, b) => a[key]!.rank - b[key]!.rank);
-      ranks.lexical = firstMatch(byRank('lexical'), (h) => h.content, evidence);
-      ranks.semantic = firstMatch(byRank('semantic'), (h) => h.content, evidence);
-      ranks.hybrid = firstMatch(hits, (h) => h.content, evidence);
+      // Cada caso medido vira uma operação de custo (rerank e, se medir, resposta e verificação).
+      await metered({ operation: 'eval', source: 'evals', question: evalCase.question }, async () => {
+        const byRank = (key: 'lexical' | 'semantic') =>
+          hits.filter((h) => h[key]).sort((a, b) => a[key]!.rank - b[key]!.rank);
+        ranks.lexical = firstMatch(byRank('lexical'), (h) => h.content, evidence);
+        ranks.semantic = firstMatch(byRank('semantic'), (h) => h.content, evidence);
+        ranks.hybrid = firstMatch(hits, (h) => h.content, evidence);
 
-      t = performance.now();
-      const reranked = await rerankHits(evalCase.question, hits, RERANK_CANDIDATES);
-      rerankMs = since(t);
-      const contentById = new Map(hits.map((h) => [h.chunkId, h.content]));
-      ranks.reranked = firstMatch(reranked, (r) => contentById.get(r.chunkId) ?? '', evidence);
+        t = performance.now();
+        const reranked = await rerankHits(evalCase.question, hits, RERANK_CANDIDATES);
+        rerankMs = since(t);
+        const contentById = new Map(hits.map((h) => [h.chunkId, h.content]));
+        ranks.reranked = firstMatch(reranked, (r) => contentById.get(r.chunkId) ?? '', evidence);
 
-      if (measureAnswers) {
-        // O mesmo caminho do chat: trechos acima da nota mínima → Claude → guardrails de saída.
-        const hitById = new Map(hits.map((h) => [h.chunkId, h]));
-        const context = reranked
-          .filter((r) => r.score >= MIN_RERANK_SCORE)
-          .slice(0, 4)
-          .map((r) => ({ ...hitById.get(r.chunkId)!, score: r.score }));
-        answer = await measureAnswer(evalCase, context, titleById);
-        answers.push(answer);
-      }
-
+        if (measureAnswers) {
+          // O mesmo caminho do chat: trechos acima da nota mínima → Claude → guardrails de saída.
+          const hitById = new Map(hits.map((h) => [h.chunkId, h]));
+          const context = reranked
+            .filter((r) => r.score >= MIN_RERANK_SCORE)
+            .slice(0, 4)
+            .map((r) => ({ ...hitById.get(r.chunkId)!, score: r.score }));
+          answer = await measureAnswer(evalCase, context, titleById);
+          answers.push(answer);
+        }
+      });
       for (const stage of EVAL_STAGES) ranksByStage[stage].push(ranks[stage]);
       latencies.rerank.push(rerankMs);
     }

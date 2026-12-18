@@ -5,6 +5,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config';
+import { recordClaudeUsage, recordSourcesText } from '../rag/usage';
 import { claudeClient } from './claudeClient';
 import { buildPromptInput, buildSystemInstruction, type AgentChunkPayload, type ChatTurn } from './ragPrompt';
 
@@ -39,6 +40,8 @@ export async function generateGroundedAnswer(params: {
       messages: [{ role: 'user', content: buildPromptInput(params) }],
     });
 
+    recordClaudeUsage('answer', response.model, response.usage);
+    recordSourcesText(params.chunks.map((c) => c.content).join('\n'));
     if (response.stop_reason === 'refusal') throw new AnswerError('O modelo recusou responder a esta pergunta.', 422);
 
     const answer =

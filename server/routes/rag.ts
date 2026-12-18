@@ -12,6 +12,7 @@
  * GET    /api/rag/chunks/:id/embedding       vetor do chunk e os vizinhos mais próximos
  * POST   /api/rag/search                     busca híbrida + reranking
  * POST   /api/rag/ask                        pergunta ao agente: busca no banco + resposta do Claude
+ * GET    /api/rag/costs                      custo por modelo e comparação sem roteamento
  * GET    /api/rag/evals/cases                casos de avaliação (golden set)
  * POST   /api/rag/evals/cases                cadastra um caso
  * DELETE /api/rag/evals/cases/:id            remove um caso (os de exemplo ficam)
@@ -44,6 +45,9 @@ import {
   type GuardrailReport,
   type GuardrailVerdict,
 } from '../rag/guardrails';
+import { metered, usageSummary } from '../rag/usage';
+import { usdToBrl } from '../ai/exchangeRate';
+import { BASELINE_MODEL, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
 import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery } from '../rag/search';
 
 export const ragRouter = Router();
@@ -182,7 +186,7 @@ ragRouter.post('/rag/documents', writeLimit, async (req, res) => {
     if (Number(rows[0].n) >= MAX_UPLOADED_DOCUMENTS) {
       return res.status(409).json({ error: 'Limite de documentos enviados atingido. Remova algum para enviar outro.' });
     }
-    const result = await ingestDocument(input);
+    const result = await metered({ operation: 'ingest', source: 'pipeline' }, () => ingestDocument(input));
     res.status(result.created ? 201 : 200).json(result);
   } catch (error) {
     fail(res, error, 'POST /api/rag/documents');
@@ -195,7 +199,8 @@ ragRouter.post('/rag/samples', writeLimit, async (_req, res) => {
     const ids: string[] = [];
     for (const sample of SAMPLE_DOCUMENTS) {
       const sourceType = sample.sourceType === 'pdf-simulado' ? 'txt' : sample.sourceType;
-      const result = await ingestDocument({
+      const result = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
+        ingestDocument({
         title: sample.title,
         fileName: sample.fileName,
         sourceType,
@@ -204,7 +209,8 @@ ragRouter.post('/rag/samples', writeLimit, async (_req, res) => {
         chunkSize: 650,
         chunkOverlap: 100,
         isSample: true,
-      });
+        })
+      );
       ids.push(result.id);
     }
     // Os exemplos vêm com o conjunto de avaliação deles.
@@ -219,11 +225,13 @@ ragRouter.post('/rag/documents/:id/reindex', writeLimit, async (req, res) => {
   if (!requireReady(res)) return;
   if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
   try {
-    const found = await reindexDocument(req.params.id, {
-      chunkSize: clamp(req.body?.chunkSize, 300, 1200, 650),
-      chunkOverlap: clamp(req.body?.chunkOverlap, 0, 250, 100),
-      defaultProfile: isProfile(req.body?.defaultProfile) ? req.body.defaultProfile : 'Público Interno',
-    });
+    const found = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
+      reindexDocument(req.params.id, {
+        chunkSize: clamp(req.body?.chunkSize, 300, 1200, 650),
+        chunkOverlap: clamp(req.body?.chunkOverlap, 0, 250, 100),
+        defaultProfile: isProfile(req.body?.defaultProfile) ? req.body.defaultProfile : 'Público Interno',
+      })
+    );
     if (!found) return res.status(404).json({ error: 'Documento não encontrado.' });
     res.json({ id: req.params.id });
   } catch (error) {
@@ -294,14 +302,17 @@ ragRouter.post('/rag/search', searchLimit, async (req, res) => {
   if (!query) return res.status(400).json({ error: 'Digite uma pergunta.' });
   const documentId = typeof req.body?.documentId === 'string' && UUID.test(req.body.documentId) ? req.body.documentId : null;
   try {
-    const result = await hybridSearch({
-      // Dados pessoais não vão para a Cohere nem para o registro de consultas.
-      query: maskSensitiveData(query).text,
-      source: 'pipeline',
-      accessProfile: isProfile(req.body?.accessProfile) ? req.body.accessProfile : 'Público Interno',
-      documentId,
-      topN: clamp(req.body?.topN, 1, 8, 4),
-    });
+    const masked = maskSensitiveData(query).text;
+    const result = await metered({ operation: 'search', source: 'pipeline', question: masked, documentId }, () =>
+      hybridSearch({
+        // Dados pessoais não vão para a Cohere nem para o registro de consultas.
+        query: masked,
+        source: 'pipeline',
+        accessProfile: isProfile(req.body?.accessProfile) ? req.body.accessProfile : 'Público Interno',
+        documentId,
+        topN: clamp(req.body?.topN, 1, 8, 4),
+      })
+    );
     res.json(result);
   } catch (error) {
     fail(res, error, 'POST /api/rag/search');
@@ -326,6 +337,17 @@ ragRouter.get('/rag/queries/:id', async (req, res) => {
     res.json(result);
   } catch (error) {
     fail(res, error, 'GET /api/rag/queries/:id');
+  }
+});
+
+ragRouter.get('/rag/costs', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  const since = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
+  try {
+    const [summary, exchange] = await Promise.all([usageSummary(since), usdToBrl()]);
+    res.json({ ...summary, exchange, prices: PRICE_TABLE, pricesCheckedAt: PRICES_CHECKED_AT, baselineModel: BASELINE_MODEL });
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/costs');
   }
 });
 
@@ -425,7 +447,19 @@ ragRouter.get('/rag/evals/runs/:id', async (req, res) => {
  * guardrails de saída. A resposta traz o relatório de cada verificação, que a
  * etapa "Resposta & Guardrails" da pipeline mostra.
  */
-ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
+ragRouter.post('/rag/ask', searchLimit, (req, res) =>
+  metered(
+    {
+      operation: 'ask',
+      source: req.body?.source === 'guardrails' ? 'guardrails' : 'chat',
+      question: typeof req.body?.question === 'string' ? req.body.question.slice(0, 500) : '',
+    },
+    () => askHandler(req, res)
+  )
+);
+
+/** Pergunta real: guardrails de entrada → busca → Claude → guardrails de saída. */
+async function askHandler(req: Request, res: Response) {
   if (!requireReady(res)) return;
   if (!claudeClient) return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada no servidor.' });
   const rawQuestion = typeof req.body?.question === 'string' ? req.body.question.trim().slice(0, 500) : '';
@@ -603,4 +637,4 @@ ragRouter.post('/rag/ask', searchLimit, async (req, res) => {
     if (error instanceof AnswerError) return res.status(error.status).json({ error: error.message });
     fail(res, error, 'POST /api/rag/ask');
   }
-});
+}
