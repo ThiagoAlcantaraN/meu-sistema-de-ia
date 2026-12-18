@@ -892,7 +892,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Ajustou a ideia (a etapa roda na hora da pergunta; roteamento reduz custo, a nova tentativa reduz alucinação), montou o grafo, a migração, a tela e testou os caminhos com perguntas reais.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/askGraph.ts', 'askGraph.ts'), file('src/modules/rag/components/pipeline/UnderstandingStage.tsx', 'UnderstandingStage.tsx')],
+    evidence: [commit('044c059'), file('server/rag/askGraph.ts', 'askGraph.ts'), file('src/modules/rag/components/pipeline/UnderstandingStage.tsx', 'UnderstandingStage.tsx')],
     completedAt: '2026-12-18',
   },
 
