@@ -787,7 +787,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Criou o ConfirmProvider com useConfirm, trocou o window.confirm da exclusão de documento e pôs confirmação na remoção de caso dos Evals.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/shared/components/ConfirmDialog.tsx', 'ConfirmDialog.tsx')],
+    evidence: [commit('ad420ed'), file('src/shared/components/ConfirmDialog.tsx', 'ConfirmDialog.tsx')],
     completedAt: '2026-12-17',
   },
 
