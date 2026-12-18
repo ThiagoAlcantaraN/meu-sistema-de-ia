@@ -13,6 +13,7 @@ import { ACCESS_PROFILES, RBAC_PERMISSIONS } from '../../shared/rbac/accessContr
 import type { AccessProfile, AuditLogEntry } from '../../shared/types/domain';
 import { ArchitectureDecisionSection } from './sections/ArchitectureDecisionSection';
 import { SpecDriveMethodSection } from './sections/SpecDriveMethodSection';
+import { ArchitectureMapsSection } from './sections/ArchitectureMapsSection';
 import { SystemOverviewSection } from './sections/SystemOverviewSection';
 import { TechStackSection } from './sections/TechStackSection';
 
@@ -162,6 +163,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
 
       <ArchitectureDecisionSection />
       <SystemOverviewSection />
+      <ArchitectureMapsSection />
       <TechStackSection />
       <SpecDriveMethodSection onOpenBoard={onOpenTasks} />
 
@@ -175,7 +177,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
       <section className="space-y-4">
         <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
           <h2 className="text-sm font-semibold text-slate-900">
-            05. Fluxo do Pipeline e Camadas de Integração
+            06. Fluxo do Pipeline e Camadas de Integração
           </h2>
           <span className="text-xs text-slate-500">
             Selecione um estágio para inspecionar contratos e controles
@@ -270,7 +272,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
       {/* 2. Matriz de decisão: RAG vs MCP vs Fine-Tuning */}
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900">
-          06. Critérios Arquiteturais: RAG vs. MCP/API vs. Fine-Tuning
+          07. Critérios Arquiteturais: RAG vs. MCP/API vs. Fine-Tuning
         </h2>
 
         <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
@@ -347,7 +349,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
         <div className="xl:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">
-              07. Matriz de Controle de Acesso (RBAC)
+              08. Matriz de Controle de Acesso (RBAC)
             </h2>
             <span className="text-xs text-slate-500">
               Perfil ativo: <strong className="text-slate-800">{activeProfile}</strong>
@@ -407,7 +409,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
         <div className="xl:col-span-6 space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-sm font-semibold text-slate-900">
-              08. Trilha de Auditoria da Sessão
+              09. Trilha de Auditoria da Sessão
             </h2>
             <span className="text-xs font-mono tabular-nums text-slate-500">
               {auditLogs.length} evento(s)

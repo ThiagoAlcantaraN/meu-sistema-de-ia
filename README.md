@@ -1,3 +1,5 @@
+<img src="docs/assets/banner.png" alt="Meu sistema de IA" width="100%">
+
 # Meu sistema de IA
 
 **Portfólio técnico interativo de IA aplicada.** Um sistema publicado e funcionando que reúne, num só lugar, os conhecimentos e as implementações que já apliquei em projetos: RAG com controle de acesso, MCP, Fine-tuning, arquitetura orientada a especificações e entrega contínua na nuvem.
@@ -5,6 +7,10 @@
 🌐 **Acesse:** https://meu-sistema-de-ia.azurewebsites.net
 
 [![CI/CD Azure App Service](https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/actions/workflows/azure-webapp.yml/badge.svg)](https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/actions/workflows/azure-webapp.yml)
+
+<p align="center"><img src="docs/assets/hld-light.png" alt="Visão rápida da arquitetura" width="720"></p>
+
+O mapa completo e os fluxos estão em [docs/ARQUITETURA.md](docs/ARQUITETURA.md#mapas-de-arquitetura), desenhados por script com a Skill [arch-maps](.claude/skills/arch-maps/SOURCE.md).
 
 ---
 

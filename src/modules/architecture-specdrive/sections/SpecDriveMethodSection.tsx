@@ -31,7 +31,7 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
   return (
     <section className="space-y-3">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-        <h2 className="text-sm font-semibold text-slate-900">04. Método SpecDrive</h2>
+        <h2 className="text-sm font-semibold text-slate-900">05. Método SpecDrive</h2>
         <span className="text-xs text-slate-500">Desenvolvimento guiado por especificações escritas como histórias</span>
       </div>
 

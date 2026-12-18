@@ -1,5 +1,21 @@
 # Meu sistema de IA — Documentação Técnica e SpecDrive
 
+<img src="architecture/v1.png" alt="Mapa completo da arquitetura" width="100%">
+
+## Mapas de arquitetura
+
+O mapa acima mostra tudo o que existe e quem fala com quem. Abaixo, um mapa por fluxo, com as setas numeradas na ordem. Todos saem de scripts (`architecture/draw.py`, `architecture/draw_flows.py` e `assets/build.py`) feitos com a Skill [arch-maps](../.claude/skills/arch-maps/SOURCE.md); para gerar de novo, rode `bash docs/architecture/render.sh` e confira cada PNG.
+
+### Fluxos
+
+<img src="architecture/flows/1-documento.png" alt="Fluxo 1: subir um documento" width="760">
+
+<img src="architecture/flows/2-pergunta.png" alt="Fluxo 2: uma pergunta no chat" width="760">
+
+<img src="architecture/flows/3-mcp.png" alt="Fluxo 3: um agente usa as tools pelo MCP" width="760">
+
+<img src="architecture/flows/4-deploy.png" alt="Fluxo 4: deploy" width="760">
+
 ## 1. Visão Geral
 
 O **Meu sistema de IA** é uma aplicação demonstrativa modular voltada para apresentações técnicas ao vivo, organizada em cinco pilares acessíveis a partir da tela inicial (**Home**) e assistida por um agente conversacional flutuante:

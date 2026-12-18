@@ -56,10 +56,19 @@ export const SKILLS: SkillEntry[] = [
     scope: 'Projeto',
     summary:
       'Desenha os mapas de arquitetura de um sistema a partir de scripts Python: o LLD com todas as peças, um mapa por fluxo com setas numeradas, o HLD e o banner do README. Renderiza em PNG com o Chrome e confere cada imagem.',
-    usedFor: [],
+    usedFor: [
+      'Mapa completo do sistema (LLD) e um mapa por fluxo: documento, pergunta, MCP e deploy',
+      'Visão rápida (HLD) e banner do README',
+      'Seção "Mapas de arquitetura" na tela de Arquitetura',
+    ],
     sourceUrl: 'https://github.com/YudiG12/ganeko-skills/tree/main/skills/beta/arch-maps',
     license: 'MIT',
-    files: [{ label: '.claude/skills/arch-maps', path: '.claude/skills/arch-maps/SKILL.md' }],
+    files: [
+      { label: '.claude/skills/arch-maps', path: '.claude/skills/arch-maps/SKILL.md' },
+      { label: 'draw.py', path: 'docs/architecture/draw.py' },
+      { label: 'draw_flows.py', path: 'docs/architecture/draw_flows.py' },
+      { label: 'ArchitectureMapsSection.tsx', path: 'src/modules/architecture-specdrive/sections/ArchitectureMapsSection.tsx' },
+    ],
   },
 ];
 

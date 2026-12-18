@@ -843,6 +843,32 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-18',
   },
 
+  {
+    id: 'US-36',
+    featureId: 'FT-03.3',
+    title: 'Mapas de arquitetura gerados por script',
+    asA: 'avaliador técnico',
+    iWant: 'ver o mapa completo do sistema e um mapa por fluxo, com as setas na ordem',
+    soThat: 'eu entenda em poucos minutos quem fala com quem e por onde passa cada pedido',
+    acceptanceCriteria: [
+      'Mapa completo (LLD) com as peças reais: telas, API do RAG, API da tela MCP, servidor MCP, tools, PostgreSQL, Cohere, Claude, ViaCEP, Banco Central e o deploy',
+      'Um mapa por fluxo com setas numeradas: subir documento, pergunta no chat, agente pelo MCP e deploy',
+      'Visão rápida (HLD) e banner no README; mapa completo e fluxos no docs/ARQUITETURA.md',
+      'Seção "Mapas de arquitetura" na tela de Arquitetura, com uma aba por mapa e link para o script',
+      'Os mapas saem de scripts versionados (Skill arch-maps), e cada PNG foi conferido antes de publicar',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Trouxe a Skill arch-maps e pedi os mapas de arquitetura do sistema.',
+      ai: 'Levantou as peças e os fluxos no código, escreveu os scripts, adaptou a renderização para o Windows, conferiu cada imagem e colocou os mapas no README, na documentação e na tela.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/architecture-specdrive/sections/ArchitectureMapsSection.tsx', 'ArchitectureMapsSection.tsx'), file('docs/architecture/draw.py', 'draw.py')],
+    completedAt: '2026-12-18',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',
