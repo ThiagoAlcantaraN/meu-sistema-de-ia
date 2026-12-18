@@ -19,7 +19,7 @@ export interface RagStatus {
   hybridSearchSql: string;
 }
 
-export type SourceType = 'md' | 'txt' | 'csv' | 'json';
+export type SourceType = 'md' | 'txt' | 'csv' | 'json' | 'pdf';
 
 export interface DocumentSummary {
   id: string;
@@ -251,7 +251,7 @@ export interface UploadPayload {
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(`/api/rag${path}`, {
     ...init,
-    headers: init?.body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: init?.headers ?? (init?.body ? { 'Content-Type': 'application/json' } : undefined),
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
@@ -364,6 +364,13 @@ export const ragApi = {
   status: () => request<RagStatus>('/status'),
   listDocuments: () => request<{ documents: DocumentSummary[] }>('/documents').then((r) => r.documents),
   getDocument: (id: string) => request<{ document: DocumentDetail; chunks: StoredChunk[] }>(`/documents/${id}`),
+  /** O PDF vai em bytes; o servidor devolve o texto para seguir a ingestão normal. */
+  extractPdf: (file: File) =>
+    request<{ text: string; pages: number }>('/extract-pdf', {
+      method: 'POST',
+      body: file,
+      headers: { 'Content-Type': 'application/pdf' },
+    }),
   upload: (payload: UploadPayload) =>
     post<{ id: string; created: boolean; version: number; replaced: number }>('/documents', payload),
   setActive: (id: string, active: boolean) =>

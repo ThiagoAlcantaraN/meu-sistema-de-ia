@@ -3,6 +3,7 @@
  *
  * GET    /api/rag/status                     o que está configurado (banco, Cohere, Claude)
  * GET    /api/rag/documents                  documentos indexados
+ * POST   /api/rag/extract-pdf                extrai o texto de um PDF (unpdf) para a ingestão
  * POST   /api/rag/documents                  ingere um documento (parse → chunks → embeddings)
  * POST   /api/rag/samples                    indexa os documentos de exemplo
  * GET    /api/rag/documents/:id              documento, parse e chunks
@@ -22,7 +23,7 @@
  * POST   /api/rag/evals/runs                 inicia uma rodada (em segundo plano)
  * GET    /api/rag/evals/runs/:id             rodada com o resultado de cada caso
  */
-import { Router, type Request, type Response } from 'express';
+import express, { Router, type Request, type Response } from 'express';
 import { ACCESS_PROFILES } from '../../src/shared/rbac/accessControl';
 import { SAMPLE_DOCUMENTS } from '../../src/modules/rag/data/sampleDocuments';
 import type { AccessProfile } from '../../src/shared/types/domain';
@@ -37,6 +38,7 @@ import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
 import { metered, usageSummary } from '../rag/usage';
+import { MAX_PDF_BYTES, PdfError, extractPdfText } from '../rag/pdf';
 import { usdToBrl } from '../ai/exchangeRate';
 import { BASELINE_MODEL, MODEL_PRICES, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
 import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery, type QuerySource } from '../rag/search';
@@ -45,7 +47,7 @@ export const ragRouter = Router();
 
 const MAX_DOCUMENT_BYTES = 200_000;
 const MAX_UPLOADED_DOCUMENTS = 40;
-const SOURCE_TYPES = ['md', 'txt', 'csv', 'json'] as const;
+const SOURCE_TYPES = ['md', 'txt', 'csv', 'json', 'pdf'] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Limites por IP: o site é público e cada escrita ou busca chama a Cohere. */
@@ -167,6 +169,26 @@ function parseIngestBody(req: Request): IngestInput | string {
     chunkOverlap: clamp(body.chunkOverlap, 0, 250, 100),
   };
 }
+
+/** Recebe o PDF em bytes e devolve o texto; a ingestão segue por POST /rag/documents. */
+ragRouter.post(
+  '/rag/extract-pdf',
+  writeLimit,
+  express.raw({ type: 'application/pdf', limit: MAX_PDF_BYTES }),
+  async (req, res) => {
+    if (!Buffer.isBuffer(req.body)) return res.status(415).json({ error: 'Envie o arquivo como application/pdf.' });
+    try {
+      const result = await extractPdfText(req.body);
+      if (Buffer.byteLength(result.text) > MAX_DOCUMENT_BYTES) {
+        return res.status(413).json({ error: 'O texto deste PDF passa de 200 KB. Envie um PDF menor.' });
+      }
+      res.json(result);
+    } catch (error) {
+      if (error instanceof PdfError) return res.status(422).json({ error: error.message });
+      fail(res, error, 'POST /api/rag/extract-pdf');
+    }
+  }
+);
 
 ragRouter.post('/rag/documents', writeLimit, async (req, res) => {
   if (!requireReady(res)) return;

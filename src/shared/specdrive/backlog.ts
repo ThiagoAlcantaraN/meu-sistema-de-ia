@@ -922,6 +922,30 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-18',
   },
 
+  {
+    id: 'US-39',
+    featureId: 'FT-01.2',
+    title: 'Enviar PDF para a pipeline de RAG',
+    asA: 'visitante testando a pipeline',
+    iWant: 'escolher um PDF no botão "Enviar arquivo"',
+    soThat: 'eu teste o RAG com os documentos que já tenho, sem converter antes',
+    acceptanceCriteria: [
+      'O seletor de arquivos lista PDFs junto com .md, .txt, .csv e .json',
+      'O servidor extrai o texto de cada página com o unpdf e a ingestão segue como texto (Markdown, chunks, embeddings), gravada com source_type pdf',
+      'Arquivo que não é PDF, PDF acima de 5 MB, texto acima de 200 KB e PDF escaneado sem texto recebem uma mensagem clara',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Notei que o botão de enviar arquivo não mostrava PDFs no Windows.',
+      ai: 'Achou a causa (o campo só aceitava texto e o navegador lia o arquivo como texto), criou a extração no servidor com o unpdf, ligou o upload a ela e testou com um PDF de duas páginas.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/pdf.ts', 'pdf.ts'), file('src/modules/rag/components/pipeline/IngestStage.tsx', 'IngestStage.tsx')],
+    completedAt: '2026-12-18',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

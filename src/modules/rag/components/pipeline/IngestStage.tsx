@@ -4,7 +4,7 @@ import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
 import type { AccessProfile } from '../../../../shared/types/domain';
-import type { DocumentDetail, DocumentSummary, SourceType, StoredChunk, UploadPayload } from '../../api/ragApi';
+import { ragApi, type DocumentDetail, type DocumentSummary, type SourceType, type StoredChunk, type UploadPayload } from '../../api/ragApi';
 import { stripRbacCommentsForDisplay } from '../../engine/chunkingEngine';
 import type { ParseFormat } from '../../engine/documentParser';
 
@@ -63,7 +63,7 @@ const PARSE_OPTIONS: Record<
 function formatFromFileName(name: string): SourceType {
   const ext = name.split('.').pop()?.toLowerCase() ?? 'txt';
   if (ext === 'md' || ext === 'markdown') return 'md';
-  if (ext === 'csv' || ext === 'json') return ext;
+  if (ext === 'csv' || ext === 'json' || ext === 'pdf') return ext;
   return 'txt';
 }
 
@@ -103,13 +103,14 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   const [pasteContent, setPasteContent] = useState('');
   const [uploadProfile, setUploadProfile] = useState<AccessProfile>('Público Interno');
   const [error, setError] = useState<string | null>(null);
+  const [extractingPdf, setExtractingPdf] = useState<string | null>(null);
   const [markdownView, setMarkdownView] = useState<'rendered' | 'source'>('rendered');
 
   const doc = detail?.document ?? null;
   const parsedJson = useMemo(() => (doc ? JSON.stringify(doc.parsed_json, null, 2) : ''), [doc]);
   const displayMarkdown = useMemo(() => (doc ? stripRbacCommentsForDisplay(doc.parsed_markdown) : ''), [doc]);
   const output = parseFormat === 'json' ? parsedJson : (doc?.parsed_markdown ?? '');
-  const disabled = !ready || busy;
+  const disabled = !ready || busy || extractingPdf !== null;
   const activeCount = documents.filter((d) => d.active).length;
   // Maior versão de cada nome de arquivo: as outras aparecem como "anterior".
   const latestVersion = useMemo(() => {
@@ -128,8 +129,19 @@ export const IngestStage: React.FC<IngestStageProps> = ({
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
     try {
-      const text = await file.text();
+      let text: string;
+      if (isPdf) {
+        setExtractingPdf(file.name);
+        try {
+          text = (await ragApi.extractPdf(file)).text;
+        } finally {
+          setExtractingPdf(null);
+        }
+      } else {
+        text = await file.text();
+      }
       if (!text.trim()) {
         setError('O arquivo está vazio.');
         return;
@@ -141,8 +153,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
         rawContent: text,
       });
       setError(null);
-    } catch {
-      setError('Não foi possível ler o arquivo como texto.');
+    } catch (err) {
+      setError(isPdf && err instanceof Error ? err.message : 'Não foi possível ler o arquivo como texto.');
     }
   };
 
@@ -175,7 +187,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <p className="font-mono text-[11px] font-semibold text-blue-700">1.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Receber o documento</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
-              O ponto de partida da pipeline. Envie um arquivo (.md, .txt, .csv, .json) ou cole um texto: no servidor, faço
+              O ponto de partida da pipeline. Envie um arquivo (.pdf, .md, .txt, .csv, .json) ou cole um texto: no servidor, faço
               o parse, divido em chunks, gero os embeddings e gravo tudo no Postgres. Usei marcações como{' '}
               <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> para definir quem
               pode ler cada trecho.
@@ -204,7 +216,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <input
               ref={fileInputRef}
               type="file"
-              accept=".txt,.md,.markdown,.csv,.json"
+              accept=".txt,.md,.markdown,.csv,.json,.pdf,application/pdf"
               onChange={handleFilePick}
               className="hidden"
             />
@@ -299,6 +311,9 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           </form>
         )}
 
+        {extractingPdf && (
+          <p className="mt-3 text-xs text-slate-600">Extraindo o texto de {extractingPdf}…</p>
+        )}
         {error && <p className="mt-3 text-xs font-medium text-red-600">{error}</p>}
 
         {/* Documentos gravados no banco */}

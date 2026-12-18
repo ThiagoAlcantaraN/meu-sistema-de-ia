@@ -30,7 +30,7 @@ export type AccessProfile =
   | 'Jurídico & Compliance'
   | 'Diretoria & Segurança';
 
-export type DocumentSourceType = 'md' | 'txt' | 'csv' | 'json' | 'pdf-simulado';
+export type DocumentSourceType = 'md' | 'txt' | 'csv' | 'json' | 'pdf' | 'pdf-simulado';
 
 export type ConnectorMode = 'claude-api' | 'local-rag';
 
