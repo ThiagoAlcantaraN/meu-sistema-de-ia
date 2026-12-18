@@ -918,7 +918,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Escreveu a regra de tom, reescreveu os textos de todas as telas em paralelo por módulo, revisou o conjunto e corrigiu três textos que estavam desatualizados em relação ao código.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/components/pipeline/UnderstandingStage.tsx', 'UnderstandingStage.tsx'), file('src/modules/architecture-specdrive/architectureData.ts', 'architectureData.ts')],
+    evidence: [commit('e3e965b'), file('src/modules/rag/components/pipeline/UnderstandingStage.tsx', 'UnderstandingStage.tsx'), file('src/modules/architecture-specdrive/architectureData.ts', 'architectureData.ts')],
     completedAt: '2026-12-18',
   },
 
