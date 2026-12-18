@@ -912,7 +912,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Escreveu as tools com os adaptadores, o servidor MCP sem SDK, a conversa com o Claude passo a passo e a tela.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/mcp/server.ts', 'server.ts'), file('server/mcp/tools.ts', 'tools.ts'), file('src/modules/mcp/McpModuleView.tsx', 'McpModuleView.tsx')],
+    evidence: [commit('f71530c'), file('server/mcp/server.ts', 'server.ts'), file('server/mcp/tools.ts', 'tools.ts'), file('src/modules/mcp/McpModuleView.tsx', 'McpModuleView.tsx')],
     completedAt: '2026-12-18',
   },
   {
