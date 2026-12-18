@@ -865,7 +865,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Levantou as peças e os fluxos no código, escreveu os scripts, adaptou a renderização para o Windows, conferiu cada imagem e colocou os mapas no README, na documentação e na tela.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/architecture-specdrive/sections/ArchitectureMapsSection.tsx', 'ArchitectureMapsSection.tsx'), file('docs/architecture/draw.py', 'draw.py')],
+    evidence: [commit('803a485'), file('src/modules/architecture-specdrive/sections/ArchitectureMapsSection.tsx', 'ArchitectureMapsSection.tsx'), file('docs/architecture/draw.py', 'draw.py')],
     completedAt: '2026-12-18',
   },
 
