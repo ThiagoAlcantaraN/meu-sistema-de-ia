@@ -72,6 +72,8 @@ export interface SearchHit {
   semantic: { rank: number; score: number } | null;
   rrfScore: number;
   fusedRank: number;
+  /** Termos da pergunta que o chunk contém (pelo stemming do Postgres). Só nos candidatos do rerank. */
+  matchedTerms?: string[];
 }
 
 export interface RerankedHit {
@@ -99,9 +101,37 @@ export interface SearchResponse {
   /** Os candidatos reavaliados pelo rerank, na ordem nova. Os topN primeiros vão para o prompt. */
   reranked: RerankedHit[];
   topN: number;
+  /** Primeiros números do embedding da pergunta (null nas buscas gravadas antes de guardar o vetor). */
+  queryEmbeddingPreview: number[] | null;
+  embeddingDimensions: number;
   embeddingModel: string;
   rerankModel: string;
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
+}
+
+/** Quantos números do embedding da pergunta a tela mostra. */
+const EMBEDDING_PREVIEW = 8;
+
+/**
+ * Marca em cada candidato quais termos da pergunta ele contém, com o mesmo
+ * dicionário 'portuguese' da busca (prazo e prazos contam como o mesmo termo).
+ */
+async function addMatchedTerms(hits: SearchHit[], terms: string[]) {
+  if (hits.length === 0 || terms.length === 0) {
+    for (const h of hits) h.matchedTerms = [];
+    return;
+  }
+  const { rows } = await pool!.query<{ id: string; matched: string[] }>(
+    `SELECT c.id,
+            array(SELECT t FROM unnest($2::text[]) AS t
+                   WHERE numnode(to_tsquery('portuguese', t)) > 0
+                     AND c.tsv @@ to_tsquery('portuguese', t)) AS matched
+       FROM rag.chunks c
+      WHERE c.id = ANY($1::uuid[])`,
+    [hits.map((h) => h.chunkId), terms]
+  );
+  const byId = new Map(rows.map((r) => [r.id, r.matched]));
+  for (const h of hits) h.matchedTerms = byId.get(h.chunkId) ?? [];
 }
 
 export const since = (start: number) => Math.round(performance.now() - start);
@@ -173,6 +203,7 @@ export async function hybridSearch(params: {
     [allowedProfiles, params.documentId]
   );
   const hybridMs = since(t);
+  await addMatchedTerms(hits.slice(0, RERANK_CANDIDATES), terms);
 
 
   t = performance.now();
@@ -190,15 +221,27 @@ export async function hybridSearch(params: {
   const log = await pool.query<{ id: string; created_at: Date }>(
     `INSERT INTO rag.queries
        (document_id, query, access_profile, lexical, semantic, fused, reranked, embedding_model, rerank_model, timings_ms,
-        source, searchable, blocked_by_access, top_n)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING id, created_at`,
+        source, searchable, blocked_by_access, top_n, query_embedding)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) RETURNING id, created_at`,
     [
       params.documentId,
       params.query,
       params.accessProfile,
       JSON.stringify(pick('lexical')),
       JSON.stringify(pick('semantic')),
-      JSON.stringify(hits.map((h) => ({ chunkId: h.chunkId, rank: h.fusedRank, score: h.rrfScore }))),
+      JSON.stringify(
+        hits.map((h) => ({
+          chunkId: h.chunkId,
+          rank: h.fusedRank,
+          score: h.rrfScore,
+          // Retrato do candidato: o rastro continua legível se o documento for removido.
+          documentTitle: h.documentTitle,
+          sectionHeading: h.sectionHeading,
+          chunkIndex: h.chunkIndex,
+          excerpt: h.content.slice(0, 280),
+          matchedTerms: h.matchedTerms,
+        }))
+      ),
       JSON.stringify(reranked),
       config.cohereEmbedModel,
       config.cohereRerankModel,
@@ -207,6 +250,7 @@ export async function hybridSearch(params: {
       searchable,
       total - searchable,
       params.topN,
+      toVector(queryVector),
     ]
   );
 
@@ -223,6 +267,8 @@ export async function hybridSearch(params: {
     hits,
     reranked,
     topN: params.topN,
+    queryEmbeddingPreview: queryVector.slice(0, EMBEDDING_PREVIEW),
+    embeddingDimensions: queryVector.length,
     embeddingModel: config.cohereEmbedModel,
     rerankModel: config.cohereRerankModel,
     timingsMs,
@@ -260,7 +306,16 @@ export async function listQueries(limit: number): Promise<QuerySummary[]> {
   }));
 }
 
-type Ranked = { chunkId: string; rank: number; score: number };
+type Ranked = {
+  chunkId: string;
+  rank: number;
+  score: number;
+  documentTitle?: string;
+  sectionHeading?: string;
+  chunkIndex?: number;
+  excerpt?: string;
+  matchedTerms?: string[];
+};
 
 /**
  * Remonta uma consulta gravada no mesmo formato da resposta da busca, juntando
@@ -268,7 +323,12 @@ type Ranked = { chunkId: string; rank: number; score: number };
  * já removidos aparecem como removidos.
  */
 export async function loadStoredQuery(id: string): Promise<SearchResponse | null> {
-  const { rows } = await pool!.query('SELECT * FROM rag.queries WHERE id = $1', [id]);
+  const { rows } = await pool!.query(
+    `SELECT *, (SELECT array_agg(x) FROM (SELECT unnest(query_embedding::real[]) AS x LIMIT ${EMBEDDING_PREVIEW}) p) AS preview,
+            vector_dims(query_embedding) AS dims
+       FROM rag.queries WHERE id = $1`,
+    [id]
+  );
   const q = rows[0];
   if (!q) return null;
   const fused = q.fused as Ranked[];
@@ -288,11 +348,12 @@ export async function loadStoredQuery(id: string): Promise<SearchResponse | null
     return {
       chunkId: f.chunkId,
       documentId: c?.document_id ?? '',
-      documentTitle: c?.title ?? 'Documento removido',
-      chunkIndex: c?.chunk_index ?? -1,
-      sectionHeading: c?.section_heading ?? '(chunk removido do banco)',
+      documentTitle: c?.title ?? f.documentTitle ?? 'Documento removido',
+      chunkIndex: c?.chunk_index ?? f.chunkIndex ?? -1,
+      sectionHeading: c?.section_heading ?? f.sectionHeading ?? '(chunk removido do banco)',
       accessProfile: c?.access_profile ?? '',
-      content: c?.content ?? '',
+      content: c?.content ?? f.excerpt ?? '',
+      matchedTerms: f.matchedTerms,
       lexical: lx ? { rank: lx.rank, score: lx.score } : null,
       semantic: sm ? { rank: sm.rank, score: sm.score } : null,
       rrfScore: f.score,
@@ -313,6 +374,8 @@ export async function loadStoredQuery(id: string): Promise<SearchResponse | null
     hits,
     reranked: q.reranked as RerankedHit[],
     topN: q.top_n ?? (q.reranked as RerankedHit[]).length,
+    queryEmbeddingPreview: q.preview ? (q.preview as number[]).map(Number) : null,
+    embeddingDimensions: q.dims ?? 1024,
     embeddingModel: q.embedding_model,
     rerankModel: q.rerank_model,
     timingsMs: q.timings_ms,

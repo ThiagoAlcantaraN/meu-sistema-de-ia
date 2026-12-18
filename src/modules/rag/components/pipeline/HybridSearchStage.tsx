@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, History, Lock, Search, Timer } from 'lucide-react';
+import { ChevronDown, ChevronRight, Lock, Search, Timer } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
-import type { DocumentDetail, QuerySource, QuerySummary, SearchHit, SearchResult } from '../../api/ragApi';
-import { SqlSnippet } from './SqlSnippet';
+import type { DocumentDetail, QuerySummary, SearchHit, SearchResult } from '../../api/ragApi';
+import { QueryTraceList } from './QueryTraceList';
 import { StageSection } from './StageSection';
 
 interface HybridSearchStageProps {
@@ -23,28 +23,6 @@ interface HybridSearchStageProps {
   onOpenQuery: (id: string) => void;
 }
 
-export const SOURCE_LABELS: Record<QuerySource, string> = { pipeline: 'Pipeline', chat: 'Chat', guardrails: 'Guardrails' };
-
-const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
-const shortDateTime = (iso: string) =>
-  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-
-const recordSql = (id: string) => `-- A consulta: quando, quem (perfil) e o quê
-SELECT created_at, source, access_profile, query
-  FROM rag.queries
- WHERE id = '${id}';
-
--- Os candidatos que a busca híbrida achou, na ordem da fusão (RRF)
-SELECT f.rank, d.title AS documento, c.chunk_index + 1 AS chunk, c.section_heading,
-       round(f.score::numeric, 4) AS nota_rrf
-  FROM rag.queries q
- CROSS JOIN jsonb_to_recordset(q.fused) AS f("chunkId" uuid, rank int, score float8)
-  JOIN rag.chunks c ON c.id = f."chunkId"
-  JOIN rag.documents d ON d.id = c.document_id
- WHERE q.id = '${id}'
- ORDER BY f.rank;`;
 
 const label = (hit: SearchHit) => `#${String(hit.chunkIndex + 1).padStart(2, '0')}`;
 
@@ -197,64 +175,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
         )}
       </StageSection>
 
-      <StageSection
-        step="3.2"
-        title="Registro da consulta"
-        description="Toda busca vira uma linha em rag.queries: quando foi, o perfil de quem perguntou, a pergunta e a lista de cada etapa (palavras, embeddings, fusão e reranking). Abra uma consulta antiga para rever o que aconteceu com ela."
-      >
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[3fr_2fr]">
-          <div className="min-w-0 space-y-3">
-            {result ? (
-              <>
-                <div className="rounded-lg border border-blue-100 bg-blue-50/60 p-3 text-[11px] leading-relaxed text-slate-700">
-                  <p>
-                    Em <strong className="font-semibold text-slate-900">{dateTime(result.createdAt)}</strong>, um usuário com o
-                    perfil <strong className="font-semibold text-slate-900">{result.accessProfile}</strong> perguntou
-                    {result.source && result.source !== 'pipeline' && <> (pelo {SOURCE_LABELS[result.source]})</>}:
-                  </p>
-                  <p className="mt-1 text-sm font-medium text-slate-900">“{result.query}”</p>
-                  <p className="mt-1.5">
-                    A busca híbrida achou{' '}
-                    <strong className="font-semibold text-slate-900">{Math.min(10, result.hits.length)} candidatos</strong>, que
-                    estão na tabela 3.5 e seguem para a peneira do reranking.
-                  </p>
-                </div>
-                <SqlSnippet title="Ver esta consulta direto no banco (tabela rag.queries)" sql={recordSql(result.queryId)} />
-              </>
-            ) : (
-              <Empty text="Faça uma pergunta acima ou abra uma consulta do histórico." />
-            )}
-          </div>
-          <div className="min-w-0">
-            <p className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
-              <History className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
-              Últimas consultas gravadas
-            </p>
-            {history.length === 0 ? (
-              <p className="text-[11px] text-slate-500">Nenhuma consulta ainda.</p>
-            ) : (
-              <ul className="max-h-72 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200">
-                {history.map((q) => (
-                  <li key={q.id}>
-                    <button
-                      type="button"
-                      onClick={() => onOpenQuery(q.id)}
-                      aria-current={result?.queryId === q.id ? 'true' : undefined}
-                      className={`w-full px-3 py-2 text-left text-[11px] hover:bg-slate-50 ${result?.queryId === q.id ? 'bg-blue-50' : ''}`}
-                    >
-                      <span className="block truncate text-slate-900">{q.query}</span>
-                      <span className="text-[10px] text-slate-500">
-                        {shortDateTime(q.createdAt)} · {q.accessProfile} · {q.source ? `${SOURCE_LABELS[q.source]} · ` : ''}
-                        {q.candidates} candidatos
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-        </div>
-      </StageSection>
+      <QueryTraceList history={history} current={result} onOpenInRerank={onOpenQuery} />
 
       {!result ? null : (
         <>

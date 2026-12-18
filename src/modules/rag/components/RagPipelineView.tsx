@@ -182,6 +182,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       setSearchResult(stored);
       setQuery(stored.query);
       setTopN(Math.min(5, Math.max(3, stored.topN)));
+      setStage('rerank');
     });
 
   const index = STAGES.findIndex((s) => s.id === stage);

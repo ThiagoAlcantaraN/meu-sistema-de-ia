@@ -78,6 +78,8 @@ export interface SearchHit {
   semantic: { rank: number; score: number } | null;
   rrfScore: number;
   fusedRank: number;
+  /** Termos da pergunta que o chunk contém. Só nos candidatos do rerank. */
+  matchedTerms?: string[];
 }
 
 export type QuerySource = 'pipeline' | 'chat' | 'guardrails';
@@ -98,6 +100,9 @@ export interface SearchResult {
   /** Os candidatos reavaliados pelo rerank, na ordem nova; os topN primeiros vão para o prompt. */
   reranked: { chunkId: string; rank: number; previousRank: number; score: number }[];
   topN: number;
+  /** Primeiros números do embedding da pergunta (null nas buscas antigas). */
+  queryEmbeddingPreview: number[] | null;
+  embeddingDimensions: number;
   embeddingModel: string;
   rerankModel: string;
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
