@@ -4,15 +4,24 @@ import {
   ArrowRight,
   Bot,
   Check,
+  CircleAlert,
   Copy,
   ExternalLink,
   Globe,
+  KeyRound,
+  Layers,
+  Lightbulb,
   Loader2,
   MapPin,
   Play,
   Plug,
+  Repeat,
+  Search,
   Server,
+  ShieldCheck,
+  Shuffle,
   User,
+  Users,
   Wrench,
 } from 'lucide-react';
 import { MCP_APIS, type ApiId, type McpApi } from './mcpCatalog';
@@ -451,6 +460,94 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
 };
 
 // ---------------------------------------------------------------------------
+// Por que MCP
+// ---------------------------------------------------------------------------
+
+/** here: o que nesta tela mostra a razão; null quando a demonstração não cobre. */
+const REASONS: { icon: React.ElementType; title: string; text: string; here: string | null }[] = [
+  {
+    icon: Repeat,
+    title: 'Uma tradução, vários agentes',
+    text: 'Sem MCP, cada agente tem a sua cópia da tradução de cada API: 3 agentes × 2 APIs = 6 integrações (M × N). Com MCP, são 3 clientes + 2 servidores (M + N).',
+    here: 'Etapa 3: a tool da etapa 2, publicada em /mcp.',
+  },
+  {
+    icon: Search,
+    title: 'Descoberta',
+    text: 'O agente pergunta ao servidor o que existe. Uma tool nova no servidor aparece para todos os agentes conectados, sem mudar nada neles.',
+    here: 'O botão tools/list da etapa 3.',
+  },
+  {
+    icon: KeyRound,
+    title: 'Credenciais isoladas',
+    text: 'A chave da API fica no servidor MCP. Nem o agente nem o modelo a veem: eles só pedem a tool e recebem o resultado.',
+    here: 'Não aparece: ViaCEP e PTAX não usam chave. Numa API com chave, ela ficaria só em server/mcp.',
+  },
+  {
+    icon: Users,
+    title: 'Dono e manutenção',
+    text: 'Quem conhece a API (o time do sistema) mantém o servidor. Quem faz o agente só conecta. Mudou a API? Corrige num lugar e todos recebem.',
+    here: null,
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Controle num ponto só',
+    text: 'Permissão por usuário (o MCP prevê login por OAuth), limite de uso, auditoria de cada chamada e marcação de "só leitura" ficam no servidor, não espalhados em cada agente.',
+    here: 'Limite de 300 chamadas por hora por IP e as tools marcadas como só leitura (readOnlyHint). Sem login nem auditoria aqui.',
+  },
+  {
+    icon: Shuffle,
+    title: 'Independência de fornecedor',
+    text: 'O mesmo servidor serve Claude, ChatGPT, Cursor ou um agente próprio. Trocar de modelo não obriga a refazer as integrações.',
+    here: 'O comando de conexão da etapa 3 vale para qualquer cliente MCP.',
+  },
+  {
+    icon: Layers,
+    title: 'Mais que ferramentas',
+    text: 'Além de tools (ações), o protocolo publica resources (dados para ler, como documentos) e prompts (instruções prontas que o usuário escolhe).',
+    here: 'Não aparece: este servidor publica só tools.',
+  },
+];
+
+const WhyMcp: React.FC = () => (
+  <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="why-mcp">
+    <h2 id="why-mcp" className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
+      <Lightbulb className="h-4 w-4 text-slate-500" aria-hidden="true" />
+      Por que MCP, além de reaproveitar a tradução
+    </h2>
+    <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
+      O modelo nunca chama a API: quem chama é o código, no app (etapa 2) ou no servidor MCP (etapa 3). O MCP padroniza onde
+      esse código mora e como os agentes chegam até ele. Cada razão abaixo diz se esta tela mostra ou não.
+    </p>
+    <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+      {REASONS.map(({ icon: Icon, title, text, here }) => (
+        <li key={title} className="flex flex-col rounded-lg border border-slate-200 p-3">
+          <p className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+            <Icon className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
+            {title}
+          </p>
+          <p className="mt-1 flex-1 text-[11px] leading-relaxed text-slate-600">{text}</p>
+          <p className={`mt-2 border-t border-slate-100 pt-2 text-[10px] leading-relaxed ${here ? 'text-slate-500' : 'text-slate-400'}`}>
+            <span className="font-medium">Nesta tela:</span> {here ?? 'é uma razão de organização, não aparece numa demonstração.'}
+          </p>
+        </li>
+      ))}
+      <li className="flex flex-col rounded-lg border border-amber-200 bg-amber-50/60 p-3">
+        <p className="flex items-center gap-1.5 text-xs font-semibold text-amber-900">
+          <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
+          Quando não vale a pena
+        </p>
+        <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
+          Um agente só, uma API só, ou um protótipo: a tool dentro do app (etapa 2) é mais simples. O MCP acrescenta um servidor
+          para manter, um salto de rede a mais e um ponto a proteger. E conectar um servidor MCP de terceiros é confiar nele: o que
+          as tools devolvem entra no contexto do modelo e pode trazer instruções maliciosas (prompt injection).
+        </p>
+      </li>
+    </ul>
+  </section>
+);
+
+// ---------------------------------------------------------------------------
 // Tela
 // ---------------------------------------------------------------------------
 
@@ -543,6 +640,8 @@ export const McpModuleView: React.FC<McpModuleViewProps> = ({ onBackHome }) => {
           <McpStep api={api} />
         </div>
       </div>
+
+      <WhyMcp />
     </div>
   );
 };

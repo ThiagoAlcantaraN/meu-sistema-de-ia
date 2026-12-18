@@ -903,6 +903,7 @@ export const USER_STORIES: UserStory[] = [
       'Etapa 2: a definição da tool enviada ao Claude, o adaptador e uma conversa real com tool_use e tool_result',
       'Etapa 3: as mesmas tools num servidor MCP em /mcp (JSON-RPC 2.0, tools/list e tools/call), somente leitura',
       'Instrução para conectar outro agente ao servidor MCP',
+      'Seção "Por que MCP": cada razão além do reaproveitamento, o que a tela mostra dela e quando não vale a pena',
     ],
     status: 'done',
     priority: 'Could',
