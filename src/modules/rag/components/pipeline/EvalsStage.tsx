@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, ShieldCheck, ShieldX, Trash2, XCircle } from 'lucide-react';
+import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import {
@@ -339,6 +340,7 @@ interface EvalsStageProps {
  * anterior depois de subir um documento ou mudar qualquer parâmetro.
  */
 export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
+  const confirm = useConfirm();
   const [runs, setRuns] = useState<EvalRun[]>([]);
   const [cases, setCases] = useState<EvalCase[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -423,7 +425,15 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
     }
   };
 
-  const removeCase = async (id: string) => {
+  const removeCase = async (evalCase: EvalCase) => {
+    const ok = await confirm({
+      title: 'Remover este caso de avaliação?',
+      message: `“${evalCase.question}” sai do conjunto e não entra nas próximas rodadas. As rodadas antigas continuam com o resultado dele.`,
+      confirmLabel: 'Remover caso',
+      danger: true,
+    });
+    if (!ok) return;
+    const id = evalCase.id;
     try {
       await ragApi.removeEvalCase(id);
       await refresh();
@@ -813,7 +823,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready }) => {
                     </p>
                   </div>
                   {!c.is_sample && (
-                    <button type="button" onClick={() => removeCase(c.id)} aria-label="Remover caso" className="text-slate-400 hover:text-rose-600">
+                    <button type="button" onClick={() => removeCase(c)} aria-label="Remover caso" className="text-slate-400 hover:text-rose-600">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   )}

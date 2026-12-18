@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { Braces, Check, ClipboardPaste, Database, FileText, FileUp, Hash, Sparkles, Trash2 } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
+import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import type { DocumentDetail, DocumentSummary, SourceType, StoredChunk, UploadPayload } from '../../api/ragApi';
@@ -94,6 +95,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   onRemove,
   onToggleActive,
 }) => {
+  const confirm = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [showPaste, setShowPaste] = useState(false);
   const [pasteTitle, setPasteTitle] = useState('');
@@ -405,10 +407,14 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                           <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
                             <button
                               type="button"
-                              onClick={() => {
-                                if (window.confirm(`Excluir "${d.title}" (v${d.version}) e os ${d.chunk_count} chunks dele do banco? Não dá para desfazer.`)) {
-                                  onRemove(d.id);
-                                }
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  title: `Excluir “${d.title}” (v${d.version})?`,
+                                  message: `O documento e os ${d.chunk_count} chunks dele saem do banco, junto com os embeddings. Não dá para desfazer.`,
+                                  confirmLabel: 'Excluir documento',
+                                  danger: true,
+                                });
+                                if (ok) onRemove(d.id);
                               }}
                               disabled={disabled}
                               aria-label={`Excluir ${d.title} v${d.version}`}

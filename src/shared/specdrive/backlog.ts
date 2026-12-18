@@ -766,6 +766,30 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('a3007c9'), file('src/modules/rag/components/pipeline/RerankingStage.tsx', 'RerankingStage.tsx'), file('src/modules/rag/components/pipeline/FirstCutWalkthrough.tsx', 'FirstCutWalkthrough.tsx')],
     completedAt: '2026-12-17',
   },
+  {
+    id: 'US-33',
+    featureId: 'FT-03.5',
+    title: 'Modal de confirmação do sistema no lugar da janela do navegador',
+    asA: 'usuário do sistema',
+    iWant: 'confirmar uma exclusão numa janela com a cara do sistema',
+    soThat: 'eu entenda o que vai ser apagado sem a caixa cinza do navegador',
+    acceptanceCriteria: [
+      'Nenhuma tela usa window.confirm, alert ou prompt',
+      'Excluir documento e remover caso de avaliação pedem confirmação no modal do sistema',
+      'O modal diz o que sai do banco e se dá para desfazer; ações destrutivas têm botão vermelho',
+      'O foco começa em Cancelar, Esc e clique fora cancelam, e o Tab não sai do modal',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 2,
+    split: {
+      me: 'Pedi um modal de confirmação para o sistema inteiro, sem a janela do navegador.',
+      ai: 'Criou o ConfirmProvider com useConfirm, trocou o window.confirm da exclusão de documento e pôs confirmação na remoção de caso dos Evals.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/shared/components/ConfirmDialog.tsx', 'ConfirmDialog.tsx')],
+    completedAt: '2026-12-17',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
