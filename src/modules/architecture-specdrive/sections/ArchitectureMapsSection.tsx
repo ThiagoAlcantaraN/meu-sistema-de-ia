@@ -96,7 +96,7 @@ export const ArchitectureMapsSection: React.FC = () => {
       <style>{'@keyframes mapSlideProgress{from{transform:scaleX(0)}to{transform:scaleX(1)}}'}</style>
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="text-sm font-semibold text-slate-900">01. Mapas de arquitetura</h2>
-        <span className="text-xs text-slate-500">Desenhados por script, conferidos imagem por imagem</span>
+        <span className="text-xs text-slate-500">Desenhei por script e conferi imagem por imagem</span>
       </div>
 
       <div
@@ -214,9 +214,9 @@ export const ArchitectureMapsSection: React.FC = () => {
           <span className="flex items-start gap-1.5">
             <Map className="mt-px h-3.5 w-3.5 shrink-0" />
             <span>
-              Feitos com a Skill <span className="font-medium text-slate-700">arch-maps</span> (Yudi Ganeko, licença
-              MIT): o script é a fonte e o PNG é gerado dele. Quando o sistema muda, muda o script e as imagens
-              saem de novo.
+              Fiz com a Skill <span className="font-medium text-slate-700">arch-maps</span> (Yudi Ganeko, licença
+              MIT): o script é a fonte e o PNG sai dele. Quando o sistema muda, atualizo o script e gero as
+              imagens de novo.
             </span>
           </span>
           <span className="flex shrink-0 gap-3">

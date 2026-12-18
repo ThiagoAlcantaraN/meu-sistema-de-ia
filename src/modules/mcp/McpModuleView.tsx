@@ -143,8 +143,8 @@ const RawStep: React.FC<{ api: McpApi }> = ({ api }) => {
       title="A API pura"
       lead={
         <>
-          Do jeito que o {api.provider} entrega: uma URL que devolve JSON. Foi feita para um programador ler a documentação e
-          escrever o código; um modelo de linguagem não chama URL nenhuma sozinho.
+          Comecei pela API do jeito que o {api.provider} entrega: uma URL que devolve JSON, feita para um programador ler a
+          documentação e escrever o código. Um modelo de linguagem não chama URL nenhuma sozinho.
         </>
       }
     >
@@ -172,7 +172,7 @@ const RawStep: React.FC<{ api: McpApi }> = ({ api }) => {
             <p className="mt-1 text-[10px] text-slate-500">{api.rawInput.hint}</p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-700">O que atrapalha um agente nessa resposta</p>
+            <p className="text-[11px] font-medium text-slate-700">O que encontrei nessa resposta que atrapalha um agente</p>
             <ul className="mt-1 space-y-1">
               {api.gotchas.map((g) => (
                 <li key={g} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">
@@ -253,10 +253,10 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
       title="A tradução para o agente: uma tool"
       lead={
         <>
-          O modelo não chama a API. Ele recebe uma <strong className="font-semibold text-slate-800">definição</strong> da
-          ferramenta e, quando precisa dela, responde com um pedido estruturado (<code className="font-mono">tool_use</code>)
+          Aqui o modelo não chama a API. Entrego a ele uma <strong className="font-semibold text-slate-800">definição</strong> da
+          ferramenta e, quando precisa dela, ele responde com um pedido estruturado (<code className="font-mono">tool_use</code>)
           com os argumentos. Quem chama a API é o código do app, num <strong className="font-semibold text-slate-800">adaptador</strong>{' '}
-          que limpa a entrada e a resposta. Definição + adaptador = a tradução.
+          que montei para limpar a entrada e a resposta. Definição + adaptador = a tradução.
         </>
       }
     >
@@ -264,8 +264,8 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
         <div className="min-w-0 space-y-1.5">
           <p className="text-[11px] font-medium text-slate-700">a) A definição: o que o modelo lê</p>
           <p className="text-[10px] leading-relaxed text-slate-500">
-            Vai no campo <code className="font-mono">tools</code> de cada chamada à API do Claude. A{' '}
-            <code className="font-mono">description</code> é o que faz o modelo decidir usar a tool; o{' '}
+            Mando no campo <code className="font-mono">tools</code> de cada chamada à API do Claude. Escrevi a{' '}
+            <code className="font-mono">description</code> para o modelo decidir quando usar a tool; o{' '}
             <code className="font-mono">input_schema</code> (JSON Schema) diz que argumentos mandar.
           </p>
           {tool ? (
@@ -277,7 +277,7 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
         <div className="min-w-0 space-y-1.5">
           <p className="text-[11px] font-medium text-slate-700">b) O adaptador: o código que roda no app</p>
           <p className="text-[10px] leading-relaxed text-slate-500">
-            Resolve o que atrapalhava na etapa 1. Versão resumida; o código inteiro está em{' '}
+            Nele resolvi o que atrapalhava na etapa 1. Versão resumida; o código inteiro está em{' '}
             <code className="font-mono">server/mcp/tools.ts</code>.
           </p>
           <CodeBlock title={`${api.toolName}.run()`} code={api.adapter} />
@@ -332,7 +332,7 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
       </div>
 
       <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
-        Essa tradução vive <strong className="font-semibold">dentro deste app</strong>. Outro agente (outro sistema, o Claude
+        Até aqui, essa tradução vive <strong className="font-semibold">dentro deste app</strong>. Outro agente (outro sistema, o Claude
         Desktop, o Cursor, o agente de um parceiro) não enxerga nada disso: para usar a mesma API, teria que copiar a definição e o
         adaptador para dentro dele, e manter as cópias iguais.
       </p>
@@ -390,7 +390,7 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
       title="O servidor MCP: a tradução publicada para qualquer agente"
       lead={
         <>
-          A mesma definição e o mesmo adaptador da etapa 2, agora atrás de um servidor que fala o{' '}
+          Coloquei a mesma definição e o mesmo adaptador da etapa 2 atrás de um servidor que fala o{' '}
           <strong className="font-semibold text-slate-800">Model Context Protocol</strong>, no endereço{' '}
           <code className="break-all font-mono text-slate-800">{endpoint}</code>. O protocolo é JSON-RPC 2.0 por HTTP: o agente
           pergunta o que existe (<code className="font-mono">tools/list</code>) e pede para rodar (
@@ -404,7 +404,7 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
             tools/list
           </RunButton>
           <span className="text-[11px] text-slate-500">
-            O catálogo: é assim que um agente descobre as tools. Repare que o schema se chama{' '}
+            O catálogo: é por ele que um agente descobre as tools. O schema se chama{' '}
             <code className="font-mono">inputSchema</code> aqui e <code className="font-mono">input_schema</code> na API do Claude:
             o cliente MCP de cada agente converte para o formato do seu modelo.
           </span>
@@ -513,11 +513,11 @@ const WhyMcp: React.FC = () => (
   <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="why-mcp">
     <h2 id="why-mcp" className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
       <Lightbulb className="h-4 w-4 text-slate-500" aria-hidden="true" />
-      Por que MCP, além de reaproveitar a tradução
+      Por que escolhi MCP, além de reaproveitar a tradução
     </h2>
     <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
       O modelo nunca chama a API: quem chama é o código, no app (etapa 2) ou no servidor MCP (etapa 3). O MCP padroniza onde
-      esse código mora e como os agentes chegam até ele. Cada razão abaixo diz se esta tela mostra ou não.
+      esse código mora e como os agentes chegam até ele. Em cada razão abaixo indico se mostrei isso nesta tela.
     </p>
     <ul className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
       {REASONS.map(({ icon: Icon, title, text, here }) => (
@@ -538,7 +538,7 @@ const WhyMcp: React.FC = () => (
           Quando não vale a pena
         </p>
         <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
-          Um agente só, uma API só, ou um protótipo: a tool dentro do app (etapa 2) é mais simples. O MCP acrescenta um servidor
+          Com um agente só, uma API só, ou num protótipo, eu ficaria com a tool dentro do app (etapa 2). O MCP acrescenta um servidor
           para manter, um salto de rede a mais e um ponto a proteger. E conectar um servidor MCP de terceiros é confiar nele: o que
           as tools devolvem entra no contexto do modelo e pode trazer instruções maliciosas (prompt injection).
         </p>
@@ -581,7 +581,7 @@ export const McpModuleView: React.FC<McpModuleViewProps> = ({ onBackHome }) => {
         </div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">MCP: de uma API a uma ferramenta para qualquer agente</h1>
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
-          Duas APIs públicas de verdade, cada uma em três camadas: a API pura, a tradução que deixa um agente usá-la (uma tool) e o
+          Peguei duas APIs públicas de verdade e montei cada uma em três camadas: a API pura, a tradução que deixa um agente usá-la (uma tool) e o
           servidor MCP que publica essa tradução para qualquer agente. Tudo abaixo roda ao vivo.
         </p>
         <ErrorText text={loadError} />

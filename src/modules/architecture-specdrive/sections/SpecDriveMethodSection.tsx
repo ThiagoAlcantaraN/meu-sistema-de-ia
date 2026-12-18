@@ -12,8 +12,8 @@ const LEVELS = [
   { icon: Flag, name: 'Release', text: 'Marco do roadmap com um objetivo claro (ex.: R1 · Fundação e publicação).' },
   { icon: Layers, name: 'Épico', text: 'Objetivo de negócio que agrupa features (ex.: Engenharia e entrega contínua).' },
   { icon: Puzzle, name: 'Feature', text: 'Capacidade entregável do produto (ex.: Pipeline CI/CD).' },
-  { icon: BookOpen, name: 'História', text: 'Necessidade de um usuário no formato Como / Quero / Para.' },
-  { icon: ListChecks, name: 'Critérios de aceite', text: 'Condições verificáveis que definem quando a história está pronta.' },
+  { icon: BookOpen, name: 'História', text: 'Escrevo a necessidade de um usuário no formato Como / Quero / Para.' },
+  { icon: ListChecks, name: 'Critérios de aceite', text: 'Condições verificáveis que uso para dizer quando a história está pronta.' },
 ];
 
 const WORKFLOW = [
@@ -32,13 +32,13 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
     <section className="space-y-3">
       <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
         <h2 className="text-sm font-semibold text-slate-900">05. Método SpecDrive</h2>
-        <span className="text-xs text-slate-500">Desenvolvimento guiado por especificações escritas como histórias</span>
+        <span className="text-xs text-slate-500">Desenvolvo guiado por especificações escritas como histórias</span>
       </div>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
         {/* Hierarquia */}
         <div className="rounded-lg border border-slate-200 bg-white p-4 xl:col-span-4">
-          <h3 className="mb-3 text-xs font-semibold text-slate-900">Como uma especificação é organizada</h3>
+          <h3 className="mb-3 text-xs font-semibold text-slate-900">Como organizo uma especificação</h3>
           <ol className="space-y-2.5">
             {LEVELS.map(({ icon: Icon, name, text }, i) => (
               <li key={name} className="flex gap-2.5" style={{ paddingLeft: `${i * 8}px` }}>

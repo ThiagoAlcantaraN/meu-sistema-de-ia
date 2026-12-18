@@ -54,19 +54,19 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
             01. Quando Aplicar Fine-tuning vs. RAG
           </h2>
           <span className="text-xs text-slate-500">
-            Separação entre forma (pesos) e fato (contexto recuperado)
+            Separei forma (pesos) de fato (contexto recuperado)
           </span>
         </div>
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-xs border-t border-slate-200 pt-4">
           <div>
-            <div className="font-medium text-slate-500 mb-1">Objetivo Correto</div>
+            <div className="font-medium text-slate-500 mb-1">O que escolhi treinar</div>
             <div className="text-slate-800 leading-relaxed">
-              Ensinar formato JSON estrito, taxonomia regulatória interna e redução de tokens de instrução no prompt.
+              Formato JSON estrito, taxonomia regulatória interna e redução de tokens de instrução no prompt.
             </div>
           </div>
           <div>
-            <div className="font-medium text-slate-500 mb-1">O que Não Treinar</div>
+            <div className="font-medium text-slate-500 mb-1">O que deixei fora do treino</div>
             <div className="text-slate-800 leading-relaxed">
               Regras que mudam semanalmente, saldos contratuais ou documentos com restrição individual de acesso RBAC.
             </div>

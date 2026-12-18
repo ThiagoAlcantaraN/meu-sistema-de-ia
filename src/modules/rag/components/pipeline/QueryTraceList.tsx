@@ -198,7 +198,7 @@ export const QueryTraceList: React.FC<{
     <StageSection
       step="4.2"
       title="Rastro de cada busca"
-      description="Toda pergunta fica gravada em rag.queries, venha ela daqui, do chat ou da etapa Guardrails. Abra uma para ver o caminho: quem perguntou e quando, o embedding da pergunta e os trechos que a busca híbrida achou, com o motivo de cada um entrar."
+      description="Gravo toda pergunta em rag.queries, venha ela daqui, do chat ou da etapa Guardrails. Cada uma abre o caminho que fez: quem perguntou e quando, o embedding da pergunta e os trechos que a busca híbrida achou, com o motivo de cada um entrar."
     >
       {history.length === 0 ? (
         <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">

@@ -90,7 +90,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
       <StageSection
         step="5.1"
         title="Reranking com Cohere"
-        description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. O reranker é um cross-encoder: lê a pergunta e cada candidato juntos e dá uma nota de relevância de 0 a 1, bem mais precisa. Ele reavalia os 10 candidatos da fusão e só os melhores viram contexto do modelo."
+        description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. Por isso acrescentei um reranker, um cross-encoder que lê a pergunta e cada candidato juntos e dá uma nota de relevância de 0 a 1, bem mais precisa. Ele reavalia os 10 candidatos da fusão e só os melhores viram contexto do modelo."
       >
         <div className="grid grid-cols-1 gap-3 text-[11px] leading-relaxed text-slate-600 md:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3">
@@ -100,9 +100,9 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
           <div className="rounded-lg bg-slate-50 p-3">
             <p className="font-semibold text-slate-800">Cohere Rerank</p>
             <p>
-              <code className="font-mono text-[10px]">POST /v2/rerank</code> chamado pelo servidor, modelo{' '}
-              <code className="font-mono text-[10px]">{result?.rerankModel ?? 'rerank-v3.5'}</code>. A chave nunca chega ao
-              navegador.
+              Chamo <code className="font-mono text-[10px]">POST /v2/rerank</code> pelo servidor, modelo{' '}
+              <code className="font-mono text-[10px]">{result?.rerankModel ?? 'rerank-v3.5'}</code>, e mantenho a chave longe
+              do navegador.
             </p>
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
@@ -243,7 +243,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
         <StageSection
           step="5.3"
           title={`Os ${kept.length} trechos que vão para o prompt`}
-          description="É este texto, com a fonte de cada trecho, que o modelo recebe como contexto para responder. No chat, um trecho com nota abaixo de 0,1 também fica de fora: é o guardrail de relevância."
+          description="É este texto, com a fonte de cada trecho, que o modelo recebe como contexto para responder. No chat, também descarto trecho com nota abaixo de 0,1: é o guardrail de relevância."
         >
           <ol className="space-y-2">
             {kept.map((item) => {

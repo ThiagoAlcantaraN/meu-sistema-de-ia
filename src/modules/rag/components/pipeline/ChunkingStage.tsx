@@ -125,7 +125,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
       <StageSection
         step="2.1"
         title="Divisão em chunks"
-        description={`As ${parseFormat === 'json' ? 'seções do JSON' : 'seções do Markdown'} são divididas em trechos menores, cortando de preferência em fim de parágrafo ou de frase. É o chunk que a busca encontra e que vai para o prompt: pequeno demais perde contexto, grande demais traz ruído e gasta tokens.`}
+        description={`Divido as ${parseFormat === 'json' ? 'seções do JSON' : 'seções do Markdown'} em trechos menores, cortando de preferência em fim de parágrafo ou de frase. É o chunk que a busca encontra e que vai para o prompt, por isso calibrei o tamanho: pequeno demais perde contexto, grande demais traz ruído e gasta tokens.`}
       >
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
@@ -170,7 +170,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
       <StageSection
         step="2.2"
         title="Overlap (sobreposição) e o primeiro recorte"
-        description="Cada chunk começa repetindo o fim do anterior. Assim uma frase ou cláusula cortada na fronteira aparece inteira em pelo menos um dos dois, e a busca não perde a ideia no meio. O custo é armazenar e processar um pouco de texto repetido; o usual é algo entre 10% e 20% do tamanho do chunk."
+        description="Fiz cada chunk começar repetindo o fim do anterior: uma frase ou cláusula cortada na fronteira aparece inteira em pelo menos um dos dois, e a busca não perde a ideia no meio. O custo é armazenar e processar um pouco de texto repetido; por isso fico na faixa usual, entre 10% e 20% do tamanho do chunk."
       >
         <div className="mb-1.5 flex items-center justify-between text-xs">
           <label htmlFor="chunk-overlap" className="font-medium text-slate-700">
@@ -226,7 +226,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
       <StageSection
         step="2.3"
         title="Embedding"
-        description={`Cada chunk vira um vetor de ${status?.embeddingDimensions ?? 1024} números que representa o significado do texto: textos parecidos geram vetores próximos, mesmo com palavras diferentes. O vetor vem do modelo ${doc.embedding_model} da Cohere e fica gravado na coluna embedding (tipo vector do pgvector), com um índice HNSW para buscar os mais próximos rápido.`}
+        description={`Transformo cada chunk num vetor de ${status?.embeddingDimensions ?? 1024} números que representa o significado do texto, para que textos parecidos fiquem próximos mesmo com palavras diferentes. Gero o vetor com o modelo ${doc.embedding_model} da Cohere e gravo na coluna embedding (tipo vector do pgvector), com um índice HNSW para buscar os mais próximos rápido.`}
       >
         {embeddingChunk && (
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[auto_1fr]">

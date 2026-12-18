@@ -27,7 +27,7 @@ export const SKILLS: SkillEntry[] = [
     origin: 'Anthropic',
     scope: 'Embutida no Claude Code',
     summary:
-      'Referência atualizada da API do Claude: modelos, preços, parâmetros, tool use, cache e migração entre modelos. Evita escrever código com um formato antigo da API.',
+      'Referência atualizada da API do Claude: modelos, preços, parâmetros, tool use, cache e migração entre modelos. Uso para não escrever código com um formato antigo da API.',
     usedFor: [
       'Chamadas ao Claude Opus 5.5 com esforço baixo e fallback automático quando o modelo recusa',
       'Laço de tool use da tela de MCP (tool_use e tool_result)',

@@ -42,7 +42,7 @@ export const ArchitectureDecisionSection: React.FC = () => (
 
         <div className="space-y-4">
           <div>
-            <div className="mb-1.5 font-semibold text-slate-900">Por que esta escolha</div>
+            <div className="mb-1.5 font-semibold text-slate-900">Por que escolhi assim</div>
             <ul className="space-y-1.5">
               {ADR.reasons.map((reason) => (
                 <li key={reason} className="flex items-start gap-2 leading-relaxed text-slate-700">

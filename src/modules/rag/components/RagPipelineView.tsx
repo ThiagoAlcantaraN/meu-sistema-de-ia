@@ -196,8 +196,8 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       <div>
         <h1 className="text-xl font-semibold tracking-tight text-slate-900">Pipeline de RAG</h1>
         <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
-          O caminho que um documento faz até virar contexto para o modelo, rodando de verdade: os dados ficam num
-          PostgreSQL com pgvector e os embeddings e o reranking vêm da Cohere. Clique em cada etapa para ver o que
+          Montei o caminho que um documento faz até virar contexto para o modelo, rodando de verdade: guardo os dados
+          num PostgreSQL com pgvector e uso a Cohere para os embeddings e o reranking. Cada etapa mostra o que
           aconteceu nela.
         </p>
       </div>

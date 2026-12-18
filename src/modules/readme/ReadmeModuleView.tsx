@@ -10,7 +10,7 @@ interface ReadmeModuleViewProps {
 
 const README_MARKDOWN = `# Meu sistema de IA
 
-Plataforma modular de demonstração técnica para análise documental com Agente de IA, pipeline **RAG**, protocolo **MCP**, estratégia de **Fine-tuning**, **Arquitetura/SpecDrive** e **Gestão de tarefas**.
+Plataforma modular que construí como demonstração técnica de análise documental com Agente de IA, pipeline **RAG**, protocolo **MCP**, estratégia de **Fine-tuning**, **Arquitetura/SpecDrive** e **Gestão de tarefas**.
 
 ## 1. Mapa de Módulos
 
@@ -23,7 +23,7 @@ Plataforma modular de demonstração técnica para análise documental com Agent
 
 ## 2. Organização Modular do Código
 
-Cada módulo da tela tem sua própria pasta em \`src/modules/\`, com tela, regras e dados juntos.
+Organizei cada módulo da tela na sua própria pasta em \`src/modules/\`, com tela, regras e dados juntos.
 
 - \`src/modules/rag/engine/\`: chunking (\`chunkingEngine.ts\`), recuperação com pré-filtro RBAC (\`retrievalEngine.ts\`) e conector do agente (\`agentConnector.ts\`).
 - \`src/modules/agent-tai/\`: coruja assistente TAI (\`OwlAssistant.tsx\`, \`CorujaTai.tsx\`) e detecção de intenção (\`homeWorkflowEngine.ts\`).
@@ -32,12 +32,12 @@ Cada módulo da tela tem sua própria pasta em \`src/modules/\`, com tela, regra
 - \`server/\`: backend Express. Rotas em \`server/routes/\` e integração com o Claude e a Cohere em \`server/ai/\`.
 - \`docs/ARQUITETURA.md\`: Documentação técnica consolidada do projeto.
 
-## 3. Roteiro Sugerido para Demonstração ao Vivo
+## 3. Roteiro que Uso na Demonstração ao Vivo
 
-1. Abra **Arquitetura/SpecDrive** para explicar a decisão pelo monólito modular, a stack e o método SpecDrive.
-2. Em **Gestão de tarefas**, mostre o roadmap, com as histórias de cada release em cada fase, e o Kanban: cada história com critérios de aceite, divisão Eu × IA e o commit que a entregou.
-3. Clique na **coruja (TAI)** no canto inferior direito (ela pode ser arrastada para qualquer lugar) e envie *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
-4. Acesse **RAG** para inspecionar o documento convertido em Markdown, ajustar \`chunkSize\` e \`overlap\` em tempo real e validar citações por chunk.`;
+1. Abro **Arquitetura/SpecDrive** para explicar a decisão pelo monólito modular, a stack e o método SpecDrive.
+2. Em **Gestão de tarefas**, mostro o roadmap, com as histórias de cada release em cada fase, e o Kanban: cada história com critérios de aceite, divisão Eu × IA e o commit que a entregou.
+3. Clico na **coruja (TAI)** no canto inferior direito (ela pode ser arrastada para qualquer lugar) e envio *"Quero subir meu documento de regras de XPTO"* para disparar a ingestão conversacional.
+4. Abro o **RAG** para inspecionar o documento convertido em Markdown, ajustar \`chunkSize\` e \`overlap\` em tempo real e validar citações por chunk.`;
 
 export const ReadmeModuleView: React.FC<ReadmeModuleViewProps> = ({
   onBackHome,

@@ -87,7 +87,7 @@ const PIPELINE_STAGES: StageSpec[] = [
     subtitle: 'Orquestração e ferramentas',
     modulePath: 'server/routes/agentChat.ts · src/modules/rag/engine/agentConnector.ts',
     summary:
-      'Encapsula chamadas ao LLM no servidor (/api/agent/chat) via @google/genai e abstrai conectores MCP (Model Context Protocol) para dados transacionais read-only.',
+      'Concentrei as chamadas ao Claude no servidor (/api/rag/ask, orquestrado por um grafo do LangGraph, e /api/agent/chat) com o SDK da Anthropic, e publiquei duas APIs públicas como tools num servidor MCP em /mcp.',
     inputs: 'Pergunta + histórico recente + Top-K chunks autorizados',
     outputs: 'Resposta aterrada com citações explícitas [Chunk #XX]',
     securityControl:
@@ -155,9 +155,9 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
           Arquitetura/SpecDrive — Decisões, Stack e Método de Entrega
         </h1>
         <p className="mt-1.5 max-w-3xl text-xs leading-relaxed text-slate-600">
-          Como este sistema foi pensado: o estilo de arquitetura escolhido e o porquê, as tecnologias de
-          cada camada, o método SpecDrive que transforma especificações em entregas e, por fim, o pipeline
-          de IA com seus controles de segurança e governança.
+          Como pensei este sistema: o estilo de arquitetura que escolhi e o porquê, as tecnologias de
+          cada camada, o método SpecDrive com que transformo especificações em entregas e, por fim, o
+          pipeline de IA com os controles de segurança e governança que implementei.
         </p>
       </div>
 

@@ -186,9 +186,9 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                 {usesDatabase ? 'Pronto para consultar os documentos indexados' : 'Pronto para consultar o documento ativo'}
               </h2>
               <p className="text-xs leading-relaxed text-slate-500">
-                O pipeline aplica pré-filtragem RBAC para o perfil{' '}
+                Implementei uma pré-filtragem RBAC: os trechos recuperados passam pelo filtro do perfil{' '}
                 <strong className="font-medium text-slate-700">{userProfile}</strong>{' '}
-                antes de enviar os trechos recuperados ao agente. Teste trocar o perfil acima para observar o controle de acesso em tempo real.
+                antes de chegar ao agente. Troque o perfil acima e o controle de acesso muda na hora.
               </p>
             </div>
 

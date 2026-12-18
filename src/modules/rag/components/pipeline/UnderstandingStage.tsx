@@ -341,7 +341,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         title="Entender a pergunta antes de buscar"
         description={
           <>
-            Entre a pergunta e a busca há um grafo montado com o <strong className="font-medium text-slate-700">LangGraph</strong>{' '}
+            Entre a pergunta e a busca coloquei um grafo do <strong className="font-medium text-slate-700">LangGraph</strong>{' '}
             (a versão em TypeScript, @langchain/langgraph). Cada nó é uma função do servidor; as arestas condicionais decidem
             o próximo passo a partir do que o nó anterior descobriu.
           </>
@@ -363,8 +363,8 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               Fato direto vai para o Haiku; comparar, calcular ou aplicar regras vai para o Opus.{' '}
-              <span className="font-medium text-slate-800">Reduz custo e tempo,</span> não alucinação: por isso a decisão fica
-              gravada e a verificação continua valendo.
+              <span className="font-medium text-slate-800">Reduz custo e tempo,</span> não alucinação: por isso gravo a decisão
+              e mantenho a verificação valendo.
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 p-3">
@@ -373,7 +373,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               Se a resposta do Haiku for reprovada na verificação, o grafo volta e responde com o Opus antes de desistir.{' '}
-              <span className="font-medium text-slate-800">Reduz alucinação</span> sem pagar o modelo maior em toda pergunta.
+              Assim <span className="font-medium text-slate-800">reduzo alucinação</span> sem pagar o modelo maior em toda pergunta.
             </p>
           </div>
         </div>
@@ -383,7 +383,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
       <StageSection
         step="3.2"
         title="O grafo e o caminho da pergunta"
-        description="Rode uma pergunta e veja por onde ela passou: o caminho percorrido fica em azul. É o mesmo caminho que o chat e a TAI usam."
+        description="Rode uma pergunta: o caminho que ela fez fica em azul. Liguei o chat e a TAI a este mesmo grafo."
       >
         <form
           onSubmit={(e) => {
@@ -537,7 +537,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
       <StageSection
         step="3.3"
         title="Últimas perguntas no grafo"
-        description="Cada pergunta (desta tela, do chat ou da TAI) grava o caminho em rag.ask_runs. Clique para ver o caminho no desenho acima."
+        description="Gravo o caminho de cada pergunta (desta tela, do chat ou da TAI) em rag.ask_runs. Clique para ver o caminho no desenho acima."
         aside={
           <button
             type="button"
@@ -596,11 +596,11 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
       {/* 3.4 Como foi orquestrado */}
       <StageSection
         step="3.4"
-        title="Como orquestramos com o LangGraph"
+        title="Como implementei a orquestração com o LangGraph"
         description={
           <>
             O estado da pergunta (análise, trechos, rascunho, tentativas e o rastro) passa de nó em nó; cada nó devolve só o que
-            mudou. As decisões ficam nas arestas condicionais, não espalhadas em <code>if</code>s dentro da rota.
+            mudou. Deixei as decisões nas arestas condicionais, em vez de espalhá-las em <code>if</code>s dentro da rota.
             {graph && (
               <>
                 {' '}

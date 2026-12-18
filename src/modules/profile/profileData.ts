@@ -322,7 +322,7 @@ export const DEMONSTRATED_SKILLS: { title: string; text: string; module: AppView
   },
   {
     title: 'Estratégia de modelos',
-    text: 'Quando usar Fine-tuning, quando usar RAG e como preparar os dados.',
+    text: 'Quando escolho Fine-tuning, quando escolho RAG e como preparo os dados.',
     module: 'fine-tuning',
   },
   {

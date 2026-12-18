@@ -49,7 +49,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'Readme',
       subtitle: 'Documentação e Guia da Demonstração',
       description:
-        'Visão inicial do projeto, mapa completo dos módulos, estrutura do código em TypeScript e roteiro sugerido para apresentação técnica ao vivo.',
+        'Visão inicial do projeto, mapa completo dos módulos, estrutura do código em TypeScript e o roteiro que uso na apresentação técnica ao vivo.',
       meta: '6 módulos · Guia técnico',
       icon: BookOpen,
     },
@@ -59,7 +59,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'Arquitetura/SpecDrive',
       subtitle: 'Decisões, Stack e Método de Entrega',
       description:
-        'Por que um monólito modular, a stack de cada camada, o método SpecDrive de especificação e o pipeline de IA com RBAC e auditoria.',
+        'Por que escolhi um monólito modular, a stack de cada camada, o método SpecDrive de especificação e o pipeline de IA com RBAC e auditoria.',
       meta: `ADR-001 · ${auditEventCount} eventos auditados`,
       icon: Layers,
     },
@@ -79,7 +79,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'RAG',
       subtitle: 'Retrieval-Augmented Generation',
       description:
-        'Pipeline completo de ingestão documental, conversão para Markdown, geração de chunks com overlap, pré-filtragem RBAC e consulta com citações.',
+        'O pipeline que implementei de ingestão documental, conversão para Markdown, geração de chunks com overlap, pré-filtragem RBAC e consulta com citações.',
       meta: `${documentCount} documentos · ${chunkCount} chunks ativos`,
       icon: Database,
     },
@@ -89,7 +89,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'MCP',
       subtitle: 'Model Context Protocol',
       description:
-        'Duas APIs públicas reais (CEP e cotação do dólar) da API pura à tool do agente e ao servidor MCP que qualquer agente pode conectar.',
+        'Integrei duas APIs públicas reais (CEP e cotação do dólar), da API pura à tool do agente e ao servidor MCP que qualquer agente pode conectar.',
       meta: `${mcpToolCount} APIs reais · servidor MCP em /mcp`,
       icon: Network,
     },

@@ -504,8 +504,8 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             <p className="font-mono text-[11px] font-semibold text-blue-700">7.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Avaliação contínua</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
-              {cases.length} perguntas fixas rodam contra a pipeline real. Depois de subir um documento ou mudar um parâmetro,
-              rode de novo e compare com a rodada anterior.
+              Montei {cases.length} perguntas fixas que rodam contra a pipeline real. Depois de subir um documento ou mudar um
+              parâmetro, rodo de novo e comparo com a rodada anterior.
             </p>
           </div>
           <div className="w-full lg:w-[26rem]">
@@ -718,7 +718,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
             <span>
-              <span className="font-mono text-[11px] font-semibold text-blue-700">6.4 </span>
+              <span className="font-mono text-[11px] font-semibold text-blue-700">7.4 </span>
               <span className="text-sm font-semibold text-slate-900">Resultado por pergunta</span>
               {candidateResults && (
                 <span className="ml-2 text-[11px] text-slate-500">
@@ -798,7 +798,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
         >
           <span>
-            <span className="font-mono text-[11px] font-semibold text-blue-700">6.5 </span>
+            <span className="font-mono text-[11px] font-semibold text-blue-700">7.5 </span>
             <span className="text-sm font-semibold text-slate-900">Conjunto de avaliação</span>
             <span className="ml-2 text-[11px] text-slate-500">
               {cases.filter((c) => c.kind === 'relevant').length} tem que achar ·{' '}

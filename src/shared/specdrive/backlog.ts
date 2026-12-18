@@ -897,6 +897,31 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-18',
   },
 
+  {
+    id: 'US-38',
+    featureId: 'FT-04.1',
+    title: 'Textos do site contados por quem fez',
+    asA: 'avaliador numa entrevista',
+    iWant: 'ler o site como o relato do que o Thiago construiu e decidiu',
+    soThat: 'eu avalie o trabalho dele, e não leia um material de aula',
+    acceptanceCriteria: [
+      'Títulos e descrições das telas estão na 1ª pessoa ("implementei", "escolhi", "medi"), sem "nós", "veja" ou "repare"',
+      'Botões, avisos de configuração, dados de exemplo e prompts continuam como estavam',
+      'A TAI fala com o visitante e, ao descrever o sistema, atribui o trabalho ao Thiago',
+      'Textos desatualizados corrigidos: SDK da Anthropic (não @google/genai), busca com pgvector e o MCP real',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Percebi que o tom de aula pegaria mal numa entrevista e defini como queria: eu como protagonista.',
+      ai: 'Escreveu a regra de tom, reescreveu os textos de todas as telas em paralelo por módulo, revisou o conjunto e corrigiu três textos que estavam desatualizados em relação ao código.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/rag/components/pipeline/UnderstandingStage.tsx', 'UnderstandingStage.tsx'), file('src/modules/architecture-specdrive/architectureData.ts', 'architectureData.ts')],
+    completedAt: '2026-12-18',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

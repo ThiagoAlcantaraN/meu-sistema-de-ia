@@ -138,8 +138,8 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
           )}
           {open && (
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">
-              Calculado com os tokens e as buscas que a Cohere e a Anthropic cobraram em cada chamada. Atualiza a cada etapa
-              que você roda. Clique num modelo para ver o preço base dele.
+              Calculo com os tokens e as buscas que a Cohere e a Anthropic cobraram em cada chamada. Atualiza a cada etapa
+              rodada. Clique num modelo para ver o preço base dele.
             </p>
           )}
         </div>
@@ -475,12 +475,12 @@ const ModelPriceDialog: React.FC<{
             <p className="font-semibold text-slate-900">De onde vêm esses números</p>
             <p className="mt-1">
               <strong className="font-semibold">Quantidade:</strong> a cada chamada, a própria resposta da API da {price.provider}{' '}
-              informa quanto foi cobrado, no campo <code className="font-mono text-[10px]">{price.usageField}</code>. O servidor
-              grava esse número em rag.usage_operations; não é estimativa.
+              informa quanto foi cobrado, no campo <code className="font-mono text-[10px]">{price.usageField}</code>. Gravo esse
+              número em rag.usage_operations; não é estimativa.
             </p>
             <p className="mt-1">
-              <strong className="font-semibold">Preço por unidade:</strong> a resposta da API não traz o preço. Ele vem da tabela
-              pública da {price.provider}, conferida em {checked} e guardada em{' '}
+              <strong className="font-semibold">Preço por unidade:</strong> a resposta da API não traz o preço. Tirei da tabela
+              pública da {price.provider}, conferi em {checked} e guardei em{' '}
               <code className="font-mono text-[10px]">server/ai/pricing.ts</code>.{' '}
               <a href={price.pricingUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-0.5 text-blue-700 underline">
                 Ver a tabela <ExternalLink className="h-3 w-3" />

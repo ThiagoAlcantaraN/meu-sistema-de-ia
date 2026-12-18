@@ -100,7 +100,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
       <StageSection
         step="4.1"
         title="Pergunta e filtro de acesso"
-        description="A pergunta vira duas coisas: termos para a busca por palavras e um embedding (Cohere, input_type search_query) para a busca por significado. O filtro de acesso entra no próprio SQL: um chunk que o perfil não pode ler nunca é candidato, nem chega ao prompt."
+        description="Transformo a pergunta em duas coisas: termos para a busca por palavras e um embedding (Cohere, input_type search_query) para a busca por significado. Coloquei o filtro de acesso no próprio SQL: um chunk que o perfil não pode ler nunca é candidato, nem chega ao prompt."
       >
         <form
           onSubmit={(e) => {
@@ -183,7 +183,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
             <StageSection
               step="4.3"
               title="Busca lexical por palavras"
-              description="Full-text search do Postgres em português: tira acentos, reduz as palavras ao radical (prazo, prazos → praz) e ranqueia com ts_rank_cd, que valoriza termos que aparecem mais e mais próximos. Imbatível para siglas, códigos e números (LGPD, KMS, 120 req/min), mas não entende sinônimos."
+              description="Uso a full-text search do Postgres em português: tira acentos, reduz as palavras ao radical (prazo, prazos → praz) e ranqueia com ts_rank_cd, que valoriza termos que aparecem mais e mais próximos. Escolhi para não perder siglas, códigos e números (LGPD, KMS, 120 req/min); sozinha, porém, não entende sinônimos."
             >
               <RankedList
                 hits={result.hits}
@@ -196,7 +196,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
             <StageSection
               step="4.4"
               title="Busca por embeddings"
-              description="O embedding da pergunta é comparado com o de cada chunk pela distância de cosseno do pgvector (operador <=>, índice HNSW). Acha trechos com o mesmo significado mesmo sem as mesmas palavras, mas pode deixar passar um código ou sigla específicos."
+              description="Comparo o embedding da pergunta com o de cada chunk pela distância de cosseno do pgvector (operador <=>, índice HNSW). Acha trechos com o mesmo significado mesmo sem as mesmas palavras, mas pode deixar passar um código ou sigla específicos: por isso combinei as duas buscas."
             >
               <RankedList hits={result.hits} kind="semantic" color="bg-sky-500" emptyText="Nenhum chunk permitido para buscar." />
             </StageSection>
@@ -205,7 +205,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
           <StageSection
             step="4.5"
             title="Fusão das duas buscas (Reciprocal Rank Fusion)"
-            description="As notas das duas buscas estão em escalas diferentes, então a fusão usa só a posição: cada chunk soma 1 / (60 + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Os 10 primeiros seguem para o reranking."
+            description="As notas das duas buscas estão em escalas diferentes, então escolhi uma fusão que usa só a posição: cada chunk soma 1 / (60 + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Mando os 10 primeiros para o reranking."
             aside={
               <button
                 type="button"

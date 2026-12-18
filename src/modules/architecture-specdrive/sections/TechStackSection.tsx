@@ -6,7 +6,7 @@ export const TechStackSection: React.FC = () => (
   <section className="space-y-3">
     <div className="flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
       <h2 className="text-sm font-semibold text-slate-900">04. Stack tecnológica</h2>
-      <span className="text-xs text-slate-500">O que usamos e por quê</span>
+      <span className="text-xs text-slate-500">O que escolhi e por quê</span>
     </div>
 
     <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">

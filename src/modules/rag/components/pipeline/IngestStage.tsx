@@ -175,10 +175,10 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <p className="font-mono text-[11px] font-semibold text-blue-700">1.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Receber o documento</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
-              O ponto de partida da pipeline. Envie um arquivo (.md, .txt, .csv, .json) ou cole um texto: o servidor faz
-              o parse, divide em chunks, gera os embeddings e grava tudo no Postgres. Marcações como{' '}
-              <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> definem quem pode
-              ler cada trecho.
+              O ponto de partida da pipeline. Envie um arquivo (.md, .txt, .csv, .json) ou cole um texto: no servidor, faço
+              o parse, divido em chunks, gero os embeddings e gravo tudo no Postgres. Usei marcações como{' '}
+              <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> para definir quem
+              pode ler cada trecho.
             </p>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-2">
@@ -322,7 +322,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           </div>
           <p className="mb-3 max-w-3xl text-[11px] leading-relaxed text-slate-500">
             Marque em <strong className="font-medium text-slate-700">Consultar</strong> os documentos que o chat, a busca em
-            todos e os Evals usam. Enviar um arquivo com um nome que já existe cria uma{' '}
+            todos e os Evals usam. Tratei o envio de um arquivo com nome repetido como uma{' '}
             <strong className="font-medium text-slate-700">nova versão</strong>: ela entra na consulta e a anterior sai, mas
             continua no banco para comparar ou voltar. Clique numa linha para ver o parse e os chunks dela.
           </p>
@@ -449,8 +449,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           <p className="font-mono text-[11px] font-semibold text-blue-700">1.2</p>
           <h2 className="text-sm font-semibold text-slate-900">Parse do documento</h2>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500">
-            Antes de dividir em chunks, o documento bruto é convertido num formato limpo e previsível. O servidor grava as
-            duas saídas; escolha qual ver:
+            Antes de dividir em chunks, converto o documento bruto num formato limpo e previsível. Gravo as duas saídas no
+            servidor; escolha qual ver:
           </p>
         </header>
 
@@ -490,7 +490,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                   </span>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-slate-700">{option.summary}</p>
-                <p className="mt-3 text-[11px] font-semibold text-slate-800">Por que usar</p>
+                <p className="mt-3 text-[11px] font-semibold text-slate-800">O que pesou na escolha</p>
                 <ul className="mt-1 space-y-1">
                   {option.reasons.map((reason) => (
                     <li key={reason} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">

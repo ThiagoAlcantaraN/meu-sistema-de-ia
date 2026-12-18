@@ -395,7 +395,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
 
     {/* Ponte para o portfólio */}
     <section className="space-y-4">
-      <SectionTitle icon={ArrowRight}>O que este portfólio mostra na prática</SectionTitle>
+      <SectionTitle icon={ArrowRight}>O que construí neste portfólio</SectionTitle>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {DEMONSTRATED_SKILLS.map((skill) => (
           <button

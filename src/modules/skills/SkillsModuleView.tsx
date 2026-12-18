@@ -19,9 +19,9 @@ export const SkillsModuleView: React.FC<SkillsModuleViewProps> = ({ onBackHome }
       </div>
       <h1 className="text-xl font-semibold tracking-tight text-slate-900">Skills</h1>
       <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-600">
-        Skills são pacotes de conhecimento que o Claude Code carrega quando a tarefa pede: uma pasta com um{' '}
+        Uso Skills para dar ao Claude Code conhecimento sob demanda: cada uma é uma pasta com um{' '}
         <code className="font-mono">SKILL.md</code> (nome, descrição e instruções) e, se precisar, scripts e referências. O Claude
-        lê só a descrição de cada uma e abre o resto na hora certa. Estas são as que estão em uso ou instaladas neste sistema.
+        lê só a descrição de cada uma e abre o resto na hora certa. Estas são as que usei ou instalei neste sistema.
       </p>
     </div>
 
@@ -92,7 +92,7 @@ export const SkillsModuleView: React.FC<SkillsModuleViewProps> = ({ onBackHome }
     <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="skills-anatomy">
       <h2 id="skills-anatomy" className="flex items-center gap-1.5 text-sm font-semibold text-slate-900">
         <FolderTree className="h-4 w-4 text-slate-500" aria-hidden="true" />
-        Como uma Skill é montada
+        Como as Skills que uso são montadas
       </h2>
       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
         <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-slate-100">{`.claude/skills/minha-skill/
@@ -123,7 +123,7 @@ Passo a passo, regras e exemplos...`}</pre>
           </li>
           <li>
             A descrição é o gatilho: o Claude compara o pedido com a descrição de cada Skill e só então lê as instruções. Por isso
-            muitas Skills instaladas custam pouco contexto.
+            mantenho várias instaladas gastando pouco contexto.
           </li>
         </ul>
       </div>

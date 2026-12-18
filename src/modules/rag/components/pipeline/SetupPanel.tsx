@@ -39,7 +39,7 @@ export const SetupPanel: React.FC<SetupPanelProps> = ({ status, error }) => {
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-xs">
       <p className="font-semibold text-amber-900">A pipeline precisa do banco e da chave da Cohere no servidor</p>
       <p className="mt-0.5 text-amber-900/80">
-        Nada aqui é simulado: sem eles, as etapas não têm o que mostrar. As variáveis ficam no ambiente do servidor
+        Não simulei nada aqui: sem eles, as etapas não têm o que mostrar. Deixei as variáveis no ambiente do servidor
         (arquivo .env local ou App Settings da Azure), nunca no navegador.
       </p>
       <ul className="mt-3 space-y-1.5">

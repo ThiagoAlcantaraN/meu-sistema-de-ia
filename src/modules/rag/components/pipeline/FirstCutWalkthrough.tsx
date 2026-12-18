@@ -56,13 +56,13 @@ export const FirstCutWalkthrough: React.FC<{ documentId: string; chunks: StoredC
 
       <ol className="space-y-3">
         <Step n={1} title={`Janela de ${chunkSize} caracteres`}>
-          O algoritmo começa na seção “{first.section_heading}”, na posição {first.char_start} do documento, e olha os
+          O algoritmo que implementei começa na seção “{first.section_heading}”, na posição {first.char_start} do documento, e olha os
           próximos {chunkSize} caracteres (o tamanho do chunk configurado).
         </Step>
         <Step n={2} title={`Corte num limite natural: ${span} caracteres ≈ ${Math.ceil(span / 4)} tokens`}>
           {cutEarly ? (
             <>
-              Para não partir uma frase ao meio, o corte recua até o último fim de parágrafo, de frase ou de palavra
+              Para não partir uma frase ao meio, fiz o corte recuar até o último fim de parágrafo, de frase ou de palavra
               antes do limite. O chunk {label(first)} ficou com as posições {first.char_start} a {first.char_end}: {span}{' '}
               caracteres, cerca de {Math.ceil(span / 4)} tokens (a conta usada é 1 token ≈ 4 caracteres).
             </>
@@ -82,13 +82,13 @@ export const FirstCutWalkthrough: React.FC<{ documentId: string; chunks: StoredC
             </Step>
             <Step n={4} title={`Resultado: ${second.content.length} caracteres ≈ ${second.token_estimate} tokens`}>
               {label(second)} = {second.overlap_chars} caracteres herdados + {fresh} caracteres novos, até o próximo corte
-              (posição {second.char_end}). Cada chunk vira uma linha em rag.chunks com o seu próprio embedding.
+              (posição {second.char_end}). Gravo cada chunk como uma linha em rag.chunks, com o seu próprio embedding.
             </Step>
           </>
         ) : (
           <Step n={3} title="Sem overlap neste documento">
             Nenhum chunk herdou texto do anterior: o overlap está em zero ou as seções são curtas e cabem num chunk só
-            (o overlap só acontece dentro da mesma seção).
+            (limitei o overlap à mesma seção).
           </Step>
         )}
       </ol>
