@@ -88,6 +88,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 │       ├── types/domain.ts       #     contratos de domínio
 │       ├── rbac/accessControl.ts #     perfis e regras de acesso
 │       ├── specdrive/            #     backlog do produto: épicos, features e histórias
+│       ├── telemetry/            #     Microsoft Clarity e Azure Application Insights
 │       └── components/           #     componentes reutilizáveis
 ├── docs/                         # Arquitetura e guia de deploy
 ├── scripts/azure-setup.sh        # Provisionamento da Azure + OIDC
@@ -131,15 +132,16 @@ npm run dev
 
 ### Variáveis de ambiente
 
-Veja [`.env.example`](.env.example). Todas são lidas **apenas pelo servidor**:
+Veja [`.env.example`](.env.example). Todas são lidas **apenas pelo servidor**, menos as `VITE_*`, que são públicas e entram no JavaScript do site:
 
 - `DATABASE_URL`: PostgreSQL com pgvector (prepare com `db/setup/000_admin_setup.sql`; as tabelas são criadas pelas migrações ao subir o servidor).
 - `COHERE_API_KEY`: embeddings e reranking da pipeline de RAG.
 - `ANTHROPIC_API_KEY`: o Claude que responde no chat (opcional; sem ela o simulador local é usado).
 - `PORT`: porta do Express (padrão `3000`).
 - `APP_URL`: URL pública da aplicação (opcional).
+- `VITE_CLARITY_PROJECT_ID` e `VITE_APPINSIGHTS_CONNECTION_STRING`: telemetria do front-end (opcionais; sem elas, nada é carregado). Em produção ficam nas Variables do GitHub, porque o build roda lá.
 
-> ⚠️ **Segurança:** nenhuma chave é enviada ao navegador nem versionada neste repositório. Em produção, ela fica nas configurações do Azure App Service.
+> ⚠️ **Segurança:** nenhuma chave secreta é enviada ao navegador nem versionada neste repositório. Em produção, ela fica nas configurações do Azure App Service.
 
 ## Deploy (CI/CD Azure)
 

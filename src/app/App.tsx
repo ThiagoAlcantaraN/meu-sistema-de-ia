@@ -21,6 +21,7 @@ import { ragApi } from '../modules/rag/api/ragApi';
 import { useStudy } from '../modules/study/StudyAccess';
 import { StudyToolbar } from '../modules/study/StudyToolbar';
 import { StudiesView } from '../modules/study/StudiesView';
+import { trackView } from '../shared/telemetry/telemetry';
 import type {
   AccessProfile,
   AgentVisualState,
@@ -94,9 +95,10 @@ export default function App() {
     },
   ]);
 
-  // Cada troca de módulo começa no topo da página.
+  // Cada troca de módulo começa no topo da página e conta como uma visualização.
   useEffect(() => {
     window.scrollTo({ top: 0 });
+    trackView(activeView);
   }, [activeView]);
 
   useEffect(() => {

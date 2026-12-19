@@ -62,7 +62,7 @@ export const StudiesView: React.FC = () => {
   }, [revision, lock, tab]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-clarity-mask="true">
       <header className="flex flex-col gap-3 border-b border-slate-200 pb-5 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Estudos</h1>

@@ -973,6 +973,31 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-19',
   },
 
+  {
+    id: 'US-41',
+    featureId: 'FT-02.3',
+    title: 'Observabilidade e analytics do front-end',
+    asA: 'dono do produto',
+    iWant: 'ver como os visitantes usam o site e onde ele falha',
+    soThat: 'eu decida as próximas melhorias com dados de uso, e não por palpite',
+    acceptanceCriteria: [
+      'Microsoft Clarity e Azure Application Insights lidos de variáveis de ambiente, sem ID no código',
+      'Sem a variável, a ferramenta não é carregada e o build continua passando',
+      'Cada troca de tela vira uma visualização, mesmo sem mudança de URL; erros e chamadas à API também são registrados',
+      'A telemetria inicia uma única vez e uma falha nela não derruba o site',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Escolhi as duas ferramentas e defini as regras: IDs só por variável, inicialização única e nenhum evento sem configuração.',
+      ai: 'Implementou o módulo de telemetria, percebeu que o rastreio automático de rotas não veria as telas deste app e passou a registrá-las, e testou com e sem as variáveis.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/shared/telemetry/telemetry.ts', 'telemetry.ts')],
+    completedAt: '2026-12-19',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

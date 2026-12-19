@@ -16,6 +16,7 @@
     "@anthropic-ai/sdk": "^1.22.0",
     "@langchain/core": "^1.5.6",
     "@langchain/langgraph": "^1.8.1",
+    "@microsoft/applicationinsights-web": "^3.4.8",
     "dotenv": "^17.2.3",
     "express": "^4.21.2",
     "lucide-react": "^0.546.0",

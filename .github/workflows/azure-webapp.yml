@@ -7,7 +7,8 @@
 # publish profile fica guardado no GitHub. Configuração em docs/DEPLOY_AZURE.md.
 #
 # Secrets do repositório: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
-# Variables do repositório: AZURE_WEBAPP_NAME
+# Variables do repositório: AZURE_WEBAPP_NAME e, opcionais, VITE_CLARITY_PROJECT_ID e
+# VITE_APPINSIGHTS_CONNECTION_STRING (telemetria do front-end, usadas no build)
 # DATABASE_URL, COHERE_API_KEY e ANTHROPIC_API_KEY NÃO ficam no GitHub: são configuradas direto nas
 # App Settings do App Service (variável de ambiente lida por server/config.ts).
 
@@ -52,6 +53,10 @@ jobs:
 
       - name: Build (front-end + servidor)
         run: npm run build
+        env:
+          # Públicas: o Vite grava estes valores no JavaScript do site. Vazias = desligado.
+          VITE_CLARITY_PROJECT_ID: ${{ vars.VITE_CLARITY_PROJECT_ID }}
+          VITE_APPINSIGHTS_CONNECTION_STRING: ${{ vars.VITE_APPINSIGHTS_CONNECTION_STRING }}
 
       - name: Montar pacote de produção
         run: |

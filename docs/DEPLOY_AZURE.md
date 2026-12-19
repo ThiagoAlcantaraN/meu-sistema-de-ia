@@ -20,6 +20,7 @@ push/PR na main ──► GitHub Actions: build ─────────► d
 | --- | --- | --- |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | GitHub → Settings → Secrets | Identificadores do login OIDC (não são senhas). |
 | `AZURE_WEBAPP_NAME` | GitHub → Settings → Variables | Enquanto não existir, o job de deploy é pulado (só o build roda). |
+| `VITE_CLARITY_PROJECT_ID`, `VITE_APPINSIGHTS_CONNECTION_STRING` | GitHub → Settings → Variables | Telemetria do front-end. Entram no build, por isso não funcionam nas App Settings. Opcionais. |
 | `DATABASE_URL` | **App Service → Configuração (App Settings)** | Postgres com pgvector (`meu_sistema_ia`). Nunca no GitHub nem no código. |
 | `COHERE_API_KEY` | **App Service → Configuração (App Settings)** | Embeddings e reranking da pipeline de RAG. |
 | `ANTHROPIC_API_KEY` | **App Service → Configuração (App Settings)** | Respostas do chat (Claude). Opcional: sem ela o app usa o Simulador RAG Local. |

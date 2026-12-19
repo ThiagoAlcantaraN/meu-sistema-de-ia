@@ -82,6 +82,7 @@ const ConfirmDialog: React.FC<{ options: ConfirmOptions; onClose: (ok: boolean) 
 
   return (
     <div
+      data-clarity-mask="true"
       className="fixed inset-0 z-[80] flex items-end justify-center bg-slate-900/40 p-0 sm:items-center sm:p-6"
       onClick={() => onClose(false)}
     >
