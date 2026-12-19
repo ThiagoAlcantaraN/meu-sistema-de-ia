@@ -2,13 +2,16 @@
  * O caminho de uma pergunta, orquestrado como um grafo do LangGraph.
  *
  *   entrada → analisar ─┬─ ambígua → esclarecer → fim
- *                       └─ clara   → buscar ─┬─ sem trechos → fim
- *                                            └─ responder → verificar ─┬─ aprovada → fim
- *                                                                      ├─ reprovada com o modelo menor → responder (com o maior)
- *                                                                      └─ reprovada com o maior → fim (bloqueada)
+ *                       └─ clara   → cache ─┬─ já respondida → fim
+ *                                           └─ nova → buscar ─┬─ sem trechos → fim
+ *                                                             └─ responder → verificar ─┬─ aprovada → fim (e guarda no cache)
+ *                                                                                       ├─ reprovada com o modelo menor → responder (com o maior)
+ *                                                                                       └─ reprovada com o maior → fim (bloqueada)
  *
  * - analisar: um modelo pequeno (Haiku) lê a pergunta com o histórico, diz se ela é
  *   ambígua, reescreve a pergunta para ficar completa sozinha e classifica a complexidade.
+ * - cache: se a mesma pergunta já foi respondida para este perfil e esta base, entrega
+ *   a resposta pronta e verificada (server/rag/answerCache.ts).
  * - responder: pergunta simples vai para o modelo menor; complexa, para o maior.
  * - verificar: citações + fidelidade. Se o modelo menor errou, o grafo volta e
  *   tenta de novo com o maior antes de desistir.
@@ -25,6 +28,7 @@ import { claudeClient } from '../ai/claudeClient';
 import type { ChatTurn } from '../ai/ragPrompt';
 import { config } from '../config';
 import { pool } from '../db/pool';
+import { lookupAnswer, storeAnswer, type CacheInfo } from './answerCache';
 import {
   MIN_RERANK_SCORE,
   blockedOutputAnswer,
@@ -38,7 +42,7 @@ import {
   type GuardrailVerdict,
 } from './guardrails';
 import { hybridSearch, type QuerySource } from './search';
-import { recordClaudeUsage } from './usage';
+import { generationCost, recordClaudeUsage } from './usage';
 
 /** Modelo para perguntas simples e para a análise da pergunta. */
 export const SMALL_MODEL = 'claude-haiku-5-5';
@@ -46,7 +50,7 @@ export const SMALL_MODEL = 'claude-haiku-5-5';
 export const LARGE_MODEL = config.claudeModel;
 
 export type AskVerdict = GuardrailVerdict;
-export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'buscar' | 'responder' | 'verificar';
+export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'cache' | 'buscar' | 'responder' | 'verificar';
 
 export interface GraphStep {
   node: GraphNode;
@@ -87,9 +91,13 @@ const AskState = Annotation.Root({
   accessProfile: Annotation<AccessProfile>,
   history: Annotation<ChatTurn[]>,
   source: Annotation<QuerySource>,
+  useCache: Annotation<boolean>,
 
   question: Annotation<string>,
   analysis: Annotation<QuestionAnalysis | null>,
+  cache: Annotation<CacheInfo | null>,
+  fingerprint: Annotation<string | null>,
+  queryVector: Annotation<number[] | null>,
   sources: Annotation<AskSource[]>,
   documentCount: Annotation<number>,
   blockedByAccess: Annotation<number>,
@@ -196,7 +204,7 @@ async function analisar(state: State): Promise<Partial<State>> {
       complexity: 'complexa',
       reason: `${why} Na dúvida, a pergunta segue como está e vai para o modelo maior.`,
     },
-    steps: [{ node: 'analisar', ms: since(t), model: SMALL_MODEL, detail: why, next: 'buscar' }],
+    steps: [{ node: 'analisar', ms: since(t), model: SMALL_MODEL, detail: why, next: 'cache' }],
   });
   if (!claudeClient) return fallback('Claude não configurado.');
 
@@ -230,7 +238,7 @@ async function analisar(state: State): Promise<Partial<State>> {
           detail: analysis.ambiguous
             ? `Ambígua: ${analysis.reason}`
             : `Clara e ${analysis.complexity}: ${analysis.reason}`,
-          next: analysis.ambiguous ? 'esclarecer' : 'buscar',
+          next: analysis.ambiguous ? 'esclarecer' : 'cache',
         },
       ],
     };
@@ -253,11 +261,86 @@ async function esclarecer(state: State): Promise<Partial<State>> {
   };
 }
 
+const percent = (n: number) => `${(n * 100).toFixed(1).replace('.', ',')}%`;
+
+/** Alguém já fez esta pergunta, com este perfil e esta base? Entrega a resposta verificada que já existe. */
+async function cache(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  if (!state.useCache) {
+    return {
+      cache: { status: 'off' },
+      steps: [{ node: 'cache', ms: 0, detail: 'Cache ignorado a pedido: a pergunta roda inteira.', next: 'buscar' }],
+    };
+  }
+  try {
+    const found = await lookupAnswer(state.analysis?.standaloneQuestion ?? state.question, state.accessProfile);
+    const { info, hit } = found;
+    const model = info.reason ? SMALL_MODEL : undefined;
+    const common = { cache: info, fingerprint: found.fingerprint, queryVector: found.queryVector, timings: { embedding: found.embeddingMs } };
+    if (hit) {
+      return {
+        ...common,
+        verdict: 'passed',
+        answer: hit.answer,
+        draft: hit.answer,
+        answerModel: hit.answerModel,
+        sources: hit.sources,
+        documentCount: hit.documentCount,
+        blockedByAccess: hit.blockedByAccess,
+        checks: hit.checks,
+        claims: hit.claims,
+        faithfulness: hit.faithfulness,
+        steps: [
+          {
+            node: 'cache',
+            ms: since(t),
+            model,
+            detail:
+              info.kind === 'exact'
+                ? 'A mesma pergunta já foi respondida: entreguei a resposta verificada, sem buscar nem gerar.'
+                : `Mesma pergunta com outras palavras (similaridade ${percent(info.similarity!)}): entreguei a resposta verificada. ${info.reason}`,
+            next: 'fim',
+          },
+        ],
+      };
+    }
+    return {
+      ...common,
+      steps: [
+        {
+          node: 'cache',
+          ms: since(t),
+          model,
+          detail: info.reason
+            ? `A mais parecida (${percent(info.similarity!)}) não é a mesma pergunta: ${info.reason}`
+            : info.similarity !== undefined
+              ? `Nenhuma parecida o bastante (a mais próxima tem ${percent(info.similarity)}).`
+              : 'Nenhuma pergunta respondida ainda para este perfil e esta versão dos documentos.',
+          next: 'buscar',
+        },
+      ],
+    };
+  } catch (error) {
+    console.error('Cache indisponível:', (error as Error).message);
+    return {
+      cache: { status: 'off' },
+      steps: [{ node: 'cache', ms: since(t), detail: 'Cache indisponível: a pergunta segue para a busca.', next: 'buscar' }],
+    };
+  }
+}
+
 /** Busca híbrida + rerank com a pergunta reescrita, com o filtro de acesso no SQL. */
 async function buscar(state: State): Promise<Partial<State>> {
   const t = performance.now();
   const query = state.analysis?.standaloneQuestion ?? state.question;
-  const search = await hybridSearch({ query, accessProfile: state.accessProfile, documentId: null, topN: 4, source: state.source });
+  const search = await hybridSearch({
+    query,
+    accessProfile: state.accessProfile,
+    documentId: null,
+    topN: 4,
+    source: state.source,
+    queryVector: state.queryVector ?? undefined,
+  });
   const byId = new Map(search.hits.map((h) => [h.chunkId, h]));
   const documentIds = [...new Set(search.reranked.map((r) => byId.get(r.chunkId)!.documentId))];
   const docs = documentIds.length
@@ -286,7 +369,7 @@ async function buscar(state: State): Promise<Partial<State>> {
       };
     });
   const blockedByAccess = search.blockedByAccess ?? 0;
-  const timings = { embedding: search.timingsMs.embedding, hybridSql: search.timingsMs.hybridSql, rerank: search.timingsMs.rerank };
+  const timings = { embedding: state.timings.embedding || search.timingsMs.embedding, hybridSql: search.timingsMs.hybridSql, rerank: search.timingsMs.rerank };
   const common = {
     sources,
     blockedByAccess,
@@ -420,13 +503,18 @@ export const askGraph = new StateGraph(AskState)
   .addNode('entrada', entrada)
   .addNode('analisar', analisar)
   .addNode('esclarecer', esclarecer)
+  .addNode('consultarCache', cache)
   .addNode('buscar', buscar)
   .addNode('responder', responder)
   .addNode('verificar', verificar)
   .addEdge(START, 'entrada')
   .addConditionalEdges('entrada', stopIfDone('analisar'), ['analisar', END])
-  .addConditionalEdges('analisar', (s: State) => (s.analysis?.ambiguous ? 'esclarecer' : 'buscar'), ['esclarecer', 'buscar'])
+  .addConditionalEdges('analisar', (s: State) => (s.analysis?.ambiguous ? 'esclarecer' : 'consultarCache'), [
+    'esclarecer',
+    'consultarCache',
+  ])
   .addEdge('esclarecer', END)
+  .addConditionalEdges('consultarCache', stopIfDone('buscar'), ['buscar', END])
   .addConditionalEdges('buscar', stopIfDone('responder'), ['responder', END])
   .addEdge('responder', 'verificar')
   .addConditionalEdges('verificar', stopIfDone('responder'), ['responder', END])
@@ -445,6 +533,7 @@ export interface AskRunResult {
   analysis: QuestionAnalysis | null;
   answerModel: string | null;
   attempts: number;
+  cache: CacheInfo | null;
   path: GraphNode[];
   steps: GraphStep[];
   checks: GuardrailCheck[];
@@ -464,6 +553,7 @@ export async function runAskGraph(input: {
   accessProfile: AccessProfile;
   history: ChatTurn[];
   source: QuerySource;
+  useCache: boolean;
 }): Promise<AskRunResult> {
   const started = performance.now();
   const state = await askGraph.invoke({
@@ -471,8 +561,12 @@ export async function runAskGraph(input: {
     accessProfile: input.accessProfile,
     history: input.history,
     source: input.source,
+    useCache: input.useCache,
     question: input.question,
     analysis: null,
+    cache: null,
+    fingerprint: null,
+    queryVector: null,
     sources: [],
     documentCount: 0,
     blockedByAccess: 0,
@@ -485,6 +579,8 @@ export async function runAskGraph(input: {
     verdict: null,
     answer: null,
   });
+  const totalMs = since(started);
+  if (state.cache?.status === 'miss') state.cache = { ...state.cache, stored: await remember(state) };
   const result: Omit<AskRunResult, 'runId'> = {
     verdict: state.verdict ?? 'blocked-output',
     answer: state.answer ?? '',
@@ -492,6 +588,7 @@ export async function runAskGraph(input: {
     analysis: state.analysis,
     answerModel: state.answerModel,
     attempts: state.attempts,
+    cache: state.cache,
     path: state.steps.map((s) => s.node),
     steps: state.steps,
     checks: state.checks,
@@ -502,7 +599,7 @@ export async function runAskGraph(input: {
     blockedByAccess: state.blockedByAccess,
     queryId: state.queryId,
     timings: state.timings,
-    totalMs: since(started),
+    totalMs,
   };
   const runId = await saveRun(input, result).catch((e) => {
     console.error('Rastro do grafo não gravado:', e.message);
@@ -511,12 +608,47 @@ export async function runAskGraph(input: {
   return { runId, ...result };
 }
 
+/**
+ * Guarda a resposta para as próximas perguntas iguais. Só entra o que foi aprovado
+ * de fato (com afirmações conferidas) e que não dependeu da conversa de alguém.
+ */
+async function remember(state: State): Promise<boolean> {
+  const verified = state.checks.some((c) => c.id === 'faithfulness' && c.status === 'passed') && state.claims.length > 0;
+  if (state.verdict !== 'passed' || !verified || state.history.length > 0) return false;
+  if (!state.fingerprint || !state.queryVector || !state.answer || !state.answerModel) return false;
+  // Se houve segunda tentativa, valem os guardrails da última resposta.
+  const lastCheck = (id: GuardrailCheck['id']) => state.checks.filter((c) => c.id === id).slice(-1);
+  try {
+    return await storeAnswer({
+      question: state.analysis?.standaloneQuestion ?? state.question,
+      accessProfile: state.accessProfile,
+      fingerprint: state.fingerprint,
+      queryVector: state.queryVector,
+      result: {
+        answer: state.answer,
+        answerModel: state.answerModel,
+        sources: state.sources,
+        checks: [...lastCheck('relevance'), ...lastCheck('citations'), ...lastCheck('faithfulness')],
+        claims: state.claims,
+        faithfulness: state.faithfulness,
+        documentCount: state.documentCount,
+        blockedByAccess: state.blockedByAccess,
+      },
+      costUsd: generationCost(),
+      generationMs: state.steps.filter((s) => ['buscar', 'responder', 'verificar'].includes(s.node)).reduce((sum, s) => sum + s.ms, 0),
+    });
+  } catch (error) {
+    console.error('Resposta não guardada no cache:', (error as Error).message);
+    return false;
+  }
+}
+
 async function saveRun(input: { accessProfile: AccessProfile; source: QuerySource }, r: Omit<AskRunResult, 'runId'>) {
   const { rows } = await pool!.query<{ id: string }>(
     `INSERT INTO rag.ask_runs
        (source, access_profile, question, standalone_question, ambiguous, complexity, reason,
-        answer_model, attempts, verdict, path, steps, query_id, total_ms)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+        answer_model, attempts, verdict, path, steps, query_id, total_ms, cache)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
      RETURNING id`,
     [
       input.source,
@@ -533,6 +665,7 @@ async function saveRun(input: { accessProfile: AccessProfile; source: QuerySourc
       JSON.stringify(r.steps),
       r.queryId,
       r.totalMs,
+      r.cache ? JSON.stringify(r.cache) : null,
     ]
   );
   return rows[0].id;
@@ -554,12 +687,14 @@ export interface StoredAskRun {
   path: GraphNode[];
   steps: GraphStep[];
   totalMs: number;
+  /** null nas perguntas que pararam antes do cache e nas gravadas antes de ele existir. */
+  cache: CacheInfo | null;
 }
 
 export async function listAskRuns(limit: number): Promise<StoredAskRun[]> {
   const { rows } = await pool!.query(
     `SELECT id, created_at, source, access_profile, question, standalone_question, ambiguous, complexity,
-            reason, answer_model, attempts, verdict, path, steps, total_ms
+            reason, answer_model, attempts, verdict, path, steps, total_ms, cache
        FROM rag.ask_runs ORDER BY created_at DESC LIMIT $1`,
     [limit]
   );
@@ -579,5 +714,6 @@ export async function listAskRuns(limit: number): Promise<StoredAskRun[]> {
     path: r.path,
     steps: r.steps,
     totalMs: r.total_ms,
+    cache: r.cache,
   }));
 }

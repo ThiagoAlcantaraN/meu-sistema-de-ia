@@ -9,7 +9,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { pool } from '../db/pool';
 import { BASELINE_MODEL, claudeCost } from '../ai/pricing';
 
-export type UsageStage = 'embed-documents' | 'embed-query' | 'analysis' | 'rerank' | 'answer' | 'verification';
+export type UsageStage = 'embed-documents' | 'embed-query' | 'analysis' | 'cache' | 'rerank' | 'answer' | 'verification';
 export type UsageOperation = 'ingest' | 'search' | 'ask' | 'eval';
 
 export interface UsageEvent {
@@ -37,7 +37,7 @@ export function recordUsage(event: Omit<UsageEvent, 'inputTokens' | 'outputToken
 
 /** Registra uma resposta do Claude com os tokens que a API cobrou. */
 export function recordClaudeUsage(
-  stage: 'analysis' | 'answer' | 'verification',
+  stage: 'analysis' | 'cache' | 'answer' | 'verification',
   model: string,
   usage: {
     input_tokens: number;
@@ -61,6 +61,12 @@ export function recordClaudeUsage(
     costUsd: claudeCost(model, tokens),
   });
 }
+
+/** Custo, até aqui, do que um acerto no cache evita: rerank, resposta e verificação. */
+export const generationCost = () =>
+  (storage.getStore()?.events ?? [])
+    .filter((e) => e.stage === 'rerank' || e.stage === 'answer' || e.stage === 'verification')
+    .reduce((sum, e) => sum + e.costUsd, 0);
 
 /** Informa quantos tokens de trechos foram para o prompt da resposta. */
 export function recordSourcesText(text: string) {

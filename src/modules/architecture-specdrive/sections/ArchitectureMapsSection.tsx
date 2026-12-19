@@ -38,7 +38,7 @@ const MAPS: MapEntry[] = [
     id: 'pergunta',
     label: 'Fluxo 2 · Pergunta',
     image: flowQuestion,
-    caption: 'Uma pergunta no chat, orquestrada por um grafo do LangGraph: análise no Haiku, busca híbrida, rerank, resposta no Haiku ou no Opus e verificação.',
+    caption: 'Uma pergunta no chat, orquestrada por um grafo do LangGraph: análise no Haiku, cache semântico, busca híbrida, rerank, resposta no Haiku ou no Opus e verificação.',
     script: 'docs/architecture/draw_flows.py',
   },
   {

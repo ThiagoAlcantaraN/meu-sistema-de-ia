@@ -12,7 +12,8 @@ Servidor Node/Express que entrega a aplicação e roda a pipeline de RAG. **As c
 | `ai/claudeClient.ts` | Cliente do SDK `@anthropic-ai/sdk`, criado só se houver chave. |
 | `ai/ragPrompt.ts` | Instrução de sistema (governança e citações) e montagem do prompt com o contexto recuperado. |
 | `rag/ingest.ts` | Parse, chunks, embeddings e gravação em uma transação; o mesmo conteúdo não é indexado duas vezes (hash). |
-| `rag/askGraph.ts` | O caminho da pergunta como um grafo do LangGraph: guardrails de entrada → análise no Haiku (ambígua? reescreve, classifica a complexidade) → busca → resposta no Haiku ou no Opus → verificação, voltando ao Opus se o Haiku for reprovado. Grava cada execução em `rag.ask_runs`. |
+| `rag/askGraph.ts` | O caminho da pergunta como um grafo do LangGraph: guardrails de entrada → análise no Haiku (ambígua? reescreve, classifica a complexidade) → cache semântico → busca → resposta no Haiku ou no Opus → verificação, voltando ao Opus se o Haiku for reprovado. Grava cada execução em `rag.ask_runs`. |
+| `rag/answerCache.ts` | Cache semântico no pgvector: texto igual, depois embedding parecido confirmado pelo Haiku. A chave leva o perfil de acesso e a impressão digital da base; só guarda resposta verificada, por 7 dias. Calibragem em `scripts/calibrate-cache.ts`. |
 | `rag/pdf.ts` | Extrai o texto de um PDF com o `unpdf` (pdf.js para servidor), página por página, para a ingestão seguir como texto. Recusa arquivo que não é PDF, PDF acima de 5 MB e PDF escaneado sem texto. |
 | `rag/search.ts` | A busca híbrida em uma consulta SQL (full-text + pgvector + RRF, com o filtro de acesso) e o rerank. |
 | `rag/evals.ts` | Rodadas de avaliação: Hit@k, MRR e vazamentos de acesso por etapa, gravados com o commit do código. |

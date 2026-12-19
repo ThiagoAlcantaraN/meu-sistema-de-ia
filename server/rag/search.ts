@@ -183,6 +183,8 @@ export async function hybridSearch(params: {
   documentId: string | null;
   topN: number;
   source?: QuerySource;
+  /** Embedding da pergunta já calculado (pelo cache), para não pagar duas vezes. */
+  queryVector?: number[];
 }): Promise<SearchResponse> {
   if (!pool) throw new Error('Banco não configurado.');
   const started = performance.now();
@@ -191,7 +193,7 @@ export async function hybridSearch(params: {
   const tsquery = toOrTsQuery(terms);
 
   let t = performance.now();
-  const [queryVector] = await embedTexts([params.query], 'search_query');
+  const queryVector = params.queryVector ?? (await embedTexts([params.query], 'search_query'))[0];
   const embeddingMs = since(t);
 
   t = performance.now();

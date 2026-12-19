@@ -28,7 +28,7 @@ type StageId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'ans
 const STAGES: PipelineStage<StageId>[] = [
   { id: 'ingest', label: 'Documento', caption: 'Upload e parse para Markdown ou JSON', Icon: FileInput },
   { id: 'chunking', label: 'Chunking', caption: 'Divisão, overlap e embedding', Icon: Scissors },
-  { id: 'understand', label: 'Entendimento', caption: 'Desambiguação e roteamento com LangGraph', Icon: GitBranch },
+  { id: 'understand', label: 'Entendimento', caption: 'Desambiguação, cache e roteamento com LangGraph', Icon: GitBranch },
   { id: 'search', label: 'Busca híbrida', caption: 'Lexical + embeddings no Postgres', Icon: SearchCode },
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
   { id: 'answer', label: 'Guardrails', caption: 'Resposta verificada antes de sair', Icon: ShieldCheck },

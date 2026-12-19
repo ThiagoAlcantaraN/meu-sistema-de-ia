@@ -1,17 +1,19 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, GitBranch, MessageCircleQuestion, Play, RefreshCw, Route, ShieldCheck } from 'lucide-react';
+import { DatabaseZap, ExternalLink, GitBranch, MessageCircleQuestion, Play, RefreshCw, Route, ShieldCheck } from 'lucide-react';
 import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import {
   ragApi,
   type AskResult,
+  type CacheInfo,
   type GraphNode,
   type GraphStep,
   type GuardrailVerdict,
   type QuestionAnalysis,
   type StoredAskRun,
 } from '../../api/ragApi';
+import { AnswerCachePanel } from './AnswerCachePanel';
 import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
 
@@ -26,6 +28,12 @@ const EXAMPLES: { label: string; question: string; profile: AccessProfile; histo
     question: 'Qual o tamanho alvo de um chunk?',
     profile: 'Engenharia',
     hint: 'Um fato direto: vai para o modelo menor.',
+  },
+  {
+    label: 'Com outras palavras',
+    question: 'Qual deve ser o tamanho de cada chunk?',
+    profile: 'Engenharia',
+    hint: 'A mesma pergunta da "Simples": rode as duas e a segunda volta do cache.',
   },
   {
     label: 'Complexa',
@@ -64,6 +72,7 @@ const NODE_LABEL: Record<GraphNode, string> = {
   entrada: 'Entrada',
   analisar: 'Analisar',
   esclarecer: 'Esclarecer',
+  cache: 'Cache',
   buscar: 'Buscar',
   responder: 'Responder',
   verificar: 'Verificar',
@@ -74,6 +83,15 @@ const shortModel = (model?: string | null) =>
 
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+/** A decisão do cache em uma frase. */
+function cacheText(c: CacheInfo): string {
+  if (c.status === 'off') return 'Não consultado nesta pergunta.';
+  if (c.status === 'miss') return c.stored ? 'Pergunta nova: a resposta ficou guardada para as próximas.' : 'Pergunta nova: a resposta não foi guardada.';
+  const kind = c.kind === 'exact' ? 'Mesmo texto' : `Mesmo sentido (similaridade ${c.similarity?.toLocaleString('pt-BR', { maximumFractionDigits: 3 })})`;
+  const usd = c.savedUsd?.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
+  return `${kind}. Evitou ${usd} e ${((c.savedMs ?? 0) / 1000).toFixed(1).replace('.', ',')} s de geração.`;
+}
 
 /** O que a tela mostra de uma execução, venha ela da pergunta feita agora ou do banco. */
 interface RunView {
@@ -87,6 +105,7 @@ interface RunView {
   verdict: GuardrailVerdict;
   steps: GraphStep[];
   totalMs: number;
+  cache: CacheInfo | null;
   answer?: string;
 }
 
@@ -110,6 +129,7 @@ const fromStored = (r: StoredAskRun): RunView => ({
   verdict: r.verdict,
   steps: r.steps,
   totalMs: r.totalMs,
+  cache: r.cache,
 });
 
 const fromResult = (r: AskResult, profile: AccessProfile): RunView | null =>
@@ -125,6 +145,7 @@ const fromResult = (r: AskResult, profile: AccessProfile): RunView | null =>
         verdict: r.guardrails.verdict,
         steps: r.route.steps,
         totalMs: r.timingsMs.total,
+        cache: r.route.cache,
         answer: r.answer,
       }
     : null;
@@ -140,31 +161,48 @@ const BOXES: Record<GraphNode, Box> = {
   entrada: { x: 8, y: 98, sub: 'guardrails' },
   analisar: { x: 148, y: 98, sub: 'Haiku' },
   esclarecer: { x: 288, y: 12, sub: 'pergunta de volta' },
-  buscar: { x: 288, y: 98, sub: 'híbrida + rerank' },
-  responder: { x: 428, y: 98, sub: 'Haiku ou Opus' },
-  verificar: { x: 568, y: 98, sub: 'Opus' },
+  cache: { x: 288, y: 98, sub: 'já respondida?' },
+  buscar: { x: 428, y: 98, sub: 'híbrida + rerank' },
+  responder: { x: 568, y: 98, sub: 'Haiku ou Opus' },
+  verificar: { x: 708, y: 98, sub: 'Opus' },
 };
-const END_X = 712;
+const END_X = 852;
 const MID = 98 + H / 2;
 
 /** Cada aresta do grafo: o caminho em SVG e onde fica o rótulo. */
-const EDGES: { key: string; d: string; label?: string; lx?: number; ly?: number }[] = [
+const EDGES: { key: string; d: string; /** Caminho até o fim, quando percorrido. */ dOn?: string; label?: string; lx?: number; ly?: number }[] = [
   { key: 'entrada>analisar', d: `M${8 + W} ${MID} H148` },
-  { key: 'analisar>buscar', d: `M${148 + W} ${MID} H288`, label: 'clara', lx: 257, ly: MID - 6 },
+  { key: 'analisar>cache', d: `M${148 + W} ${MID} H288`, label: 'clara', lx: 254, ly: MID - 6 },
   { key: 'analisar>esclarecer', d: `M200 98 V${12 + H / 2} H288`, label: 'ambígua', lx: 206, ly: 52 },
   { key: 'esclarecer>fim', d: `M${288 + W} ${12 + H / 2} H${END_X + 18} V${MID - 14}` },
-  { key: 'buscar>responder', d: `M${288 + W} ${MID} H428` },
-  { key: 'responder>verificar', d: `M${428 + W} ${MID} H568` },
-  { key: 'verificar>fim', d: `M${568 + W} ${MID} H${END_X + 4}` },
+  { key: 'cache>buscar', d: `M${288 + W} ${MID} H428`, label: 'nova', lx: 395, ly: MID - 6 },
+  { key: 'buscar>responder', d: `M${428 + W} ${MID} H568` },
+  { key: 'responder>verificar', d: `M${568 + W} ${MID} H708` },
+  { key: 'verificar>fim', d: `M${708 + W} ${MID} H${END_X + 4}` },
   {
     key: 'verificar>responder',
-    d: `M620 ${98 + H} V176 H480 V${98 + H}`,
+    d: `M760 ${98 + H} V176 H620 V${98 + H}`,
     label: 'reprovou no Haiku: tenta no Opus',
-    lx: 492,
+    lx: 626,
     ly: 192,
   },
   { key: 'entrada>fim', d: `M60 ${98 + H} V212 H${END_X + 18} V${MID + 14}`, label: 'bloqueada', lx: 66, ly: 206 },
-  { key: 'buscar>fim', d: `M340 ${98 + H} V212`, label: 'sem trechos', lx: 346, ly: 170 },
+  {
+    key: 'cache>fim',
+    d: `M340 ${98 + H} V212`,
+    dOn: `M340 ${98 + H} V212 H${END_X + 18} V${MID + 14}`,
+    label: 'já respondida',
+    lx: 346,
+    ly: 170,
+  },
+  {
+    key: 'buscar>fim',
+    d: `M480 ${98 + H} V212`,
+    dOn: `M480 ${98 + H} V212 H${END_X + 18} V${MID + 14}`,
+    label: 'sem trechos',
+    lx: 486,
+    ly: 170,
+  },
 ];
 
 const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
@@ -172,7 +210,7 @@ const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
   const visitedNodes = new Set(run?.steps.map((s) => s.node) ?? []);
   const reachedEnd = run?.steps.some((s) => s.next === 'fim') ?? false;
   return (
-    <svg viewBox="0 0 760 224" className="h-auto w-full min-w-[540px]" role="img" aria-label="Grafo da pergunta no LangGraph">
+    <svg viewBox="0 0 900 224" className="h-auto w-full min-w-[640px]" role="img" aria-label="Grafo da pergunta no LangGraph">
       <defs>
         <marker id="arr-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8" />
@@ -186,7 +224,7 @@ const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
         return (
           <g key={e.key}>
             <path
-              d={e.d}
+              d={on && e.dOn ? e.dOn : e.d}
               fill="none"
               stroke={on ? '#1d4ed8' : '#cbd5e1'}
               strokeWidth={on ? 2.25 : 1.5}
@@ -244,13 +282,15 @@ const GRAPH_CODE = `const askGraph = new StateGraph(AskState)
   .addNode('entrada', entrada)       // injeção de prompt, dados pessoais, há documentos?
   .addNode('analisar', analisar)     // Haiku: ambígua? reescreve, classifica a complexidade
   .addNode('esclarecer', esclarecer) // devolve uma pergunta em vez de buscar
+  .addNode('consultarCache', cache)  // já respondida? entrega a resposta verificada
   .addNode('buscar', buscar)         // busca híbrida + rerank com a pergunta reescrita
   .addNode('responder', responder)   // simples → Haiku · complexa ou 2ª tentativa → Opus
   .addNode('verificar', verificar)   // citações + fidelidade (segundo Claude)
   .addEdge(START, 'entrada')
   .addConditionalEdges('entrada', stopIfDone('analisar'), ['analisar', END])
-  .addConditionalEdges('analisar', (s) => (s.analysis?.ambiguous ? 'esclarecer' : 'buscar'))
+  .addConditionalEdges('analisar', (s) => (s.analysis?.ambiguous ? 'esclarecer' : 'consultarCache'))
   .addEdge('esclarecer', END)
+  .addConditionalEdges('consultarCache', stopIfDone('buscar'), ['buscar', END])
   .addConditionalEdges('buscar', stopIfDone('responder'), ['responder', END])
   .addEdge('responder', 'verificar')
   // reprovou com o modelo menor? volta para responder, agora com o maior
@@ -259,7 +299,7 @@ const GRAPH_CODE = `const askGraph = new StateGraph(AskState)
 
 const RUNS_SQL = `SELECT created_at, access_profile, question, standalone_question,
        ambiguous, complexity, reason, answer_model, attempts,
-       verdict, path, total_ms
+       verdict, path, total_ms, cache
   FROM rag.ask_runs
  ORDER BY created_at DESC
  LIMIT 15;`;
@@ -274,7 +314,7 @@ interface UnderstandingStageProps {
 
 /**
  * Etapa 3: antes de buscar, um grafo do LangGraph entende a pergunta. Desambigua
- * com o histórico, reescreve, escolhe o modelo pela complexidade e, se a resposta
+ * com o histórico, reescreve, vê se já foi respondida (cache semântico), escolhe o modelo pela complexidade e, se a resposta
  * do modelo menor for reprovada, volta e tenta com o maior.
  */
 export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
@@ -286,6 +326,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
 }) => {
   const [question, setQuestion] = useState('');
   const [history, setHistory] = useState<Turn[]>([]);
+  const [skipCache, setSkipCache] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [runs, setRuns] = useState<StoredAskRun[]>([]);
@@ -311,7 +352,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
     setBusy(true);
     setError(null);
     try {
-      const result = await ragApi.ask({ question: q, accessProfile: profile, history: turns, source: 'entendimento' });
+      const result = await ragApi.ask({ question: q, accessProfile: profile, history: turns, source: 'entendimento', useCache: !skipCache });
       setSelected(fromResult(result, profile));
       await loadRuns();
     } catch (e) {
@@ -347,7 +388,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           </>
         }
       >
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-lg border border-slate-200 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <MessageCircleQuestion className="h-4 w-4 text-sky-600" /> Desambiguar
@@ -355,6 +396,15 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
               “E o prazo disso?” vira uma pergunta completa usando a conversa. Se nem a conversa resolve, o agente pergunta de
               volta. <span className="font-medium text-slate-800">Reduz alucinação:</span> não busca nem responde no escuro.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+              <DatabaseZap className="h-4 w-4 text-violet-600" /> Reaproveitar
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+              Se a mesma pergunta já foi respondida, mesmo com outras palavras, a resposta verificada volta do cache.{' '}
+              <span className="font-medium text-slate-800">Reduz custo e tempo:</span> pula a busca, a geração e a verificação.
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 p-3">
@@ -441,6 +491,10 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             </button>
           ))}
         </div>
+        <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
+          <input type="checkbox" checked={skipCache} onChange={(e) => setSkipCache(e.target.checked)} className="h-3.5 w-3.5" />
+          Ignorar o cache e rodar a pergunta inteira
+        </label>
         {history.length > 0 && (
           <div className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
             <span className="font-medium text-slate-700">Conversa enviada junto:</span>{' '}
@@ -495,12 +549,25 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
                   </>
                 )}
                 <div>
-                  <dt className="text-slate-500">Modelo que respondeu</dt>
+                  <dt className="text-slate-500">
+                    {selected.cache?.status === 'hit' ? 'Modelo que escreveu a resposta guardada' : 'Modelo que respondeu'}
+                  </dt>
                   <dd className="text-slate-900">
                     {selected.answerModel ?? 'nenhum'}
                     {selected.attempts > 1 ? ` (${selected.attempts} tentativas)` : ''}
                   </dd>
                 </div>
+                {selected.cache && (
+                  <div>
+                    <dt className="text-slate-500">Cache</dt>
+                    <dd className="text-slate-900">{cacheText(selected.cache)}</dd>
+                    {selected.cache.matchedQuestion && (
+                      <dd className="text-slate-600">
+                        {selected.cache.status === 'hit' ? 'Pergunta original' : 'Mais parecida'}: “{selected.cache.matchedQuestion}”
+                      </dd>
+                    )}
+                  </div>
+                )}
               </dl>
               {selected.answer && (
                 <div className="rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
@@ -533,9 +600,11 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         )}
       </StageSection>
 
-      {/* 3.3 Rastro */}
+      <AnswerCachePanel ready={ready} refreshKey={runs} />
+
+      {/* 3.4 Rastro */}
       <StageSection
-        step="3.3"
+        step="3.4"
         title="Últimas perguntas no grafo"
         description="Gravo o caminho de cada pergunta (desta tela, do chat ou da TAI) em rag.ask_runs. Clique para ver o caminho no desenho acima."
         aside={
@@ -570,7 +639,10 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
                     {r.complexity && !r.ambiguous && (
                       <span className="rounded bg-slate-100 px-1.5 py-px text-[10px] text-slate-600">{r.complexity}</span>
                     )}
-                    {r.answerModel && (
+                    {r.cache?.status === 'hit' && (
+                      <span className="rounded bg-violet-50 px-1.5 py-px text-[10px] text-violet-800">do cache</span>
+                    )}
+                    {r.answerModel && r.cache?.status !== 'hit' && (
                       <span className="rounded bg-slate-100 px-1.5 py-px text-[10px] text-slate-600">
                         {shortModel(r.answerModel)}
                         {r.attempts > 1 ? ' ×2' : ''}
@@ -593,9 +665,9 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         </details>
       </StageSection>
 
-      {/* 3.4 Como foi orquestrado */}
+      {/* 3.5 Como foi orquestrado */}
       <StageSection
-        step="3.4"
+        step="3.5"
         title="Como implementei a orquestração com o LangGraph"
         description={
           <>

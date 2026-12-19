@@ -108,7 +108,7 @@ export interface SearchResult {
   timingsMs: { embedding: number; hybridSql: number; rerank: number; total: number };
 }
 
-export type UsageStage = 'embed-documents' | 'embed-query' | 'analysis' | 'rerank' | 'answer' | 'verification';
+export type UsageStage = 'embed-documents' | 'embed-query' | 'analysis' | 'cache' | 'rerank' | 'answer' | 'verification';
 export type UsageOperation = 'ingest' | 'search' | 'ask' | 'eval';
 
 export interface CostSummary {
@@ -130,6 +130,8 @@ export interface CostSummary {
     baselineOutputTokens: number;
     baselineUsd: number;
   }[];
+  /** Cache semântico: quantas perguntas consultou, quantas respondeu e o que evitou. */
+  cache: { lookups: number; hits: number; exactHits: number; savedUsd: number; hitMs: number; missMs: number; entries: number };
   exchange: { rate: number; source: string; quotedAt: string | null; live: boolean; detail?: string };
   prices: { model: string; provider: string; unit: string; price: number }[];
   modelPrices: Record<
@@ -299,7 +301,7 @@ export interface AskSource {
   score: number;
 }
 
-export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'buscar' | 'responder' | 'verificar';
+export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'cache' | 'buscar' | 'responder' | 'verificar';
 
 /** Um passo do grafo do LangGraph: o que o nó decidiu e para onde foi. */
 export interface GraphStep {
@@ -318,6 +320,18 @@ export interface QuestionAnalysis {
   reason: string;
 }
 
+/** O que o cache semântico decidiu numa pergunta. */
+export interface CacheInfo {
+  status: 'hit' | 'miss' | 'off';
+  kind?: 'exact' | 'semantic';
+  similarity?: number;
+  matchedQuestion?: string;
+  reason?: string;
+  savedUsd?: number;
+  savedMs?: number;
+  stored?: boolean;
+}
+
 /** O caminho da pergunta no grafo, devolvido junto com a resposta. */
 export interface AskRoute {
   runId: string | null;
@@ -325,6 +339,7 @@ export interface AskRoute {
   analysis: QuestionAnalysis | null;
   answerModel: string | null;
   attempts: number;
+  cache: CacheInfo | null;
   path: GraphNode[];
   steps: GraphStep[];
 }
@@ -346,6 +361,7 @@ export interface StoredAskRun {
   path: GraphNode[];
   steps: GraphStep[];
   totalMs: number;
+  cache: CacheInfo | null;
 }
 
 export interface AskResult {
@@ -390,6 +406,8 @@ export const ragApi = {
     accessProfile: AccessProfile;
     history?: { role: 'user' | 'assistant'; text: string }[];
     source?: 'guardrails' | 'entendimento';
+    /** false: ignora o cache semântico e roda a pergunta inteira. */
+    useCache?: boolean;
   }) => post<AskResult>('/ask', { history: [], source: 'guardrails', ...params }),
   graph: () => request<{ mermaid: string; smallModel: string; largeModel: string }>('/graph'),
   askRuns: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15').then((r) => r.runs),

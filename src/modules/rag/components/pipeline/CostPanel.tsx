@@ -10,11 +10,12 @@ const STAGE_PURPOSE: Record<UsageStage, string> = {
   'embed-documents': 'Embeddings dos chunks ao indexar',
   'embed-query': 'Embedding da pergunta',
   analysis: 'Entender a pergunta e escolher o modelo',
+  cache: 'Confirmar se a pergunta já foi respondida',
   rerank: 'Reordenar os candidatos da busca',
   answer: 'Escrever a resposta com os trechos',
   verification: 'Conferir a fidelidade (guardrail)',
 };
-const STAGE_ORDER: UsageStage[] = ['embed-documents', 'analysis', 'embed-query', 'rerank', 'answer', 'verification'];
+const STAGE_ORDER: UsageStage[] = ['embed-documents', 'analysis', 'embed-query', 'cache', 'rerank', 'answer', 'verification'];
 
 const OPERATIONS: { id: UsageOperation; label: string; what: string }[] = [
   { id: 'ingest', label: 'Indexar documentos', what: 'Sem índice: não há o que fazer' },
@@ -33,7 +34,7 @@ function money(value: number, currency: 'USD' | 'BRL') {
 const usageText = (stage: UsageStage, row: { inputTokens: number; outputTokens: number; searchUnits: number }) =>
   stage === 'rerank'
     ? `${int(row.searchUnits)} ${row.searchUnits === 1 ? 'busca' : 'buscas'}`
-    : stage === 'analysis' || stage === 'answer' || stage === 'verification'
+    : stage === 'analysis' || stage === 'cache' || stage === 'answer' || stage === 'verification'
       ? `${int(row.inputTokens)} entr.\n${int(row.outputTokens)} saída`
       : `${int(row.inputTokens)} tokens`;
 
@@ -331,6 +332,12 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
                   </>
                 )}
               </p>
+              {data.cache.hits > 0 && (
+                <p className="mt-1 text-xs text-slate-700">
+                  O cache semântico respondeu {data.cache.hits} de {data.cache.lookups} perguntas e evitou mais{' '}
+                  {money(data.cache.savedUsd, 'USD')} ({money(data.cache.savedUsd * rate, 'BRL')}), que não entram na comparação acima.
+                </p>
+              )}
               <p className="mt-1 text-[10px] text-slate-500">
                 Preços de tabela conferidos em {new Date(`${data.pricesCheckedAt}T12:00:00`).toLocaleDateString('pt-BR')}:{' '}
                 {data.prices.map((p) => `${p.model} US$ ${p.price.toLocaleString('pt-BR')}/${p.unit}`).join(' · ')}.
@@ -382,7 +389,7 @@ const ModelPriceDialog: React.FC<{
       const p = unitPrice('Busca');
       return [{ purpose, text: `${int(r.searchUnits)} buscas × US$ ${p} / 1.000`, usd: (r.searchUnits * p) / 1000 }];
     }
-    if (r.stage === 'analysis' || r.stage === 'answer' || r.stage === 'verification') {
+    if (r.stage === 'analysis' || r.stage === 'cache' || r.stage === 'answer' || r.stage === 'verification') {
       const pin = unitPrice('Entrada');
       const pout = unitPrice('Saída');
       return [

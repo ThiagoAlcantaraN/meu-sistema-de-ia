@@ -36,6 +36,7 @@ import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
 import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest';
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
+import { cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
 import { metered, usageSummary } from '../rag/usage';
 import { MAX_PDF_BYTES, PdfError, extractPdfText } from '../rag/pdf';
@@ -275,6 +276,8 @@ ragRouter.delete('/rag/documents/:id', writeLimit, async (req, res) => {
     // Os exemplos também podem ser removidos: o botão "Indexar os documentos de exemplo" os traz de volta.
     const { rowCount } = await pool.query('DELETE FROM rag.documents WHERE id = $1', [req.params.id]);
     if (!rowCount) return res.status(404).json({ error: 'Documento não encontrado.' });
+    // As respostas guardadas que citam o documento saem junto com ele.
+    await purgeAnswers();
     res.status(204).end();
   } catch (error) {
     fail(res, error, 'DELETE /api/rag/documents/:id');
@@ -357,9 +360,10 @@ ragRouter.get('/rag/costs', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   const since = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
   try {
-    const [summary, exchange] = await Promise.all([usageSummary(since), usdToBrl()]);
+    const [summary, cache, exchange] = await Promise.all([usageSummary(since), cacheStats(since), usdToBrl()]);
     res.json({
       ...summary,
+      cache,
       exchange,
       prices: PRICE_TABLE,
       modelPrices: MODEL_PRICES,
@@ -463,7 +467,8 @@ const askSource = (value: unknown): QuerySource =>
 
 /**
  * O chat: a pergunta passa pelo grafo do LangGraph (server/rag/askGraph.ts):
- * guardrails de entrada → análise (desambiguação e complexidade) → busca híbrida
+ * guardrails de entrada → análise (desambiguação e complexidade) → cache semântico
+ * (a mesma pergunta já respondida volta pronta; useCache: false ignora) → busca híbrida
  * + rerank → resposta com o modelo escolhido → guardrails de saída, com uma
  * segunda tentativa no modelo maior se o menor for reprovado. Só os trechos que
  * voltam da busca vão para o Claude; a tela não escolhe nem envia os trechos.
@@ -494,7 +499,13 @@ async function askHandler(req: Request, res: Response) {
     .map((t: { role: 'user' | 'assistant'; text: string }) => ({ role: t.role, text: t.text.slice(0, 2000) }));
 
   try {
-    const run = await runAskGraph({ question: rawQuestion, accessProfile, history, source: askSource(req.body?.source) });
+    const run = await runAskGraph({
+      question: rawQuestion,
+      accessProfile,
+      history,
+      source: askSource(req.body?.source),
+      useCache: req.body?.useCache !== false,
+    });
     const guardrails: GuardrailReport = {
       verdict: run.verdict,
       checks: run.checks,
@@ -516,6 +527,7 @@ async function askHandler(req: Request, res: Response) {
         analysis: run.analysis,
         answerModel: run.answerModel,
         attempts: run.attempts,
+        cache: run.cache,
         path: run.path,
         steps: run.steps,
       },

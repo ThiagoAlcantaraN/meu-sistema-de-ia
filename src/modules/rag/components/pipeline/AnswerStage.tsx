@@ -124,7 +124,8 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
     setBusy(true);
     setError(null);
     try {
-      setResult(await ragApi.ask({ question: q, accessProfile: profile }));
+      // Esta etapa mostra cada guardrail rodando, então a resposta não vem do cache.
+      setResult(await ragApi.ask({ question: q, accessProfile: profile, useCache: false }));
     } catch (e) {
       setError((e as Error).message);
     } finally {

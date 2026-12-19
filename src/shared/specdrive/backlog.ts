@@ -947,6 +947,32 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-18',
   },
 
+  {
+    id: 'US-40',
+    featureId: 'FT-01.2',
+    title: 'Cache semântico das respostas',
+    asA: 'avaliador técnico',
+    iWant: 'que perguntas iguais ou com o mesmo sentido reaproveitem a resposta já verificada',
+    soThat: 'a pipeline não pague duas vezes pela mesma pergunta nem faça o usuário esperar',
+    acceptanceCriteria: [
+      'O nó de cache fica no grafo entre a análise e a busca; um acerto pula busca, geração e verificação',
+      'Texto igual responde direto; sentido parecido (pgvector) só responde depois de o Haiku confirmar que é a mesma pergunta',
+      'O cache é separado por perfil de acesso e deixa de valer quando os documentos, os modelos ou a pipeline mudam',
+      'Só entra resposta aprovada na verificação, com validade de 7 dias; Evals e Guardrails não usam o cache',
+      'A etapa "Entendimento" mostra a decisão, o custo e o tempo evitados e permite ignorar o cache',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Identifiquei o desperdício de responder a mesma pergunta duas vezes e propus o cache na etapa de entendimento.',
+      ai: 'Propôs o pgvector em vez do Redis, implementou o cache com as travas de acesso e validade, calibrou com 20 pares de perguntas e descobriu que só similaridade não bastava, o que tornou a confirmação pelo Haiku obrigatória.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/answerCache.ts', 'answerCache.ts'), file('src/modules/rag/components/pipeline/AnswerCachePanel.tsx', 'AnswerCachePanel.tsx'), file('scripts/calibrate-cache.ts', 'calibrate-cache.ts')],
+    completedAt: '2026-12-19',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

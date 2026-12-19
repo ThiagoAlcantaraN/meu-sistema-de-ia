@@ -101,6 +101,12 @@ const SCREEN_CARDS: StudyCard[] = [
     'A leitura do cache custa uma fração do preço normal de entrada e reduz a latência.',
     'É por prefixo exato: qualquer mudança antes do ponto de cache, como uma data no prompt de sistema, invalida tudo depois.',
   ], 'https://docs.claude.com/en/docs/build-with-claude/prompt-caching'),
+  card('readme', 'cache-semantico', 'Cache semântico', [
+    'Guarda respostas prontas e as reaproveita quando outra pergunta pede a mesma coisa, pulando busca e geração; prompt caching só barateia a entrada, e o modelo ainda gera a resposta.',
+    'Acha perguntas parecidas pelo embedding, mas similaridade alta não garante que sejam a mesma: p99 e p95 ficam quase iguais no espaço vetorial.',
+    'O maior risco é o falso positivo; por isso um modelo pequeno confirma antes de entregar.',
+    'A chave precisa levar o perfil de acesso e a versão dos documentos, senão vaza dado ou devolve resposta velha.',
+  ], 'https://redis.io/docs/latest/develop/ai/redisvl/user_guide/llmcache/'),
   card('readme', 'llm-como-juiz', 'LLM como juiz (avaliação)', [
     'Um segundo modelo avalia a resposta do primeiro contra um critério escrito, como fidelidade às fontes.',
     'Permite medir qualidade em escala onde não há resposta exata para comparar.',

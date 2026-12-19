@@ -77,8 +77,12 @@ const sourceTypeOf = (fileName: string): DocumentSourceType => {
 };
 
 /** Rótulo da resposta: modelo e o que os guardrails decidiram. */
-function guardrailLabel(model: string | null, guardrails?: { verdict: string; claims: { supported: boolean }[] }): string {
-  const base = model ? `${model} · pgvector + Cohere` : 'Busca no banco';
+function guardrailLabel(
+  model: string | null,
+  guardrails?: { verdict: string; claims: { supported: boolean }[] },
+  fromCache = false
+): string {
+  const base = !model ? 'Busca no banco' : fromCache ? `Cache semântico · resposta do ${model}` : `${model} · pgvector + Cohere`;
   if (!guardrails) return base;
   switch (guardrails.verdict) {
     case 'passed': {
@@ -113,6 +117,7 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
     sources?: AskSource[];
     blockedByAccess?: number;
     guardrails?: { verdict: string; claims: { supported: boolean }[] };
+    route?: { cache: { status: string } | null };
   };
   if (!response.ok) throw new Error(payload.error || `Erro HTTP ${response.status} ao consultar /api/rag/ask.`);
 
@@ -142,7 +147,7 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
 
   return {
     answer: payload.answer || 'Resposta vazia retornada pelo modelo.',
-    modelLabel: guardrailLabel(payload.model ?? null, payload.guardrails),
+    modelLabel: guardrailLabel(payload.model ?? null, payload.guardrails, payload.route?.cache?.status === 'hit'),
     connectorUsed: 'claude-api',
     sources,
     blockedByRbacCount: payload.blockedByAccess ?? 0,
