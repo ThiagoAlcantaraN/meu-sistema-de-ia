@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BarChart3, Brain, Briefcase, CalendarClock, Compass, Flame, GraduationCap, Loader2, Mic, Sparkles, Target, UserRound } from 'lucide-react';
 import { InterviewsPanel } from './InterviewsPanel';
 import { JobsPanel } from './JobsPanel';
+import { LevelPanel } from './LevelPanel';
 import { MentorPlanPanel } from './MentorPlanPanel';
 import { ProfilePanel } from './ProfilePanel';
 import { useStudy } from './StudyAccess';
@@ -67,7 +68,7 @@ export const StudiesView: React.FC = () => {
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Estudos</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
             Meu mentor de carreira: repetição espaçada nos temas do site e do guia de entrevista (o FSRS traz cada
-            conceito de volta perto de quando eu esqueceria), análise das vagas e das minhas entrevistas e um plano da
+            conceito de volta perto de quando eu esqueceria), meu nível em cada área, análise das vagas e das minhas entrevistas e um plano da
             semana. Esta área só aparece com a senha.
           </p>
         </div>
@@ -114,6 +115,7 @@ export const StudiesView: React.FC = () => {
       {tab === 'entrevistas' && <InterviewsPanel />}
       {tab === 'perfil' && <ProfilePanel />}
 
+      {tab === 'painel' && <LevelPanel />}
       {tab === 'painel' && error && <p className="text-sm text-rose-700">{error}</p>}
       {tab === 'painel' && !stats && !error && (
         <div className="flex items-center gap-2 text-sm text-slate-500">
@@ -152,7 +154,7 @@ export const StudiesView: React.FC = () => {
             <p className="text-xs text-slate-500">
               Lembrança estimada hoje pelo FSRS, entre os conceitos que já estudei; acertos somam todas as revisões.
             </p>
-            <div className="mt-4 overflow-x-auto">
+            <div className="relative mt-4 overflow-x-auto">
               <table className="w-full min-w-[560px] text-left text-xs">
                 <thead className="text-slate-500">
                   <tr className="border-b border-slate-200">

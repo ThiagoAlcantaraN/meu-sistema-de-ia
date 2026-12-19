@@ -4,16 +4,22 @@
  * POST /api/study/login     senha → token de 12 horas
  * GET  /api/study/check     o token ainda vale?
  * POST /api/study/session   { page, early? } → até 2 cards com as perguntas geradas
- * POST /api/study/grade     { sessionId, cardId, choices, open } → correção e nota sugerida
+ * POST /api/study/grade     { sessionId, cardId, choices, open, choiceMs?, thinkMs? } → correção e nota sugerida
  * POST /api/study/rate      { sessionId, cardId, rating } → próxima data (FSRS) e XP
  * GET  /api/study/stats     pontuação, sequência e desempenho por tema
+ * GET  /api/study/level     meu nível de senioridade, geral e por área (server/study/levels.ts)
+ *
+ * Teste de nivelamento (server/study/placement.ts):
+ * POST /api/study/placement          começa e devolve a primeira pergunta
+ * POST /api/study/placement/answer   { id, index, choice | open, ms?, thinkMs? } → a próxima pergunta
+ * POST /api/study/placement/finish   { id } → correção e nível; pode vir antes do fim
  *
  * Mentor (server/study/mentor.ts):
  * GET/POST   /api/study/jobs            vagas; o POST devolve o id e analisa em segundo plano
  * DELETE     /api/study/jobs/:id        apaga a vaga e os cards dela
  * GET/POST   /api/study/interviews      entrevistas (transcrição → raio-x), também em segundo plano
  * DELETE     /api/study/interviews/:id
- * POST       /api/study/drill           { question, answer, jobId? } → correção como entrevistador
+ * POST       /api/study/drill           { question, answer, jobId?, count? } → correção como entrevistador
  * GET/PUT    /api/study/profile         meu perfil, a fonte do mentor sobre a minha experiência
  * GET/POST   /api/study/plan            plano da semana (o POST gera um novo)
  */
@@ -34,6 +40,8 @@ import {
   listJobs,
   saveProfile,
 } from '../study/mentor';
+import { cleanMs, levelReport } from '../study/levels';
+import { answerPlacement, finishPlacement, startPlacement } from '../study/placement';
 
 export const studyRouter = Router();
 
@@ -77,7 +85,8 @@ studyRouter.post('/study/grade', requireStudy, sessionLimit, async (req, res) =>
     return res.status(400).json({ error: 'Faltam as respostas.' });
   }
   try {
-    res.json(await gradeCard(sessionId, cardId, choices.map(Number), typeof open === 'string' ? open : ''));
+    const timing = { choiceMs: cleanMs(req.body.choiceMs), thinkMs: cleanMs(req.body.thinkMs) };
+    res.json(await gradeCard(sessionId, cardId, choices.map(Number), typeof open === 'string' ? open : '', timing));
   } catch (error) {
     fail(res, error, 'POST /api/study/grade');
   }
@@ -100,6 +109,44 @@ studyRouter.get('/study/stats', requireStudy, async (_req, res) => {
     res.json(await studyStats());
   } catch (error) {
     fail(res, error, 'GET /api/study/stats');
+  }
+});
+
+studyRouter.get('/study/level', requireStudy, async (_req, res) => {
+  try {
+    res.json(await levelReport());
+  } catch (error) {
+    fail(res, error, 'GET /api/study/level');
+  }
+});
+
+// ── Teste de nivelamento ────────────────────────────────────────────────────
+
+studyRouter.post('/study/placement', requireStudy, mentorLimit, async (_req, res) => {
+  try {
+    res.json(await startPlacement());
+  } catch (error) {
+    fail(res, error, 'POST /api/study/placement');
+  }
+});
+
+studyRouter.post('/study/placement/answer', requireStudy, sessionLimit, async (req, res) => {
+  const { id, index, choice, open, ms, thinkMs } = req.body ?? {};
+  if (typeof id !== 'string' || !Number.isInteger(index)) return res.status(400).json({ error: 'Teste inválido.' });
+  try {
+    const answer = { choice: Number.isInteger(choice) ? choice : null, open: text(open, 4_000), ms: cleanMs(ms), thinkMs: cleanMs(thinkMs) };
+    res.json(await answerPlacement(id, index, answer));
+  } catch (error) {
+    fail(res, error, 'POST /api/study/placement/answer');
+  }
+});
+
+studyRouter.post('/study/placement/finish', requireStudy, sessionLimit, async (req, res) => {
+  if (typeof req.body?.id !== 'string') return res.status(400).json({ error: 'Teste inválido.' });
+  try {
+    res.json(await finishPlacement(req.body.id));
+  } catch (error) {
+    fail(res, error, 'POST /api/study/placement/finish');
   }
 });
 
@@ -171,7 +218,7 @@ studyRouter.post('/study/drill', requireStudy, mentorLimit, async (req, res) => 
   const jobId = typeof req.body?.jobId === 'string' && UUID.test(req.body.jobId) ? req.body.jobId : null;
   if (!question || !answer) return res.status(400).json({ error: 'Escreva a sua resposta antes de enviar.' });
   try {
-    res.json(await drillAnswer({ question, answer, jobId }));
+    res.json(await drillAnswer({ question, answer, jobId, count: req.body?.count === true }));
   } catch (error) {
     fail(res, error, 'POST /api/study/drill');
   }

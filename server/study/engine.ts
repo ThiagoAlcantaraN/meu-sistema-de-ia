@@ -8,6 +8,8 @@
  *   e 1 aberta, no estilo de entrevista, geradas de novo a cada revisão.
  * - Correção: as de múltipla escolha conferidas aqui; a aberta pelo modelo
  *   maior, que aprova quando a ideia central está certa.
+ * - Nível: as perguntas saem na dificuldade do meu nível na área, e cada conceito
+ *   avaliado vira uma evidência de senioridade (levels.ts).
  *
  * O custo dessas chamadas não entra no painel de custo do RAG, que é público.
  */
@@ -18,6 +20,19 @@ import { claudeClient } from '../ai/claudeClient';
 import { LARGE_MODEL, SMALL_MODEL } from '../rag/askGraph';
 import { PAGE_TOPICS, type StudyCard } from './cards';
 import { StudyError, requirePool } from './db';
+import {
+  AREA_LABEL,
+  LEVELS,
+  LEVEL_LABEL,
+  LEVEL_RUBRIC,
+  areaOf,
+  insertEvidence,
+  levelReport,
+  questionLevelFor,
+  type Level,
+  type LevelStanding,
+  type QuestionLevel,
+} from './levels';
 import { allCards, trackLabel, trackTopic } from './mentor';
 
 export { StudyError };
@@ -76,7 +91,7 @@ export interface ChoiceQuestion {
   explanation: string;
 }
 
-interface GeneratedQuestions {
+export interface GeneratedQuestions {
   choices: ChoiceQuestion[];
   open: string;
 }
@@ -112,10 +127,12 @@ const QUESTIONS_SYSTEM = [
   '- explanation: uma frase que já é a resposta, dita em primeira pessoa como numa entrevista, sem comentar a própria frase (nada de "é isso que eu diria").',
   '- open: uma frase que peça para explicar o conceito como um todo em 2 a 4 frases, como um entrevistador perguntaria, de preferência num caso concreto.',
   '- Um termo técnico que a pessoa talvez não conheça vem com uma definição curta entre parênteses, a menos que o termo seja a própria resposta. A pergunta não entrega a resposta.',
+  '- DIFICULDADE é o nível de quem responde e vale para as 3 perguntas. junior: o que é e para que serve. pleno: como funciona e como aplicar num caso. senior: decidir entre alternativas, o que quebra em produção, custo e limites. especialista: um caso em que a regra usual não vale, ou a consequência não óbvia de uma decisão. A resposta certa das choices sai dos pontos-chave ou de uma consequência direta deles. Nunca cite a dificuldade nem o nível da pessoa no texto da pergunta.',
+  '- As choices também mudam com a DIFICULDADE. junior: reconhecer a definição ou a finalidade. pleno: o que acontece ou o que fazer num caso simples. senior: um cenário curto de produção com um sintoma ou uma restrição, e qual é a melhor decisão; as 4 alternativas são decisões que alguém competente defenderia, e só o detalhe do cenário mostra a certa. especialista: um cenário em que a prática usual falha, e por quê. O cenário cabe em até 2 frases.',
   '- Se houver perguntas anteriores, mude o ângulo: outro caso, uma falha, uma comparação. Comece pelos pontos que a pessoa errou antes.',
 ].join('\n');
 
-async function generateQuestions(card: StudyCard, history: string[]): Promise<GeneratedQuestions> {
+export async function generateQuestions(card: StudyCard, history: string[], level: QuestionLevel): Promise<GeneratedQuestions> {
   if (!claudeClient) throw new StudyError('A chave da Anthropic não está configurada.', 503);
   const response = await claudeClient.beta.messages.parse({
     model: SMALL_MODEL,
@@ -127,6 +144,7 @@ async function generateQuestions(card: StudyCard, history: string[]): Promise<Ge
         role: 'user',
         content: [
           `CONCEITO: ${card.title} (${card.topic})`,
+          `DIFICULDADE: ${level}`,
           `PONTOS-CHAVE:\n${card.points.map((p, i) => `${i + 1}. ${p}`).join('\n')}`,
           history.length ? `PERGUNTAS DAS ÚLTIMAS REVISÕES:\n${history.join('\n')}` : 'PERGUNTAS DAS ÚLTIMAS REVISÕES: nenhuma',
         ].join('\n\n'),
@@ -155,10 +173,18 @@ function shuffleChoice(q: ChoiceQuestion): ChoiceQuestion {
 
 // ── Sessões em memória (uma instância só, como o rate limit) ─────────────────
 
+/** Tempos medidos no navegador; nulos quando não vieram. */
+export interface AnswerTiming {
+  choiceMs: number | null;
+  thinkMs: number | null;
+}
+
 interface SessionCard {
   card: StudyCard;
   questions: GeneratedQuestions;
   isNew: boolean;
+  level: QuestionLevel;
+  timing?: AnswerTiming;
   graded?: GradeResult;
   rated?: boolean;
 }
@@ -187,6 +213,8 @@ export interface SessionCardView {
   title: string;
   topic: string;
   isNew: boolean;
+  /** Dificuldade das perguntas: o meu nível na área do card. */
+  levelLabel: string;
   choices: Array<{ question: string; options: string[] }>;
   open: string;
 }
@@ -203,7 +231,7 @@ export interface SessionView {
 /** Escolhe os cards (vencidos primeiro, novos completando) e gera as perguntas. */
 export async function startSession(page: string, early = false): Promise<SessionView> {
   pruneSessions();
-  const [states, cards] = await Promise.all([loadStates(), allCards()]);
+  const [states, cards, levels] = await Promise.all([loadStates(), allCards(), levelReport()]);
   const now = noon(todayIso());
   const inScope = cards.filter((c) => page === 'all' || c.page === page);
   if (!inScope.length) throw new StudyError('Esta trilha não tem cards.', 404);
@@ -230,11 +258,12 @@ export async function startSession(page: string, early = false): Promise<Session
   const picked = interleave(pool_.slice(0, SESSION_SIZE));
   if (!picked.length) return { sessionId: null, label, cards: [], leftAfterThis: 0, nextDate };
 
+  const levelOf = (c: StudyCard) => questionLevelFor(levels, areaOf(c));
   const histories = await loadHistories(picked.map((c) => c.id));
-  const generated = await Promise.all(picked.map((c) => generateQuestions(c, histories.get(c.id) ?? [])));
+  const generated = await Promise.all(picked.map((c) => generateQuestions(c, histories.get(c.id) ?? [], levelOf(c))));
 
   const session: Session = { id: randomUUID(), createdAt: Date.now(), cards: new Map() };
-  picked.forEach((card, i) => session.cards.set(card.id, { card, questions: generated[i], isNew: !states.has(card.id) }));
+  picked.forEach((card, i) => session.cards.set(card.id, { card, questions: generated[i], isNew: !states.has(card.id), level: levelOf(card) }));
   sessions.set(session.id, session);
 
   return {
@@ -245,6 +274,7 @@ export async function startSession(page: string, early = false): Promise<Session
       title: card.title,
       topic: card.topic,
       isNew: !states.has(card.id),
+      levelLabel: LEVEL_LABEL[levelOf(card)],
       choices: generated[i].choices.map(({ question, options }) => ({ question, options })),
       open: generated[i].open,
     })),
@@ -312,6 +342,15 @@ export interface GradeResult {
   suggested: RatingName;
   daysIfRated: Record<RatingName, number>;
   source: string;
+  /** Senioridade que a resposta aberta mostrou. */
+  shown: ShownLevel;
+}
+
+export interface ShownLevel {
+  level: Level;
+  label: string;
+  reason: string;
+  nextStep: string;
 }
 
 const OPEN_SCHEMA = {
@@ -321,6 +360,9 @@ const OPEN_SCHEMA = {
     feedback: { type: 'string' },
     couldAdd: { type: 'string' },
     modelAnswer: { type: 'string' },
+    shownLevel: { type: 'string', enum: [...LEVELS] },
+    levelReason: { type: 'string' },
+    nextStep: { type: 'string' },
     cloze: {
       type: 'object',
       properties: {
@@ -331,7 +373,7 @@ const OPEN_SCHEMA = {
       additionalProperties: false,
     },
   },
-  required: ['passed', 'feedback', 'couldAdd', 'modelAnswer', 'cloze'],
+  required: ['passed', 'feedback', 'couldAdd', 'modelAnswer', 'shownLevel', 'levelReason', 'nextStep', 'cloze'],
   additionalProperties: false,
 } as const;
 
@@ -344,10 +386,12 @@ const OPEN_SYSTEM = [
   'modelAnswer: 2 a 3 frases, como a pessoa diria numa entrevista.',
   'cloze.text: a modelAnswer idêntica, com UM termo-chave do conceito (uma ou duas palavras, o que mais importa lembrar) trocado por "____", exatamente uma vez. Escolha um termo que não apareça em nenhum outro ponto do texto, para a frase não entregar a resposta.',
   'cloze.answers: o termo retirado e até 3 variações que também valem (sigla, sinônimo, singular/plural), sem pontuação.',
+  LEVEL_RUBRIC,
+  'passed e shownLevel combinam: passed false é sempre iniciante, e passed true é no mínimo junior.',
   'Fale com a pessoa (você), sem elogios nem rodeios.',
 ].join('\n');
 
-async function gradeOpen(card: StudyCard, question: string, answer: string) {
+export async function gradeOpen(card: StudyCard, question: string, answer: string) {
   if (!claudeClient) throw new StudyError('A chave da Anthropic não está configurada.', 503);
   const response = await claudeClient.beta.messages.parse({
     model: LARGE_MODEL,
@@ -369,10 +413,22 @@ async function gradeOpen(card: StudyCard, question: string, answer: string) {
     ],
   });
   const parsed = response.parsed_output as
-    | { passed: boolean; feedback: string; couldAdd: string; modelAnswer: string; cloze: Cloze }
+    | {
+        passed: boolean;
+        feedback: string;
+        couldAdd: string;
+        modelAnswer: string;
+        shownLevel: Level;
+        levelReason: string;
+        nextStep: string;
+        cloze: Cloze;
+      }
     | null;
   if (response.stop_reason === 'refusal' || !parsed) throw new StudyError('Não consegui corrigir a resposta. Tente de novo.', 502);
-  return { ...parsed, cloze: checkCloze(parsed.cloze, parsed.modelAnswer) };
+  // As duas notas precisam contar a mesma história, mesmo se o modelo escorregar.
+  const level: Level = !parsed.passed ? 'iniciante' : parsed.shownLevel === 'iniciante' ? 'junior' : parsed.shownLevel;
+  const shown: ShownLevel = { level, label: LEVEL_LABEL[level], reason: parsed.levelReason.trim(), nextStep: parsed.nextStep.trim() };
+  return { ...parsed, shown, cloze: checkCloze(parsed.cloze, parsed.modelAnswer) };
 }
 
 /**
@@ -392,11 +448,13 @@ export async function gradeCard(
   sessionId: string,
   cardId: string,
   choiceAnswers: number[],
-  openAnswer: string
+  openAnswer: string,
+  timing: AnswerTiming
 ): Promise<GradeResult> {
   const entry = getSessionCard(sessionId, cardId);
   if (entry.graded) return entry.graded;
   const { card, questions } = entry;
+  entry.timing = timing;
 
   const results: QuestionResult[] = questions.choices.map((q, i) => {
     const picked = choiceAnswers[i];
@@ -437,6 +495,7 @@ export async function gradeCard(
     suggested: correctCount === results.length ? 'good' : 'again',
     daysIfRated: daysIfRated(states.get(cardId)),
     source: card.source,
+    shown: open.shown,
   };
   return entry.graded;
 }
@@ -448,6 +507,8 @@ export interface RateResult {
   inDays: number;
   xp: number;
   struggling: boolean;
+  /** O nível na área do card, antes e depois desta resposta. */
+  level: { areaLabel: string; before: LevelStanding | null; after: LevelStanding };
 }
 
 export async function rateCard(sessionId: string, cardId: string, rating: RatingName): Promise<RateResult> {
@@ -463,6 +524,12 @@ export async function rateCard(sessionId: string, cardId: string, rating: Rating
   const current = states.get(cardId) ?? createEmptyCard(noon(today));
   const next = scheduler.next(current, noon(today), grade).card;
   const xp = entry.graded.correctCount * XP_PER_CORRECT + XP_PER_CARD;
+
+  const area = areaOf(entry.card);
+  const standing = async () => (await levelReport()).areas.find((a) => a.area === area)?.standing ?? null;
+  const before = await standing();
+  const choiceResults = entry.graded.results.filter((r) => r.kind === 'choice');
+  const openResult = entry.graded.results.find((r) => r.kind === 'open');
 
   const client = await db.connect();
   try {
@@ -481,9 +548,9 @@ export async function rateCard(sessionId: string, cardId: string, rating: Rating
         entry.card.topic,
         JSON.stringify(entry.questions),
         JSON.stringify({
-          choicesCorrect: entry.graded.results.filter((r) => r.kind === 'choice').map((r) => r.correct),
-          openPassed: entry.graded.results.find((r) => r.kind === 'open')?.correct ?? false,
-          open: entry.graded.results.find((r) => r.kind === 'open')?.yourAnswer ?? '',
+          choicesCorrect: choiceResults.map((r) => r.correct),
+          openPassed: openResult?.correct ?? false,
+          open: openResult?.yourAnswer ?? '',
         }),
         entry.graded.correctCount,
         rating,
@@ -491,6 +558,21 @@ export async function rateCard(sessionId: string, cardId: string, rating: Rating
         xp,
       ]
     );
+    await insertEvidence(client, {
+      kind: 'review',
+      area,
+      cardId,
+      question: entry.questions.open,
+      answer: openResult?.yourAnswer ?? '',
+      questionLevel: entry.level,
+      shownLevel: entry.graded.shown.level,
+      choicesCorrect: choiceResults.filter((r) => r.correct).length,
+      choicesTotal: choiceResults.length,
+      choiceMs: entry.timing?.choiceMs ?? null,
+      thinkMs: entry.timing?.thinkMs ?? null,
+      reason: entry.graded.shown.reason,
+      nextStep: entry.graded.shown.nextStep,
+    });
     await client.query('COMMIT');
   } catch (error) {
     await client.query('ROLLBACK');
@@ -500,6 +582,7 @@ export async function rateCard(sessionId: string, cardId: string, rating: Rating
   }
   entry.rated = true;
 
+  const after = (await standing())!;
   const { rows } = await db.query<{ rating: string }>(
     'SELECT rating FROM study.reviews WHERE card_id = $1 ORDER BY created_at DESC LIMIT 4',
     [cardId]
@@ -511,6 +594,7 @@ export async function rateCard(sessionId: string, cardId: string, rating: Rating
     inDays: daysBetween(today, dayOf(next.due)),
     xp,
     struggling: rows.filter((r) => r.rating === 'again').length >= STRUGGLING,
+    level: { areaLabel: AREA_LABEL[area], before, after },
   };
 }
 

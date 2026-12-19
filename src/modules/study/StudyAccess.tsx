@@ -1,5 +1,6 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { StudyApiError, studyApi, studyToken, type StudyTrack } from './studyApi';
+import { PlacementDialog } from './PlacementDialog';
 import { StudySessionDialog } from './StudySessionDialog';
 
 interface StudyAccess {
@@ -9,8 +10,11 @@ interface StudyAccess {
   lock: () => void;
   /** Abre a sessão de estudo de uma página (ou de tudo o que vence hoje). */
   openSession: (track: StudyTrack) => void;
-  /** Muda depois de cada nota dada, para a página Estudos recarregar. */
+  /** Abre o teste de nivelamento. */
+  openPlacement: () => void;
+  /** Muda depois de cada resposta que conta, para a página Estudos recarregar. */
   revision: number;
+  bump: () => void;
 }
 
 const StudyContext = createContext<StudyAccess | null>(null);
@@ -24,12 +28,15 @@ export function useStudy(): StudyAccess {
 export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [unlocked, setUnlocked] = useState(false);
   const [sessionPage, setSessionPage] = useState<StudyTrack | null>(null);
+  const [placementOpen, setPlacementOpen] = useState(false);
   const [revision, setRevision] = useState(0);
+  const bump = useCallback(() => setRevision((r) => r + 1), []);
 
   const lock = useCallback(() => {
     studyToken.clear();
     setUnlocked(false);
     setSessionPage(null);
+    setPlacementOpen(false);
   }, []);
 
   // Ao abrir o site, um token salvo só vale se o servidor ainda aceitar.
@@ -50,8 +57,8 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const value = useMemo<StudyAccess>(
-    () => ({ unlocked, unlock, lock, openSession: setSessionPage, revision }),
-    [unlocked, unlock, lock, revision]
+    () => ({ unlocked, unlock, lock, openSession: setSessionPage, openPlacement: () => setPlacementOpen(true), revision, bump }),
+    [unlocked, unlock, lock, revision, bump]
   );
 
   return (
@@ -61,10 +68,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         <StudySessionDialog
           page={sessionPage}
           onClose={() => setSessionPage(null)}
-          onRated={() => setRevision((r) => r + 1)}
+          onRated={bump}
           onExpired={lock}
         />
       )}
+      {unlocked && placementOpen && <PlacementDialog onClose={() => setPlacementOpen(false)} onFinished={bump} onExpired={lock} />}
     </StudyContext.Provider>
   );
 };

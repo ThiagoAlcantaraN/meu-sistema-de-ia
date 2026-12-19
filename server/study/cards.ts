@@ -21,6 +21,8 @@ export interface StudyCard {
   title: string;
   points: string[];
   source: string;
+  /** Só nos cards do mentor; a área dos fixos está em levels.ts. */
+  area?: string | null;
 }
 
 export const PAGE_TOPICS: Record<StudyPage, string> = {

@@ -4,7 +4,8 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, GraduationCap, Loader2, MessageSquareText, X } from 'lucide-react';
 import { useStudy } from './StudyAccess';
-import { StudyApiError, studyApi, type DrillResult, type MentorCard } from './studyApi';
+import { ShownLevelNote } from './LevelPanel';
+import { StudyApiError, studyApi, type Coverage, type DrillResult, type MentorCard } from './studyApi';
 
 /** Mensagem de erro legível; um 401 fecha a área de estudo. */
 export function useStudyErrors() {
@@ -128,8 +129,48 @@ export const CreatedCards: React.FC<{ cards: MentorCard[]; track: string; empty:
   );
 };
 
+const COVERAGE_LABEL: Record<Coverage['status'], { text: string; className: string }> = {
+  known: { text: 'Já treino', className: 'border-slate-200 bg-slate-50 text-slate-700' },
+  new: { text: 'Treino novo', className: 'border-sky-200 bg-sky-50 text-sky-900' },
+  none: { text: 'Sem card', className: 'border-slate-200 bg-white text-slate-500' },
+};
+
+/** O que já treino e o que entrou de novo num requisito ou tema. */
+export const CoverageNote: React.FC<{ coverage: Coverage | undefined }> = ({ coverage }) => {
+  if (!coverage) return null;
+  const { text, className } = COVERAGE_LABEL[coverage.status];
+  const added = coverage.cards.filter((c) => c.isNew);
+  const known = coverage.cards.filter((c) => !c.isNew);
+  const names = (cards: Coverage['cards']) => {
+    const shown = cards.slice(0, 3).map((c) => `${c.title}${c.studied ? ' (já respondi)' : ''}`);
+    return shown.join('; ') + (cards.length > 3 ? `; e mais ${cards.length - 3}` : '');
+  };
+  return (
+    <span className="mt-1 block text-xs text-slate-600">
+      <span className={`mr-1.5 inline-block rounded border px-1.5 py-0.5 text-[11px] font-medium ${className}`}>{text}</span>
+      {added.length > 0 && <span>Entrou: {names(added)}. </span>}
+      {known.length > 0 && <span>{added.length ? 'Já tinha' : 'Cards'}: {names(known)}.</span>}
+    </span>
+  );
+};
+
+/** Resumo de uma vaga ou entrevista: quantos itens já treinava e quantos viraram treino novo. */
+export const CoverageSummary: React.FC<{ coverage: Coverage[]; newCards: number; what: string }> = ({ coverage, newCards, what }) => {
+  const count = (s: Coverage['status']) => coverage.filter((c) => c.status === s).length;
+  return (
+    <p className="text-sm text-slate-700">
+      <span className="font-medium text-slate-900">
+        De {coverage.length} {what}, {count('known')} você já treina e {count('new')} {count('new') === 1 ? 'trouxe' : 'trouxeram'} conceito novo
+      </span>{' '}
+      ({newCards} {newCards === 1 ? 'card entrou' : 'cards entraram'} no treino).
+      {count('none') > 0 && ` ${count('none')} sem card.`}
+    </p>
+  );
+};
+
 /** Escrevo a resposta como falaria e o mentor corrige como entrevistador. */
-export const DrillBox: React.FC<{ question: string; jobId: string | null }> = ({ question, jobId }) => {
+export const DrillBox: React.FC<{ question: string; jobId: string | null; sawOutline: boolean }> = ({ question, jobId, sawOutline }) => {
+  const { bump } = useStudy();
   const toMessage = useStudyErrors();
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
@@ -141,7 +182,9 @@ export const DrillBox: React.FC<{ question: string; jobId: string | null }> = ({
     setBusy(true);
     setError(null);
     try {
-      setResult(await studyApi.drill({ question, answer, jobId }));
+      const graded = await studyApi.drill({ question, answer, jobId, count: !sawOutline });
+      setResult(graded);
+      if (graded.counted) bump();
     } catch (err) {
       setError(toMessage(err));
     } finally {
@@ -169,6 +212,12 @@ export const DrillBox: React.FC<{ question: string; jobId: string | null }> = ({
             <ScoreDots score={result.score} label={`Nota ${result.score} de 5`} />
             <p className="text-sm font-medium text-slate-900">{result.verdict}</p>
           </div>
+          <ShownLevelNote shown={result.shown} />
+          <p className="text-xs text-slate-500">
+            {result.counted
+              ? `Contou para o seu nível em ${result.areaLabel}.`
+              : 'Não contou para o nível: só vale a primeira tentativa, sem abrir o roteiro antes.'}
+          </p>
           {result.strengths.length > 0 && (
             <div className="space-y-1.5">
               <SubTitle>O que funcionou</SubTitle>

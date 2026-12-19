@@ -3,6 +3,8 @@ import { Briefcase, ChevronDown, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
 import {
   BulletList,
+  CoverageNote,
+  CoverageSummary,
   CreatedCards,
   DrillBox,
   Loading,
@@ -33,7 +35,7 @@ export const JobsPanel: React.FC = () => {
     <div className="space-y-4">
       <Panel
         title="Vagas"
-        subtitle="Cole uma vaga. O mentor compara com o seu perfil, marca o que é forte, parcial ou lacuna, prevê as perguntas, escreve o seu pitch e cria cards para as lacunas."
+        subtitle="Cole uma vaga. O mentor compara com o seu perfil, marca o que é forte, parcial ou lacuna, prevê as perguntas e escreve o seu pitch. O que você já treina não se repete; cada conceito novo entra no treino."
         actions={
           !adding && (
             <button type="button" onClick={() => setAdding(true)} className={primaryButton}>
@@ -196,6 +198,8 @@ const FitBadge: React.FC<{ score: number }> = ({ score }) => (
 const JobDetail: React.FC<{ job: JobRow }> = ({ job }) => {
   const a = job.analysis!;
   const [openQuestion, setOpenQuestion] = useState<number | null>(0);
+  /** Perguntas em que abri o roteiro: a resposta delas não conta para o nível. */
+  const [outlines, setOutlines] = useState<ReadonlySet<number>>(new Set());
   const counts = (['forte', 'parcial', 'lacuna'] as RequirementLevel[]).map((l) => ({
     level: l,
     n: a.requirements.filter((r) => r.level === l).length,
@@ -213,6 +217,7 @@ const JobDetail: React.FC<{ job: JobRow }> = ({ job }) => {
       <div className="space-y-2">
         <SubTitle>Requisitos</SubTitle>
         <p className="text-xs text-slate-500">{counts.map((c) => `${c.n} ${LEVEL[c.level].label.toLowerCase()}`).join(' · ')}</p>
+        <CoverageSummary coverage={job.coverage} newCards={a.newCards.length} what="requisitos" />
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {a.requirements.map((r, i) => (
             <li key={i} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:gap-3">
@@ -222,6 +227,7 @@ const JobDetail: React.FC<{ job: JobRow }> = ({ job }) => {
               <span className="min-w-0">
                 <span className="block text-sm font-medium text-slate-900">{r.requirement}</span>
                 <span className="block text-xs text-slate-600">{r.evidence}</span>
+                <CoverageNote coverage={job.coverage[i]} />
               </span>
             </li>
           ))}
@@ -254,15 +260,26 @@ const JobDetail: React.FC<{ job: JobRow }> = ({ job }) => {
                     <span className="font-medium text-slate-900">O que querem avaliar: </span>
                     {q.why}
                   </p>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-medium text-slate-700">Roteiro de uma resposta forte</p>
-                    <BulletList items={q.outline} tone="good" />
-                  </div>
-                  <p className="text-sm text-slate-700">
-                    <span className="font-medium text-rose-800">Evite: </span>
-                    {q.avoid}
-                  </p>
-                  <DrillBox question={q.question} jobId={job.id} />
+                  <DrillBox question={q.question} jobId={job.id} sawOutline={outlines.has(i)} />
+                  {outlines.has(i) ? (
+                    <>
+                      <div className="space-y-1.5">
+                        <p className="text-xs font-medium text-slate-700">Roteiro de uma resposta forte</p>
+                        <BulletList items={q.outline} tone="good" />
+                      </div>
+                      <p className="text-sm text-slate-700">
+                        <span className="font-medium text-rose-800">Evite: </span>
+                        {q.avoid}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button type="button" onClick={() => setOutlines(new Set([...outlines, i]))} className={secondaryButton}>
+                        Ver o roteiro
+                      </button>
+                      <span className="text-xs text-slate-500">Responda antes: se abrir o roteiro primeiro, a resposta não conta para o nível.</span>
+                    </div>
+                  )}
                 </div>
               )}
             </li>
@@ -289,8 +306,8 @@ const JobDetail: React.FC<{ job: JobRow }> = ({ job }) => {
       </div>
 
       <div className="space-y-2">
-        <SubTitle>Cards criados para as lacunas</SubTitle>
-        <CreatedCards cards={a.newCards} track={jobTrack(job.id)} empty="O catálogo já cobria as lacunas desta vaga." />
+        <SubTitle>O que esta vaga trouxe de novo para o treino</SubTitle>
+        <CreatedCards cards={a.newCards} track={jobTrack(job.id)} empty="Nada novo: você já treina tudo o que esta vaga pede." />
       </div>
     </div>
   );

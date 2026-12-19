@@ -2,12 +2,13 @@
  * Mentor de carreira da área de estudo (privada).
  *
  * - Vagas: colo a descrição; o mentor compara com meu perfil, marca cada
- *   requisito como forte, parcial ou lacuna, prevê as perguntas e cria cards
- *   para as lacunas, que entram na mesma repetição espaçada (trilha 'vaga:<id>').
+ *   requisito como forte, parcial ou lacuna, prevê as perguntas e separa
+ *   o que já está no treino do que é novo: só o novo vira card (trilha 'vaga:<id>').
  * - Entrevistas: colo a transcrição; o mentor faz o raio-x (notas por dimensão,
- *   trechos que custaram pontos com a resposta melhor, vícios) e cria cards
- *   para o que errei (trilha 'entrevistas').
- * - Treino: respondo uma pergunta por escrito e ele corrige como entrevistador.
+ *   trechos que custaram pontos com a resposta melhor, vícios), lista os temas
+ *   perguntados e cria cards para os que ainda não treino (trilha 'entrevistas').
+ * - Treino: respondo uma pergunta por escrito e ele corrige como entrevistador;
+ *   a primeira tentativa, sem ver o roteiro, conta para o meu nível (levels.ts).
  * - Plano: junta perfil, desempenho, vagas e entrevistas num plano da semana.
  *
  * As análises de vaga e de entrevista demoram (o modelo grande lê muito texto),
@@ -20,6 +21,20 @@ import { claudeClient } from '../ai/claudeClient';
 import { LARGE_MODEL } from '../rag/askGraph';
 import { PAGE_LABELS, PAGE_TOPICS, STUDY_CARDS, type StudyCard, type StudyPage } from './cards';
 import { StudyError, requirePool } from './db';
+import {
+  AREAS,
+  AREA_GUIDE,
+  AREA_LABEL,
+  LEVELS,
+  LEVEL_LABEL,
+  LEVEL_RUBRIC,
+  insertEvidence,
+  isArea,
+  levelReport,
+  levelText,
+  type Area,
+  type Level,
+} from './levels';
 
 export const INTERVIEW_TRACK = 'entrevistas';
 export const jobTrack = (jobId: string) => `vaga:${jobId}`;
@@ -33,13 +48,14 @@ interface CustomCardRow {
   title: string;
   points: string[];
   source: string;
+  area: string | null;
   company: string | null;
   role: string | null;
 }
 
 export async function loadCustomCards(): Promise<StudyCard[]> {
   const { rows } = await requirePool().query<CustomCardRow>(
-    `SELECT c.id, c.track, c.title, c.points, c.source, j.company, j.role
+    `SELECT c.id, c.track, c.title, c.points, c.source, c.area, j.company, j.role
        FROM study.custom_cards c
        LEFT JOIN study.jobs j ON c.source_kind = 'job' AND j.id = c.source_id
       ORDER BY c.created_at, c.id`
@@ -51,6 +67,7 @@ export async function loadCustomCards(): Promise<StudyCard[]> {
     title: r.title,
     points: r.points,
     source: r.source,
+    area: r.area,
   }));
 }
 
@@ -77,6 +94,10 @@ interface NewCard {
   title: string;
   points: string[];
   source: string;
+  id?: string;
+  area?: Area;
+  /** Posição, na lista de requisitos ou de temas, do item que pediu este card. */
+  covers?: number;
 }
 
 const CARD_ITEM = {
@@ -85,27 +106,62 @@ const CARD_ITEM = {
     title: { type: 'string' },
     points: { type: 'array', items: { type: 'string' } },
     source: { type: 'string' },
+    area: { type: 'string', enum: [...AREAS] },
+    covers: { type: 'integer' },
   },
-  required: ['title', 'points', 'source'],
+  required: ['title', 'points', 'source', 'area', 'covers'],
   additionalProperties: false,
 } as const;
 
-function cleanCards(cards: NewCard[] | undefined, max: number): NewCard[] {
+const titleKey = (title: string) =>
+  title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Limpa os cards novos e tira os de título repetido, entre si ou com o catálogo. */
+function cleanCards(cards: NewCard[] | undefined, max: number, kind: 'job' | 'interview', items: number, catalog: StudyCard[]): NewCard[] {
+  const seen = new Set(catalog.map((c) => titleKey(c.title)));
+  const isNew = (c: NewCard) => {
+    const key = titleKey(c.title);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  };
   return (cards ?? [])
     .map((c) => ({
+      id: `${kind === 'job' ? 'v' : 'e'}-${randomUUID().slice(0, 8)}`,
+      area: isArea(c.area) ? c.area : undefined,
+      covers: c.covers !== undefined && c.covers >= 0 && c.covers < items ? c.covers : undefined,
       title: c.title.trim(),
       points: c.points.map((p) => p.trim()).filter(Boolean).slice(0, 5),
       source: /^https:\/\//.test(c.source.trim()) ? c.source.trim() : '',
     }))
-    .filter((c) => c.title && c.points.length >= 2)
+    .filter((c) => c.title && c.points.length >= 2 && isNew(c))
     .slice(0, max);
 }
 
-async function catalogText(): Promise<{ text: string; ids: Set<string> }> {
+/** Um requisito da vaga ou tema da entrevista: o que já treino nele e o que entrou de novo. */
+export interface Coverage {
+  status: 'known' | 'new' | 'none';
+  cards: Array<{ title: string; isNew: boolean; studied: boolean }>;
+}
+
+async function loadCoverage() {
+  const [cards, { rows }] = await Promise.all([allCards(), requirePool().query<{ card_id: string }>('SELECT card_id FROM study.card_state')]);
+  const titles = new Map(cards.map((c) => [c.id, c.title]));
+  const studied = new Set(rows.map((r) => r.card_id));
+  return (items: Array<{ cardIds: string[] }>, newCards: NewCard[]): Coverage[] =>
+    items.map((item, i) => {
+      const known = item.cardIds.filter((id) => titles.has(id)).map((id) => ({ title: titles.get(id)!, isNew: false, studied: studied.has(id) }));
+      const added = newCards.filter((c) => c.covers === i).map((c) => ({ title: c.title, isNew: true, studied: !!c.id && studied.has(c.id) }));
+      return { status: added.length ? 'new' : known.length ? 'known' : 'none', cards: [...added, ...known] };
+    });
+}
+
+async function catalogText(): Promise<{ text: string; ids: Set<string>; cards: StudyCard[] }> {
   const cards = await allCards();
   return {
     text: cards.map((c) => `${c.id} · ${c.topic} · ${c.title}`).join('\n'),
     ids: new Set(cards.map((c) => c.id)),
+    cards,
   };
 }
 
@@ -149,6 +205,7 @@ const MENTOR_BASE = [
 ].join('\n');
 
 const CARD_RULES =
+  ` ${AREA_GUIDE}` +
   ' Cada card cobre UM conceito: title curto (o conceito); points com 3 ou 4 fatos verificáveis em frases completas (o que é, por que existe, como funciona, custo ou limite), corretos e sem repetir o title; source é a URL de uma documentação oficial confiável ou vazio. Não crie card para um conceito que já está no CATÁLOGO.';
 
 type Effort = 'low' | 'medium' | 'high';
@@ -176,8 +233,8 @@ const errorText = (error: unknown) => (error instanceof StudyError ? error.messa
 async function insertCards(db: { query: (sql: string, params: unknown[]) => Promise<unknown> }, kind: 'job' | 'interview', sourceId: string, track: string, cards: NewCard[]) {
   for (const c of cards) {
     await db.query(
-      `INSERT INTO study.custom_cards (id, track, source_kind, source_id, title, points, source) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [`${kind === 'job' ? 'v' : 'e'}-${randomUUID().slice(0, 8)}`, track, kind, sourceId, c.title, JSON.stringify(c.points), c.source]
+      `INSERT INTO study.custom_cards (id, track, source_kind, source_id, title, points, source, area) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [c.id, track, kind, sourceId, c.title, JSON.stringify(c.points), c.source, c.area ?? null]
     );
   }
 }
@@ -260,7 +317,8 @@ const JOB_SYSTEM = [
   '- summary: 2 ou 3 frases sobre o que a vaga é de verdade (nível, foco, o que o gestor vai cobrar), lendo nas entrelinhas.',
   '- fitScore: aderência de 0 a 100 hoje. fitVerdict: uma frase honesta com o porquê.',
   '- requirements: os 8 a 14 requisitos que mais importam, cada um com level (forte, parcial ou lacuna) pelo que o PERFIL sustenta, evidence (uma frase: o que do perfil sustenta ou o que falta) e cardIds (ids do CATÁLOGO que treinam esse requisito; pode ser vazio).',
-  `- newCards: 3 a 8 cards para as lacunas e os pontos parciais que nenhum card do CATÁLOGO cobre.${CARD_RULES}`,
+  '- O CATÁLOGO é o que a pessoa já treina comigo. Separe, em cada requisito, o que já está coberto do que é novo: uma tecnologia, prática ou conceito citado na vaga que nenhum card do CATÁLOGO ensina.',
+  `- newCards: até 10 cards, um para cada conceito novo, primeiro os de lacuna, depois parcial e por fim forte. Não repita o que já é treinado; se tudo já está coberto, devolva a lista vazia. Só vira card o que se testa com pergunta técnica ou de método (tempo de experiência e traço pessoal não viram card). covers: a posição, a partir de 0, do item de requirements que pediu o card.${CARD_RULES}`,
   '- questions: 8 a 10 perguntas prováveis nas entrevistas desta vaga (técnicas, de experiência e comportamentais). why: o que o entrevistador quer avaliar. outline: 3 a 5 tópicos curtos de uma resposta forte com a experiência real do PERFIL (situação, ação e resultado quando for experiência). avoid: o erro mais comum nessa resposta.',
   '- pitch: a apresentação de 60 a 90 segundos para esta vaga, em primeira pessoa e pronta para falar: quem sou, o que fiz de mais relevante para esta vaga com um resultado concreto, e por que esta vaga.',
   '- emphasize: 3 a 5 pontos do perfil para puxar na conversa.',
@@ -276,6 +334,8 @@ export interface JobRow {
   status: 'processing' | 'ready' | 'error';
   error: string | null;
   analysis: JobAnalysis | null;
+  /** Um item por requisito, na mesma ordem. */
+  coverage: Coverage[];
   cardCount: number;
 }
 
@@ -295,6 +355,7 @@ export async function listJobs(): Promise<JobRow[]> {
     `SELECT j.*, (SELECT count(*) FROM study.custom_cards c WHERE c.source_id = j.id) AS card_count
        FROM study.jobs j ORDER BY j.created_at DESC`
   );
+  const cover = await loadCoverage();
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.created_at.toISOString(),
@@ -304,6 +365,7 @@ export async function listJobs(): Promise<JobRow[]> {
     status: r.status,
     error: r.error,
     analysis: r.analysis,
+    coverage: r.analysis ? cover(r.analysis.requirements, r.analysis.newCards) : [],
     cardCount: Number(r.card_count),
   }));
 }
@@ -333,7 +395,7 @@ async function analyzeJob(id: string, input: { company: string; role: string; de
       'medium',
       16_000
     );
-    const cards = cleanCards(parsed.newCards, 8);
+    const cards = cleanCards(parsed.newCards, 10, 'job', parsed.requirements.length, catalog.cards);
     const analysis: JobAnalysis = {
       ...parsed,
       fitScore: Math.max(0, Math.min(100, Math.round(parsed.fitScore))),
@@ -393,12 +455,16 @@ export const DIMENSIONS = [
 
 export const MOMENT_KINDS = ['erro técnico', 'estrutura', 'postura', 'inconsistência', 'oportunidade perdida'] as const;
 
+export const TOPIC_PERFORMANCE = ['bem', 'parcial', 'mal'] as const;
+
 export interface InterviewAnalysis {
   summary: string;
   scores: Array<{ dimension: (typeof DIMENSIONS)[number]; score: number; comment: string }>;
   strengths: string[];
   moments: Array<{ quote: string; kind: (typeof MOMENT_KINDS)[number]; problem: string; better: string }>;
   habits: string[];
+  /** Ausente nas análises feitas antes de existir. */
+  topics?: Array<{ topic: string; performance: (typeof TOPIC_PERFORMANCE)[number]; cardIds: string[] }>;
   newCards: NewCard[];
   nextSteps: string[];
 }
@@ -436,10 +502,19 @@ const INTERVIEW_SCHEMA = {
       },
     },
     habits: strList,
+    topics: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: { topic: { type: 'string' }, performance: { type: 'string', enum: [...TOPIC_PERFORMANCE] }, cardIds: strList },
+        required: ['topic', 'performance', 'cardIds'],
+        additionalProperties: false,
+      },
+    },
     newCards: { type: 'array', items: CARD_ITEM },
     nextSteps: strList,
   },
-  required: ['summary', 'scores', 'strengths', 'moments', 'habits', 'newCards', 'nextSteps'],
+  required: ['summary', 'scores', 'strengths', 'moments', 'habits', 'topics', 'newCards', 'nextSteps'],
   additionalProperties: false,
 };
 
@@ -453,7 +528,8 @@ const INTERVIEW_SYSTEM = [
   '- moments: 6 a 12 momentos que custaram pontos, na ordem em que aconteceram. quote: trecho curto e literal da fala da pessoa (até 30 palavras). kind: o tipo. problem: por que isso pesa contra, do ponto de vista de quem entrevista. better: como dizer, em primeira pessoa e pronto para falar (até 90 palavras), sem inventar experiência; num erro técnico, a explicação certa.',
   '- Compare números e fatos ditos com o PERFIL e com as OUTRAS ENTREVISTAS: valores diferentes para a mesma coisa são inconsistência, e o entrevistador pode perceber.',
   '- habits: os vícios de fala e de postura que se repetem (ex.: pedir desculpas, se diminuir, rodeios, não responder a pergunta feita), cada um com a troca recomendada.',
-  `- newCards: 2 a 6 cards para os conceitos técnicos que a pessoa errou ou não soube explicar.${CARD_RULES}`,
+  '- topics: os temas técnicos e de método que o entrevistador perguntou ou citou como importantes para a vaga (até 12), com performance (bem, parcial ou mal) e cardIds: os ids do CATÁLOGO que treinam o tema (pode ser vazio). O CATÁLOGO é o que a pessoa já treina comigo.',
+  `- newCards: até 8 cards, um para cada conceito que nenhum card do CATÁLOGO ensina: primeiro os que a pessoa errou ou não soube explicar, depois os que apareceram na conversa, mesmo que ela tenha ido bem. Se tudo já está coberto, devolva a lista vazia. covers: a posição, a partir de 0, do item de topics que pediu o card.${CARD_RULES}`,
   '- nextSteps: 3 a 5 ações concretas antes da próxima entrevista.',
 ].join('\n');
 
@@ -465,6 +541,8 @@ export interface InterviewRow {
   status: 'processing' | 'ready' | 'error';
   error: string | null;
   analysis: InterviewAnalysis | null;
+  /** Um item por tema, na mesma ordem. */
+  coverage: Coverage[];
   cardCount: number;
   words: number;
 }
@@ -487,6 +565,7 @@ export async function listInterviews(): Promise<InterviewRow[]> {
             coalesce(array_length(regexp_split_to_array(trim(i.transcript), '\\s+'), 1), 0) AS words
        FROM study.interviews i ORDER BY i.created_at DESC`
   );
+  const cover = await loadCoverage();
   return rows.map((r) => ({
     id: r.id,
     createdAt: r.created_at.toISOString(),
@@ -495,6 +574,7 @@ export async function listInterviews(): Promise<InterviewRow[]> {
     status: r.status,
     error: r.error,
     analysis: r.analysis,
+    coverage: r.analysis ? cover(r.analysis.topics ?? [], r.analysis.newCards) : [],
     cardCount: Number(r.card_count),
     words: r.words,
   }));
@@ -540,13 +620,15 @@ async function analyzeInterview(id: string, input: { company: string; jobId: str
       'medium',
       16_000
     );
-    const cards = cleanCards(parsed.newCards, 6);
+    const topics = (parsed.topics ?? []).map((t) => ({ ...t, cardIds: t.cardIds.filter((c) => catalog.ids.has(c)) }));
+    const cards = cleanCards(parsed.newCards, 8, 'interview', topics.length, catalog.cards);
     const order = new Map(DIMENSIONS.map((d, i) => [d, i]));
     const analysis: InterviewAnalysis = {
       ...parsed,
       scores: parsed.scores
         .map((s) => ({ ...s, score: Math.max(1, Math.min(5, Math.round(s.score))) }))
         .sort((a, b) => (order.get(a.dimension) ?? 9) - (order.get(b.dimension) ?? 9)),
+      topics,
       newCards: cards,
     };
     const client = await db.connect();
@@ -573,7 +655,7 @@ export async function deleteInterview(id: string) {
 
 // ── Treino de resposta ─────────────────────────────────────────────────────
 
-export interface DrillResult {
+interface DrillFeedback {
   score: number;
   verdict: string;
   strengths: string[];
@@ -581,10 +663,34 @@ export interface DrillResult {
   better: string;
 }
 
+interface DrillOutput extends DrillFeedback {
+  area: Area;
+  shownLevel: Level;
+  levelReason: string;
+  nextStep: string;
+}
+
+export interface DrillResult extends DrillFeedback {
+  areaLabel: string;
+  shown: { level: Level; label: string; reason: string; nextStep: string };
+  /** Se esta tentativa entrou na conta do nível. */
+  counted: boolean;
+}
+
 const DRILL_SCHEMA = {
   type: 'object',
-  properties: { score: { type: 'integer' }, verdict: { type: 'string' }, strengths: strList, gaps: strList, better: { type: 'string' } },
-  required: ['score', 'verdict', 'strengths', 'gaps', 'better'],
+  properties: {
+    score: { type: 'integer' },
+    verdict: { type: 'string' },
+    strengths: strList,
+    gaps: strList,
+    better: { type: 'string' },
+    area: { type: 'string', enum: [...AREAS] },
+    shownLevel: { type: 'string', enum: [...LEVELS] },
+    levelReason: { type: 'string' },
+    nextStep: { type: 'string' },
+  },
+  required: ['score', 'verdict', 'strengths', 'gaps', 'better', 'area', 'shownLevel', 'levelReason', 'nextStep'],
   additionalProperties: false,
 };
 
@@ -595,9 +701,16 @@ const DRILL_SYSTEM = [
   '- score de 1 a 5 (5 = resposta que passa com folga numa entrevista sênior). verdict: uma frase com o veredito.',
   '- strengths: até 3 pontos bons. gaps: até 4 pontos que faltaram ou estão errados (erros técnicos já corrigidos).',
   '- better: a resposta forte, em primeira pessoa e pronta para falar, de 80 a 160 palavras, só com a experiência do PERFIL; situação, ação e resultado quando a pergunta for sobre experiência.',
+  `- ${AREA_GUIDE} Pergunta sobre experiência, trajetória ou comportamento é sempre entrevista.`,
+  LEVEL_RUBRIC,
+  'Em pergunta de experiência ou comportamento, o nível vem do que a resposta demonstra: junior conta a tarefa que recebeu; pleno diz o que decidiu e fez, com resultado; senior mostra o problema, a alternativa descartada, o resultado medido e o que aprendeu; especialista acrescenta o efeito além do próprio time.',
 ].join('\n');
 
-export async function drillAnswer(input: { question: string; answer: string; jobId: string | null }): Promise<DrillResult> {
+/**
+ * Corrige uma resposta. Com `count`, a primeira tentativa na pergunta vira
+ * evidência de nível; as seguintes não, porque já viram a resposta forte.
+ */
+export async function drillAnswer(input: { question: string; answer: string; jobId: string | null; count: boolean }): Promise<DrillResult> {
   const db = requirePool();
   const job = input.jobId
     ? (await db.query<{ company: string; role: string; summary: string | null }>(
@@ -605,7 +718,7 @@ export async function drillAnswer(input: { question: string; answer: string; job
         [input.jobId]
       )).rows[0]
     : undefined;
-  const parsed = await askMentor<DrillResult>(
+  const parsed = await askMentor<DrillOutput>(
     DRILL_SYSTEM,
     [
       await profileBlock(),
@@ -617,7 +730,36 @@ export async function drillAnswer(input: { question: string; answer: string; job
     'low',
     5_000
   );
-  return { ...parsed, score: Math.max(1, Math.min(5, Math.round(parsed.score))) };
+  const { area, shownLevel, levelReason, nextStep, ...feedback } = parsed;
+  let counted = false;
+  if (input.count) {
+    const earlier = await db.query(`SELECT 1 FROM study.evidence WHERE kind = 'drill' AND question = $1 LIMIT 1`, [input.question]);
+    if (!earlier.rowCount) {
+      await insertEvidence(db, {
+        kind: 'drill',
+        area,
+        cardId: null,
+        question: input.question,
+        answer: input.answer,
+        questionLevel: null,
+        shownLevel,
+        choicesCorrect: 0,
+        choicesTotal: 0,
+        choiceMs: null,
+        thinkMs: null,
+        reason: levelReason,
+        nextStep,
+      });
+      counted = true;
+    }
+  }
+  return {
+    ...feedback,
+    score: Math.max(1, Math.min(5, Math.round(parsed.score))),
+    areaLabel: AREA_LABEL[area],
+    shown: { level: shownLevel, label: LEVEL_LABEL[shownLevel], reason: levelReason, nextStep },
+    counted,
+  };
 }
 
 // ── Plano da semana ────────────────────────────────────────────────────────
@@ -660,9 +802,9 @@ const PLAN_SCHEMA = {
 const PLAN_SYSTEM = [
   MENTOR_BASE,
   '',
-  'Tarefa: montar o plano de estudo da semana a partir do PERFIL, do DESEMPENHO nas trilhas, das VAGAS em andamento (lacunas) e do que apareceu nas ENTREVISTAS.',
+  'Tarefa: montar o plano de estudo da semana a partir do PERFIL, do NÍVEL por área, do DESEMPENHO nas trilhas, das VAGAS em andamento (lacunas) e do que apareceu nas ENTREVISTAS.',
   '- headline: uma frase com o foco da semana.',
-  '- priorities: 3 a 5 prioridades em ordem. why cita o dado que motivou (lacuna de uma vaga, acerto baixo numa trilha, erro numa entrevista). action: o que fazer, concreto. track: o id de uma das TRILHAS listadas que treina isso, ou vazio.',
+  '- priorities: 3 a 5 prioridades em ordem. why cita o dado que motivou (nível baixo numa área, lacuna de uma vaga, acerto baixo numa trilha, erro numa entrevista). action: o que fazer, concreto. track: o id de uma das TRILHAS listadas que treina isso, ou vazio.',
   '- habits: até 3 hábitos de fala para treinar em voz alta, com o jeito certo.',
   '- week: 5 itens, um por dia útil (Segunda a Sexta), cada um cabendo em 30 a 45 minutos e misturando estudo dos cards, treino de resposta em voz alta e prática técnica (construir algo pequeno).',
 ].join('\n');
@@ -677,13 +819,14 @@ export async function getPlan(): Promise<{ plan: MentorPlan; generatedAt: string
 }
 
 export async function buildPlan(input: PlanInput): Promise<{ plan: MentorPlan; generatedAt: string }> {
-  const [profile, jobs, interviews] = await Promise.all([profileBlock(), listJobs(), listInterviews()]);
+  const [profile, jobs, interviews, levels] = await Promise.all([profileBlock(), listJobs(), listInterviews(), levelReport()]);
   const pct = (v: number | null) => (v === null ? '—' : `${Math.round(v * 100)}%`);
   const trackIds = new Set(input.tracks.map((t) => t.page));
   const plan = await askMentor<MentorPlan>(
     PLAN_SYSTEM,
     [
       profile,
+      `NÍVEL (medido pelas respostas; de iniciante a especialista):\n${levelText(levels)}`,
       `TRILHAS (id · tema · iniciados/total · acertos · lembrança · vencendo):\n${input.tracks
         .map((t) => `${t.page} · ${t.topic} · ${t.started}/${t.total} · ${pct(t.accuracy)} · ${pct(t.recall)} · ${t.due}`)
         .join('\n')}`,

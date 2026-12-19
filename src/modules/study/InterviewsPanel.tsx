@@ -3,6 +3,8 @@ import { ChevronDown, FileUp, Loader2, Mic, Plus, Trash2 } from 'lucide-react';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
 import {
   BulletList,
+  CoverageNote,
+  CoverageSummary,
   CreatedCards,
   Loading,
   Panel,
@@ -25,6 +27,12 @@ const KIND_STYLE: Record<string, string> = {
   'oportunidade perdida': 'border-sky-200 bg-sky-50 text-sky-900',
 };
 
+const PERFORMANCE: Record<'bem' | 'parcial' | 'mal', { label: string; className: string }> = {
+  bem: { label: 'Foi bem', className: 'border-emerald-200 bg-emerald-50 text-emerald-800' },
+  parcial: { label: 'Parcial', className: 'border-amber-200 bg-amber-50 text-amber-900' },
+  mal: { label: 'Foi mal', className: 'border-rose-200 bg-rose-50 text-rose-800' },
+};
+
 /** Entrevistas: colo a transcrição e o mentor mostra onde perdi pontos e como dizer melhor. */
 export const InterviewsPanel: React.FC = () => {
   const { items, error, reload } = useMentorList(studyApi.interviews);
@@ -35,7 +43,7 @@ export const InterviewsPanel: React.FC = () => {
   return (
     <Panel
       title="Entrevistas"
-      subtitle="Cole a transcrição de uma entrevista. O mentor dá nota por dimensão, aponta os trechos que custaram pontos com a forma melhor de dizer, os vícios que se repetem e cria cards para o que você errou."
+      subtitle="Cole a transcrição de uma entrevista. O mentor dá nota por dimensão, aponta os trechos que custaram pontos com a forma melhor de dizer, e os vícios que se repetem. Os temas que você ainda não treina entram no treino."
       actions={
         !adding && (
           <button type="button" onClick={() => setAdding(true)} className={primaryButton}>
@@ -274,8 +282,28 @@ const InterviewDetail: React.FC<{ interview: InterviewRow }> = ({ interview }) =
         <BulletList items={a.nextSteps} />
       </div>
 
+      {a.topics && a.topics.length > 0 && (
+        <div className="space-y-2">
+          <SubTitle>O que perguntaram</SubTitle>
+          <CoverageSummary coverage={interview.coverage} newCards={a.newCards.length} what="temas" />
+          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
+            {a.topics.map((t, i) => (
+              <li key={i} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:gap-3">
+                <span className={`w-16 shrink-0 rounded border px-1.5 py-0.5 text-center text-[11px] font-medium ${PERFORMANCE[t.performance].className}`}>
+                  {PERFORMANCE[t.performance].label}
+                </span>
+                <span className="min-w-0">
+                  <span className="block text-sm font-medium text-slate-900">{t.topic}</span>
+                  <CoverageNote coverage={interview.coverage[i]} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       <div className="space-y-2">
-        <SubTitle>Cards criados com o que você errou</SubTitle>
+        <SubTitle>O que esta entrevista trouxe de novo para o treino</SubTitle>
         <CreatedCards cards={a.newCards} track={INTERVIEW_TRACK} empty="Nenhum conceito novo para estudar nesta entrevista." />
         {a.newCards.length > 0 && (
           <p className="text-xs text-slate-500">O botão estuda a trilha de entrevistas inteira, com os cards de todas elas.</p>

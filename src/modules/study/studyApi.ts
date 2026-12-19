@@ -37,6 +37,7 @@ export interface SessionCard {
   title: string;
   topic: string;
   isNew: boolean;
+  levelLabel: string;
   choices: Array<{ question: string; options: string[] }>;
   open: string;
 }
@@ -47,6 +48,59 @@ export interface StudySession {
   cards: SessionCard[];
   leftAfterThis: number;
   nextDate: string | null;
+}
+
+export type Level = 'iniciante' | 'junior' | 'pleno' | 'senior' | 'especialista';
+
+/** O nível que uma resposta mostrou, o porquê e o que faltou para o seguinte. */
+export interface ShownLevel {
+  level: Level;
+  label: string;
+  reason: string;
+  nextStep: string;
+}
+
+export interface LevelStanding {
+  level: Level;
+  label: string;
+  score: number;
+  next: { level: Level; label: string; missing: number } | null;
+}
+
+export interface AreaLevel {
+  area: string;
+  label: string;
+  /** Entra no nível geral. */
+  core: boolean;
+  standing: LevelStanding | null;
+  answers: number;
+  provisional: boolean;
+  nextStep: string;
+}
+
+export interface LevelReport {
+  overall: LevelStanding | null;
+  measuredCore: number;
+  totalCore: number;
+  minCore: number;
+  areas: AreaLevel[];
+  scale: Array<{ level: Level; label: string; from: number }>;
+  placementDone: boolean;
+}
+
+export interface PlacementQuestion {
+  index: number;
+  total: number;
+  areaLabel: string;
+  kind: 'choice' | 'open';
+  question: string;
+  options: string[];
+}
+
+export interface PlacementResult {
+  report: LevelReport;
+  answers: Array<{ areaLabel: string; question: string; answer: string; choiceCorrect: boolean | null; shown: ShownLevel }>;
+  failed: number;
 }
 
 export interface QuestionResult {
@@ -70,6 +124,7 @@ export interface GradeResult {
   suggested: RatingName;
   daysIfRated: Record<RatingName, number>;
   source: string;
+  shown: ShownLevel;
 }
 
 export interface RateResult {
@@ -79,6 +134,7 @@ export interface RateResult {
   inDays: number;
   xp: number;
   struggling: boolean;
+  level: { areaLabel: string; before: LevelStanding | null; after: LevelStanding };
 }
 
 export interface StudyStats {
@@ -137,11 +193,16 @@ export const studyApi = {
   check: () => call<{ ok: true }>('/check'),
   session: (page: StudyTrack, early = false) =>
     call<StudySession>('/session', { method: 'POST', body: { page, early } }),
-  grade: (sessionId: string, cardId: string, choices: number[], open: string) =>
-    call<GradeResult>('/grade', { method: 'POST', body: { sessionId, cardId, choices, open } }),
+  grade: (body: { sessionId: string; cardId: string; choices: number[]; open: string; choiceMs: number | null; thinkMs: number | null }) =>
+    call<GradeResult>('/grade', { method: 'POST', body }),
   rate: (sessionId: string, cardId: string, rating: RatingName) =>
     call<RateResult>('/rate', { method: 'POST', body: { sessionId, cardId, rating } }),
   stats: () => call<StudyStats>('/stats'),
+  level: () => call<LevelReport>('/level'),
+  startPlacement: () => call<{ id: string; question: PlacementQuestion }>('/placement', { method: 'POST', body: {} }),
+  answerPlacement: (body: { id: string; index: number; choice: number | null; open: string; ms: number; thinkMs: number | null }) =>
+    call<{ question: PlacementQuestion | null }>('/placement/answer', { method: 'POST', body }),
+  finishPlacement: (id: string) => call<PlacementResult>('/placement/finish', { method: 'POST', body: { id } }),
   jobs: () => call<JobRow[]>('/jobs'),
   createJob: (body: { company: string; role: string; description: string }) => call<{ id: string }>('/jobs', { method: 'POST', body }),
   deleteJob: (id: string) => call<{ ok: true }>(`/jobs/${id}`, { method: 'DELETE' }),
@@ -149,7 +210,7 @@ export const studyApi = {
   createInterview: (body: { company: string; jobId: string | null; transcript: string }) =>
     call<{ id: string }>('/interviews', { method: 'POST', body }),
   deleteInterview: (id: string) => call<{ ok: true }>(`/interviews/${id}`, { method: 'DELETE' }),
-  drill: (body: { question: string; answer: string; jobId: string | null }) => call<DrillResult>('/drill', { method: 'POST', body }),
+  drill: (body: { question: string; answer: string; jobId: string | null; count: boolean }) => call<DrillResult>('/drill', { method: 'POST', body }),
   profile: () => call<{ text: string; updatedAt: string | null }>('/profile'),
   saveProfile: (text: string) => call<{ text: string; updatedAt: string | null }>('/profile', { method: 'PUT', body: { text } }),
   plan: () => call<{ plan: MentorPlan; generatedAt: string } | null>('/plan'),
@@ -162,6 +223,12 @@ export interface MentorCard {
   title: string;
   points: string[];
   source: string;
+}
+
+/** Um requisito ou tema: o que já treino nele e o que virou treino novo. */
+export interface Coverage {
+  status: 'known' | 'new' | 'none';
+  cards: Array<{ title: string; isNew: boolean; studied: boolean }>;
 }
 
 export type RequirementLevel = 'forte' | 'parcial' | 'lacuna';
@@ -189,6 +256,7 @@ export interface JobRow {
   status: AnalysisStatus;
   error: string | null;
   analysis: JobAnalysis | null;
+  coverage: Coverage[];
   cardCount: number;
 }
 
@@ -198,6 +266,7 @@ export interface InterviewAnalysis {
   strengths: string[];
   moments: Array<{ quote: string; kind: string; problem: string; better: string }>;
   habits: string[];
+  topics?: Array<{ topic: string; performance: 'bem' | 'parcial' | 'mal'; cardIds: string[] }>;
   newCards: MentorCard[];
   nextSteps: string[];
 }
@@ -210,6 +279,7 @@ export interface InterviewRow {
   status: AnalysisStatus;
   error: string | null;
   analysis: InterviewAnalysis | null;
+  coverage: Coverage[];
   cardCount: number;
   words: number;
 }
@@ -220,6 +290,10 @@ export interface DrillResult {
   strengths: string[];
   gaps: string[];
   better: string;
+  areaLabel: string;
+  shown: ShownLevel;
+  /** Se esta tentativa entrou na conta do nível. */
+  counted: boolean;
 }
 
 export interface MentorPlan {

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Check, ExternalLink, Lightbulb, Loader2, MessageSquarePlus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
+import { LevelChange, ShownLevelNote } from './LevelPanel';
 import { StudyModal } from './StudyModal';
 import { RetryRound, retryItemsFrom } from './RetryRound';
 import {
@@ -55,6 +56,10 @@ export const StudySessionDialog: React.FC<{
   const [choices, setChoices] = useState<number[]>([]);
   const [selected, setSelected] = useState<number | null>(null);
   const [openText, setOpenText] = useState('');
+  /** Relógio da velocidade: quando a pergunta apareceu, o tempo de cada escolha e a primeira tecla da aberta. */
+  const shownAt = useRef(0);
+  const choiceTimes = useRef<number[]>([]);
+  const thinkMs = useRef<number | null>(null);
   const [grade, setGrade] = useState<GradeResult | null>(null);
   const [rated, setRated] = useState<RateResult | null>(null);
   const [rating, setRating] = useState(false);
@@ -97,6 +102,10 @@ export const StudySessionDialog: React.FC<{
     void start();
   }, [start]);
 
+  useEffect(() => {
+    if (phase === 'choice' || phase === 'open') shownAt.current = performance.now();
+  }, [phase, cardIndex, questionIndex]);
+
   // A cada passo novo, o foco vai para o campo ou botão principal dele.
   const bodyRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -109,6 +118,8 @@ export const StudySessionDialog: React.FC<{
     setChoices([]);
     setSelected(null);
     setOpenText('');
+    choiceTimes.current = [];
+    thinkMs.current = null;
     setGrade(null);
     setRated(null);
     setRetryFixed(null);
@@ -138,6 +149,7 @@ export const StudySessionDialog: React.FC<{
   const answerChoice = () => {
     if (selected === null || !card) return;
     const next = [...choices, selected];
+    choiceTimes.current.push(performance.now() - shownAt.current);
     setChoices(next);
     setSelected(null);
     if (questionIndex + 1 < card.choices.length) setQuestionIndex(questionIndex + 1);
@@ -149,7 +161,17 @@ export const StudySessionDialog: React.FC<{
     setPhase('grading');
     setError(null);
     try {
-      setGrade(await studyApi.grade(session.sessionId, card.id, choices, openText));
+      const times = choiceTimes.current;
+      setGrade(
+        await studyApi.grade({
+          sessionId: session.sessionId,
+          cardId: card.id,
+          choices,
+          open: openText,
+          choiceMs: times.length ? times.reduce((a, b) => a + b, 0) / times.length : null,
+          thinkMs: thinkMs.current,
+        })
+      );
       setPhase('result');
     } catch (err) {
       handleError(err);
@@ -254,7 +276,7 @@ export const StudySessionDialog: React.FC<{
           </p>
           <h3 className="text-xl font-semibold text-slate-900">{card.title}</h3>
           <p className="text-sm text-slate-600">
-            Tema: {card.topic}. São 2 perguntas rápidas e 1 aberta, como numa entrevista. A correção vem no fim.
+            Tema: {card.topic}. São 2 perguntas rápidas e 1 aberta, de nível {card.levelLabel}. A correção vem no fim.
           </p>
           <button
             type="button"
@@ -312,7 +334,10 @@ export const StudySessionDialog: React.FC<{
             rows={5}
             value={openText}
             disabled={phase === 'grading'}
-            onChange={(e) => setOpenText(e.target.value)}
+            onChange={(e) => {
+              thinkMs.current ??= performance.now() - shownAt.current;
+              setOpenText(e.target.value);
+            }}
             placeholder="Responda como numa entrevista, em 2 a 4 frases."
             className="w-full rounded-xl border-2 border-slate-200 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none disabled:bg-slate-50"
           />
@@ -373,6 +398,8 @@ export const StudySessionDialog: React.FC<{
               </li>
             ))}
           </ol>
+
+          <ShownLevelNote shown={grade.shown} />
 
           {!rated && retryItems.length > 0 && retryFixed === null && (
             <div className="flex flex-col gap-3 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
@@ -437,6 +464,7 @@ export const StudySessionDialog: React.FC<{
                   <Sparkles className="h-4 w-4" aria-hidden="true" />+{rated.xp} XP
                 </span>
               </div>
+              <LevelChange {...rated.level} />
               {rated.struggling && (
                 <p className="flex gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                   <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
