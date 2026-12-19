@@ -969,7 +969,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Propôs o pgvector em vez do Redis, implementou o cache com as travas de acesso e validade, calibrou com 20 pares de perguntas e descobriu que só similaridade não bastava, o que tornou a confirmação pelo Haiku obrigatória.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/answerCache.ts', 'answerCache.ts'), file('src/modules/rag/components/pipeline/AnswerCachePanel.tsx', 'AnswerCachePanel.tsx'), file('scripts/calibrate-cache.ts', 'calibrate-cache.ts')],
+    evidence: [commit('b0be218'), file('server/rag/answerCache.ts', 'answerCache.ts'), file('src/modules/rag/components/pipeline/AnswerCachePanel.tsx', 'AnswerCachePanel.tsx'), file('scripts/calibrate-cache.ts', 'calibrate-cache.ts')],
     completedAt: '2026-12-19',
   },
 
