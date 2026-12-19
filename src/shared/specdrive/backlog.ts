@@ -1021,7 +1021,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Pesquisou as práticas, propôs o OpenTelemetry com dois destinos, instrumentou o grafo, criou a etapa "Observar" e testou as falhas e o conteúdo enviado.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/observability/tracing.ts', 'tracing.ts'), file('server/rag/askMetrics.ts', 'askMetrics.ts'), file('src/modules/rag/components/pipeline/ObserveStage.tsx', 'ObserveStage.tsx')],
+    evidence: [commit('01d3843'), file('server/observability/tracing.ts', 'tracing.ts'), file('server/rag/askMetrics.ts', 'askMetrics.ts'), file('src/modules/rag/components/pipeline/ObserveStage.tsx', 'ObserveStage.tsx')],
     completedAt: '2026-12-19',
   },
 
