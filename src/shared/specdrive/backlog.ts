@@ -994,7 +994,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou o módulo de telemetria, percebeu que o rastreio automático de rotas não veria as telas deste app e passou a registrá-las, e testou com e sem as variáveis.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/shared/telemetry/telemetry.ts', 'telemetry.ts')],
+    evidence: [commit('f25bdcf'), file('src/shared/telemetry/telemetry.ts', 'telemetry.ts')],
     completedAt: '2026-12-19',
   },
 
