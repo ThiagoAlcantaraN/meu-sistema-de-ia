@@ -23,7 +23,7 @@ export function PipelineStepper<Id extends string>({ stages, activeId, onSelect 
   const activeIndex = stages.findIndex((s) => s.id === activeId);
 
   return (
-    <nav aria-label="Etapas da pipeline de RAG" className="rounded-xl border border-slate-200 bg-white px-1 py-5 sm:px-6">
+    <nav aria-label="Etapas da pipeline de RAG" className="rounded-xl border border-slate-200 bg-white px-4 py-5 sm:px-6">
       <ol className="flex items-start">
         {stages.map((stage, index) => {
           const isActive = index === activeIndex;
@@ -35,10 +35,10 @@ export function PipelineStepper<Id extends string>({ stages, activeId, onSelect 
                 type="button"
                 onClick={() => onSelect(stage.id)}
                 aria-current={isActive ? 'step' : undefined}
-                className="group relative z-10 flex w-12 shrink-0 flex-col items-center text-center focus:outline-none sm:w-24 xl:w-32"
+                className="group relative z-10 flex w-9 shrink-0 flex-col items-center text-center focus:outline-none sm:w-20 xl:w-28"
               >
                 <span
-                  className={`relative flex h-11 w-11 items-center sm:h-14 sm:w-14 justify-center rounded-full border-2 transition-all group-focus-visible:ring-4 group-focus-visible:ring-blue-200 ${
+                  className={`relative flex h-9 w-9 items-center sm:h-14 sm:w-14 justify-center rounded-full border-2 transition-all group-focus-visible:ring-4 group-focus-visible:ring-blue-200 ${
                     isActive
                       ? 'border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-600/25 ring-4 ring-blue-100'
                       : isPast
@@ -55,7 +55,12 @@ export function PipelineStepper<Id extends string>({ stages, activeId, onSelect 
                     {index + 1}
                   </span>
                 </span>
-                <span className={`mt-2 text-[10px] font-semibold leading-tight sm:text-xs xl:text-sm ${isActive ? 'text-slate-900' : 'text-slate-600'}`}>
+                {/* No celular só cabe o nome da etapa aberta; os outros ficam para o leitor de tela. */}
+                <span
+                  className={`mt-2 text-[10px] font-semibold leading-tight sm:text-[11px] xl:text-sm ${
+                    isActive ? 'whitespace-nowrap text-slate-900 sm:whitespace-normal' : 'text-slate-600 max-sm:sr-only'
+                  }`}
+                >
                   {stage.label}
                 </span>
                 <span className="mt-0.5 hidden text-[11px] leading-snug text-slate-500 xl:block">{stage.caption}</span>
@@ -65,7 +70,7 @@ export function PipelineStepper<Id extends string>({ stages, activeId, onSelect 
               {!isLast && (
                 <span
                   aria-hidden="true"
-                  className={`-mx-[3px] mt-[22px] h-0.5 flex-1 rounded-full sm:-mx-[21px] sm:mt-7 xl:-mx-[37px] transition-colors ${isPast ? 'bg-blue-600' : 'bg-slate-200'}`}
+                  className={`-mx-px mt-[17px] h-0.5 flex-1 rounded-full sm:-mx-[13px] sm:mt-7 xl:-mx-[29px] transition-colors ${isPast ? 'bg-blue-600' : 'bg-slate-200'}`}
                 />
               )}
             </li>

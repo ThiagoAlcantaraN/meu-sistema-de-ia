@@ -17,6 +17,8 @@ export const config = {
   databaseUrl: process.env.DATABASE_URL?.trim() || '',
   // Application ID do Application Insights (identificador, não é senha): a tela Observabilidade lê dele.
   appInsightsAppId: process.env.APPINSIGHTS_APP_ID?.trim() || '',
+  // Para onde vão os traces da pipeline de RAG; sem ela, o rastro fica só no banco.
+  appInsightsConnectionString: process.env.APPLICATIONINSIGHTS_CONNECTION_STRING?.trim() || '',
   // Senha da área de estudo: só no ambiente, nunca no código.
   studyPassword: process.env.STUDY_PASSWORD ?? '',
 } as const;

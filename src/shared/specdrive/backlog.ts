@@ -998,6 +998,33 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-19',
   },
 
+  {
+    id: 'US-42',
+    featureId: 'FT-03.5',
+    title: 'Observabilidade da pipeline de RAG',
+    asA: 'responsável pela pipeline',
+    iWant: 'acompanhar o tempo, o custo, a qualidade e as falhas das perguntas reais, e abrir o rastro de qualquer uma',
+    soThat: 'eu descubra onde a pipeline piorou e transforme cada erro em um caso de teste',
+    acceptanceCriteria: [
+      'Cada pergunta é um trace do OpenTelemetry, com um span por nó do grafo e por chamada ao Claude, à Cohere e ao Postgres',
+      'Os mesmos spans ficam no Postgres e vão para o Azure Application Insights, sem o texto da pergunta, da resposta ou dos trechos',
+      'Perguntas que falham também são gravadas, com a etapa e a categoria da falha',
+      'A etapa "Observar" mostra p50 e p95, custo, fidelidade, cache, falhas e votos, com o tamanho da amostra',
+      'O usuário diz se a resposta ajudou, e uma pergunta com problema pode virar caso dos Evals',
+      'Sem a variável do Azure, ou com ele fora do ar, as respostas continuam funcionando',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Levantei a falta de observabilidade na pipeline e pedi uma solução alinhada ao que o mercado usa.',
+      ai: 'Pesquisou as práticas, propôs o OpenTelemetry com dois destinos, instrumentou o grafo, criou a etapa "Observar" e testou as falhas e o conteúdo enviado.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/observability/tracing.ts', 'tracing.ts'), file('server/rag/askMetrics.ts', 'askMetrics.ts'), file('src/modules/rag/components/pipeline/ObserveStage.tsx', 'ObserveStage.tsx')],
+    completedAt: '2026-12-19',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

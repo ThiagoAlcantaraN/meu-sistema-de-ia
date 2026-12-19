@@ -33,6 +33,7 @@ LUCIDE = {
     "user": '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
     "shield": '<path d="M20 13c0 5-3.5 7.5-7.7 9a1 1 0 0 1-.7 0C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.2-2.7a1.2 1.2 0 0 1 1.6 0C14.5 3.8 17 5 19 5a1 1 0 0 1 1 1z"/>',
     "mail": '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+    "activity": '<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
     "monitor": '<rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/>',
 }
 
@@ -78,7 +79,7 @@ def devices(cx, y, names, label):
     return t + f'<text x="{x + iw + 6}" y="{y}" class="c">{html.escape(label)}</text>'
 
 # One color per FLOW (arrows, their pills and the legend).
-FLOW = dict(web="#5B5BD6", rag="#E08A3C", mcp="#2F8A5B", deploy="#8E6FCB")
+FLOW = dict(web="#5B5BD6", rag="#E08A3C", mcp="#2F8A5B", deploy="#8E6FCB", obs="#B0487E")
 FLOW_MARKERS = "".join(f'<marker id="m-{k}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="{v}"/></marker>' for k, v in FLOW.items())
 
 def legend(x, y, items):
@@ -142,6 +143,7 @@ v.append(box(X1, R5, "Servidor MCP", "/mcp · JSON-RPC 2.0", "indigo", icons=("w
 v.append(box(X2, R5, "Tools", "CEP · dólar", "indigo", icons=("box",), kind="part"))
 # serviço gerenciado e APIs externas
 v.append(box(X3, R1, "PostgreSQL", "pgvector · trechos · custos", "red", icons=("database",)))
+v.append(box(X1, R1, "Application Insights", "uso do site · traces", "purple", icons=("activity",)))
 v.append(box(X3, R2, "Cohere", "embed-v4.0 · rerank-v3.5", "teal", icons=("search",), kind="api"))
 v.append(box(X3, R3, "Claude API", "Opus 5.5 · Haiku 5.5", "teal", icons=("claude",), kind="api"))
 v.append(box(X3, R4, "Banco Central", "PTAX · cotação do dólar", "green", icons=("globe",), kind="api"))
@@ -157,6 +159,9 @@ v.append(arrow([(960, R2), (960, R1 + 32), (1200, R1 + 32)], "busca híbrida · 
 v.append(arrow([(1020, R2 + 32), (1200, R2 + 32)], "embeddings · rerank", flow="rag", dy=-22))
 v.append(arrow([(1020, R2 + 32), (1200, R2 + 32)], flow="rag"))
 v.append(arrow([(1020, R2 + 52), (1110, R2 + 52), (1110, R3 + 32), (1200, R3 + 32)], "análise · resposta · verificação", at=0.5, flow="rag"))
+# observabilidade: o navegador manda o uso do site; o servidor, o rastro de cada pergunta
+v.append(arrow([(550, R2), (550, R1 + 64)], "uso", flow="obs", at=0.45))
+v.append(arrow([(860, R2), (860, R1 + 32), (660, R1 + 32)], "traces", flow="obs"))
 # tela de MCP, tools e agentes
 v.append(arrow([(1020, R4 + 20), (1150, R4 + 20), (1150, R3 + 48), (1200, R3 + 48)], "tool use", at=0.4, flow="mcp"))
 v.append(arrow([(910, R4 + 64), (910, R5)], "roda a tool", flow="mcp"))
@@ -168,7 +173,7 @@ v.append(arrow([(660, R5 + 32), (800, R5 + 32)], "tools/call", flow="mcp", dy=-2
 v.append(arrow([(660, R5 + 32), (800, R5 + 32)], flow="mcp"))
 # deploy
 v.append(arrow([(260, R6 + 32), (900, R6 + 32), (900, 810)], "deploy · smoke test /api/health", at=0.55, flow="deploy"))
-v.append(legend(40, 1012, [("web", "navegador"), ("rag", "RAG"), ("mcp", "tools e MCP"), ("deploy", "deploy")]))
+v.append(legend(40, 1012, [("web", "navegador"), ("rag", "RAG"), ("mcp", "tools e MCP"), ("deploy", "deploy"), ("obs", "observabilidade")]))
 out = os.path.join(os.path.dirname(os.path.abspath(__file__)), "v1.svg")
 open(out, "w", encoding="utf-8").write(svg(1480, 1050, "Meu sistema de IA · v1", "Um app Node no Azure App Service: o RAG usa Postgres, Cohere e Claude; as tools de CEP e dólar servem à tela e a qualquer agente pelo MCP.", "".join(v)))
 print("ok")

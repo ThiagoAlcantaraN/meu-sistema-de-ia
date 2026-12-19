@@ -18,16 +18,19 @@
  *
  * Cada nó grava um passo (o que decidiu, quanto tempo levou, qual modelo usou) e
  * a execução inteira vai para rag.ask_runs, que a etapa "Entendimento" mostra.
+ * A pergunta também é um trace do OpenTelemetry (server/observability/tracing.ts):
+ * os spans ficam na mesma linha, inclusive quando a pergunta falha no meio.
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
 import type { AccessProfile } from '../../src/shared/types/domain';
-import { generateGroundedAnswer } from '../ai/answer';
+import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { claudeClient } from '../ai/claudeClient';
 import type { ChatTurn } from '../ai/ragPrompt';
 import { config } from '../config';
 import { pool } from '../db/pool';
+import { noteFaithfulness, traceChat, traceNode, traceQuestion, type QuestionTrace, type TraceSpan } from '../observability/tracing';
 import { lookupAnswer, storeAnswer, type CacheInfo } from './answerCache';
 import {
   MIN_RERANK_SCORE,
@@ -42,7 +45,7 @@ import {
   type GuardrailVerdict,
 } from './guardrails';
 import { hybridSearch, type QuerySource } from './search';
-import { generationCost, recordClaudeUsage } from './usage';
+import { generationCost, operationCost, recordClaudeUsage } from './usage';
 
 /** Modelo para perguntas simples e para a análise da pergunta. */
 export const SMALL_MODEL = 'claude-haiku-5-5';
@@ -209,18 +212,20 @@ async function analisar(state: State): Promise<Partial<State>> {
   if (!claudeClient) return fallback('Claude não configurado.');
 
   try {
-    const response = await claudeClient.beta.messages.parse({
-      model: SMALL_MODEL,
-      max_tokens: 2000,
-      output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(ANALYSIS_SCHEMA) },
-      system: ANALYSIS_SYSTEM,
-      messages: [
-        {
-          role: 'user',
-          content: `${conversation ? `CONVERSA ATÉ AQUI:\n${conversation}\n\n` : 'CONVERSA ATÉ AQUI: (nenhuma)\n\n'}PERGUNTA ATUAL:\n${state.question}`,
-        },
-      ],
-    });
+    const response = await traceChat('analysis', SMALL_MODEL, () =>
+      claudeClient!.beta.messages.parse({
+        model: SMALL_MODEL,
+        max_tokens: 2000,
+        output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(ANALYSIS_SCHEMA) },
+        system: ANALYSIS_SYSTEM,
+        messages: [
+          {
+            role: 'user',
+            content: `${conversation ? `CONVERSA ATÉ AQUI:\n${conversation}\n\n` : 'CONVERSA ATÉ AQUI: (nenhuma)\n\n'}PERGUNTA ATUAL:\n${state.question}`,
+          },
+        ],
+      })
+    );
     recordClaudeUsage('analysis', response.model, response.usage);
     const parsed = response.parsed_output as QuestionAnalysis | null;
     if (response.stop_reason === 'refusal' || !parsed) return fallback('A análise não devolveu um resultado válido.');
@@ -455,6 +460,7 @@ async function verificar(state: State): Promise<Partial<State>> {
   const failed = citations.status === 'failed' || verification.check.status === 'failed';
   const retry = failed && state.answerModel !== null && !state.answerModel.startsWith(LARGE_MODEL) && state.attempts < 2;
   const checks = [citations, verification.check];
+  noteFaithfulness(verification.faithfulness, verification.check.status === 'passed');
   const base = {
     checks,
     claims: verification.claims,
@@ -500,13 +506,13 @@ async function verificar(state: State): Promise<Partial<State>> {
 const stopIfDone = (next: GraphNode) => (state: State) => (state.verdict ? END : next);
 
 export const askGraph = new StateGraph(AskState)
-  .addNode('entrada', entrada)
-  .addNode('analisar', analisar)
-  .addNode('esclarecer', esclarecer)
-  .addNode('consultarCache', cache)
-  .addNode('buscar', buscar)
-  .addNode('responder', responder)
-  .addNode('verificar', verificar)
+  .addNode('entrada', traceNode('entrada', entrada))
+  .addNode('analisar', traceNode('analisar', analisar))
+  .addNode('esclarecer', traceNode('esclarecer', esclarecer))
+  .addNode('consultarCache', traceNode('cache', cache))
+  .addNode('buscar', traceNode('buscar', buscar))
+  .addNode('responder', traceNode('responder', responder))
+  .addNode('verificar', traceNode('verificar', verificar))
   .addEdge(START, 'entrada')
   .addConditionalEdges('entrada', stopIfDone('analisar'), ['analisar', END])
   .addConditionalEdges('analisar', (s: State) => (s.analysis?.ambiguous ? 'esclarecer' : 'consultarCache'), [
@@ -547,14 +553,40 @@ export interface AskRunResult {
   totalMs: number;
 }
 
-/** Roda o grafo e grava a execução. Falha ao gravar o rastro nunca derruba a resposta. */
-export async function runAskGraph(input: {
+interface AskInput {
   question: string;
   accessProfile: AccessProfile;
   history: ChatTurn[];
   source: QuerySource;
   useCache: boolean;
-}): Promise<AskRunResult> {
+}
+
+/** Roda o grafo e grava a execução, também quando ela falha. Falha ao gravar o rastro nunca derruba a resposta. */
+export function runAskGraph(input: AskInput): Promise<AskRunResult> {
+  return traceQuestion({ 'rag.source': input.source, 'rag.access_profile': input.accessProfile }, async (question) => {
+    const started = performance.now();
+    try {
+      return await execute(input, question);
+    } catch (error) {
+      const kind = errorKind(error);
+      question.set({ 'rag.verdict': 'error', 'rag.error_kind': kind, 'rag.cost_usd': operationCost() });
+      await saveFailure(input, question, kind, since(started)).catch((e) => console.error('Falha não gravada no rastro:', e.message));
+      throw error;
+    }
+  });
+}
+
+export type ErrorKind = 'limite-anthropic' | 'recusa' | 'claude' | 'cohere' | 'banco' | 'outro';
+
+/** A categoria da falha: é o que a tela mostra. A mensagem pode trazer detalhes do servidor e fica só no log. */
+function errorKind(error: unknown): ErrorKind {
+  if (error instanceof AnswerError) return error.status === 429 ? 'limite-anthropic' : error.status === 422 ? 'recusa' : 'claude';
+  if (!(error instanceof Error)) return 'outro';
+  if (error.message.startsWith('Cohere ')) return 'cohere';
+  return 'code' in error || /connection|timeout/i.test(error.message) ? 'banco' : 'outro';
+}
+
+async function execute(input: AskInput, question: QuestionTrace): Promise<AskRunResult> {
   const started = performance.now();
   const state = await askGraph.invoke({
     rawQuestion: input.question,
@@ -601,7 +633,15 @@ export async function runAskGraph(input: {
     timings: state.timings,
     totalMs,
   };
-  const runId = await saveRun(input, result).catch((e) => {
+  const costUsd = operationCost();
+  question.set({
+    'rag.verdict': result.verdict,
+    'rag.cost_usd': costUsd,
+    'rag.attempts': result.attempts,
+    ...(result.cache ? { 'rag.cache.status': result.cache.status } : {}),
+    ...(result.analysis ? { 'rag.complexity': result.analysis.complexity } : {}),
+  });
+  const runId = await saveRun(input, result, { traceId: question.id, spans: question.spans(), costUsd }).catch((e) => {
     console.error('Rastro do grafo não gravado:', e.message);
     return null;
   });
@@ -643,12 +683,46 @@ async function remember(state: State): Promise<boolean> {
   }
 }
 
-async function saveRun(input: { accessProfile: AccessProfile; source: QuerySource }, r: Omit<AskRunResult, 'runId'>) {
+/** Uma pergunta que falhou no meio: o caminho até a falha sai dos próprios spans. */
+async function saveFailure(input: AskInput, question: QuestionTrace, kind: ErrorKind, totalMs: number) {
+  const spans = question.spans();
+  const nodes = spans.filter((s) => s.type === 'node');
+  const steps = nodes.map((s, i) => ({
+    node: s.name,
+    ms: s.ms,
+    detail: s.error ? 'Falhou aqui.' : '',
+    next: nodes[i + 1]?.name ?? 'fim',
+  }));
+  await pool!.query(
+    `INSERT INTO rag.ask_runs
+       (source, access_profile, question, attempts, verdict, path, steps, total_ms, trace_id, spans, cost_usd, error_kind)
+     VALUES ($1, $2, $3, $4, 'error', $5, $6, $7, $8, $9, $10, $11)`,
+    [
+      input.source,
+      input.accessProfile,
+      maskSensitiveData(input.question).text,
+      nodes.filter((s) => s.name === 'responder').length,
+      nodes.map((s) => s.name),
+      JSON.stringify(steps),
+      totalMs,
+      question.id,
+      JSON.stringify(spans),
+      operationCost(),
+      kind,
+    ]
+  );
+}
+
+async function saveRun(
+  input: { accessProfile: AccessProfile; source: QuerySource },
+  r: Omit<AskRunResult, 'runId'>,
+  t: { traceId: string; spans: TraceSpan[]; costUsd: number }
+) {
   const { rows } = await pool!.query<{ id: string }>(
     `INSERT INTO rag.ask_runs
        (source, access_profile, question, standalone_question, ambiguous, complexity, reason,
-        answer_model, attempts, verdict, path, steps, query_id, total_ms, cache)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+        answer_model, attempts, verdict, path, steps, query_id, total_ms, cache, trace_id, spans, cost_usd, faithfulness)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
      RETURNING id`,
     [
       input.source,
@@ -666,6 +740,10 @@ async function saveRun(input: { accessProfile: AccessProfile; source: QuerySourc
       r.queryId,
       r.totalMs,
       r.cache ? JSON.stringify(r.cache) : null,
+      t.traceId,
+      JSON.stringify(t.spans),
+      t.costUsd,
+      r.faithfulness,
     ]
   );
   return rows[0].id;
@@ -683,20 +761,32 @@ export interface StoredAskRun {
   reason: string | null;
   answerModel: string | null;
   attempts: number;
-  verdict: AskVerdict;
+  /** 'error': a pergunta falhou antes de ter resposta. */
+  verdict: AskVerdict | 'error';
   path: GraphNode[];
   steps: GraphStep[];
   totalMs: number;
+  traceId: string | null;
+  /** null nas perguntas gravadas antes de o rastreamento existir. */
+  spans: TraceSpan[] | null;
+  costUsd: number | null;
+  faithfulness: number | null;
+  errorKind: ErrorKind | null;
+  feedback: 1 | -1 | null;
   /** null nas perguntas que pararam antes do cache e nas gravadas antes de ele existir. */
   cache: CacheInfo | null;
 }
 
-export async function listAskRuns(limit: number): Promise<StoredAskRun[]> {
+/** `needsReview`: só as que pedem atenção (voto negativo, falha, resposta reprovada ou sem trecho). */
+export async function listAskRuns(limit: number, needsReview = false): Promise<StoredAskRun[]> {
   const { rows } = await pool!.query(
     `SELECT id, created_at, source, access_profile, question, standalone_question, ambiguous, complexity,
-            reason, answer_model, attempts, verdict, path, steps, total_ms, cache
-       FROM rag.ask_runs ORDER BY created_at DESC LIMIT $1`,
-    [limit]
+            reason, answer_model, attempts, verdict, path, steps, total_ms, cache,
+            trace_id, spans, cost_usd, faithfulness, error_kind, feedback
+       FROM rag.ask_runs
+      WHERE NOT $2 OR feedback = -1 OR verdict IN ('error', 'blocked-output', 'no-context')
+      ORDER BY created_at DESC LIMIT $1`,
+    [limit, needsReview]
   );
   return rows.map((r) => ({
     id: r.id,
@@ -715,5 +805,11 @@ export async function listAskRuns(limit: number): Promise<StoredAskRun[]> {
     steps: r.steps,
     totalMs: r.total_ms,
     cache: r.cache,
+    traceId: r.trace_id,
+    spans: r.spans,
+    costUsd: r.cost_usd,
+    faithfulness: r.faithfulness,
+    errorKind: r.error_kind,
+    feedback: r.feedback,
   }));
 }

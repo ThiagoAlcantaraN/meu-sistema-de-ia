@@ -9,11 +9,13 @@ import {
   type CacheInfo,
   type GraphNode,
   type GraphStep,
-  type GuardrailVerdict,
   type QuestionAnalysis,
+  type RunVerdict,
   type StoredAskRun,
 } from '../../api/ragApi';
+import { AnswerFeedback } from '../AnswerFeedback';
 import { AnswerCachePanel } from './AnswerCachePanel';
+import { NODE_LABEL, VERDICT_TEXT, dateTime, shortModel } from './askRunLabels';
 import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
 
@@ -59,31 +61,6 @@ const EXAMPLES: { label: string; question: string; profile: AccessProfile; histo
   },
 ];
 
-const VERDICT_TEXT: Record<GuardrailVerdict, { label: string; tone: string }> = {
-  passed: { label: 'Resposta entregue', tone: 'bg-emerald-50 text-emerald-800 ring-emerald-200' },
-  clarify: { label: 'Pergunta devolvida', tone: 'bg-sky-50 text-sky-800 ring-sky-200' },
-  'no-context': { label: 'Sem trechos', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  'no-documents': { label: 'Sem documentos', tone: 'bg-amber-50 text-amber-800 ring-amber-200' },
-  'blocked-input': { label: 'Bloqueada na entrada', tone: 'bg-rose-50 text-rose-800 ring-rose-200' },
-  'blocked-output': { label: 'Bloqueada na saída', tone: 'bg-rose-50 text-rose-800 ring-rose-200' },
-};
-
-const NODE_LABEL: Record<GraphNode, string> = {
-  entrada: 'Entrada',
-  analisar: 'Analisar',
-  esclarecer: 'Esclarecer',
-  cache: 'Cache',
-  buscar: 'Buscar',
-  responder: 'Responder',
-  verificar: 'Verificar',
-};
-
-const shortModel = (model?: string | null) =>
-  !model ? '' : model.includes('haiku') ? 'Haiku' : model.includes('opus') ? 'Opus' : model.includes('sonnet') ? 'Sonnet' : model;
-
-const dateTime = (iso: string) =>
-  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-
 /** A decisão do cache em uma frase. */
 function cacheText(c: CacheInfo): string {
   if (c.status === 'off') return 'Não consultado nesta pergunta.';
@@ -102,7 +79,7 @@ interface RunView {
   analysis: QuestionAnalysis | null;
   answerModel: string | null;
   attempts: number;
-  verdict: GuardrailVerdict;
+  verdict: RunVerdict;
   steps: GraphStep[];
   totalMs: number;
   cache: CacheInfo | null;
@@ -572,6 +549,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
               {selected.answer && (
                 <div className="rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
                   <MarkdownRenderer markdown={selected.answer} />
+                  {selected.id && <AnswerFeedback runId={selected.id} />}
                 </div>
               )}
             </div>

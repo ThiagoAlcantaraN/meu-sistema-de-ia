@@ -98,6 +98,8 @@ export interface ChatMessage {
   userProfile: AccessProfile;
   connectorUsed?: ConnectorMode;
   modelLabel?: string;
+  /** A pergunta gravada no servidor, para o voto. */
+  runId?: string;
   sources?: RetrievedSource[];
   blockedByRbacCount?: number;
   error?: string;
@@ -124,6 +126,8 @@ export interface HomeConversationItem {
   content: string;
   timestamp: string;
   userProfile: AccessProfile;
+  /** A pergunta gravada no servidor, para o voto. */
+  runId?: string;
   sources?: RetrievedSource[];
   blockedByRbacCount?: number;
   shortcuts?: HomeActionShortcut[];

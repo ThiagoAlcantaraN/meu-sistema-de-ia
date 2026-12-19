@@ -16,6 +16,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
+import { traceChat } from '../observability/tracing';
 import { recordClaudeUsage } from './usage';
 import { claudeClient } from '../ai/claudeClient';
 import { config } from '../config';
@@ -212,15 +213,17 @@ export async function verifyFaithfulness(
     .map((s, i) => `[Fonte ${i + 1} | ${s.documentTitle} | ${s.sectionHeading}]\n${s.content}`)
     .join('\n\n---\n\n');
   try {
-    const response = await claudeClient.beta.messages.parse({
-      model: config.claudeModel,
-      max_tokens: 8000,
-      output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(CLAIMS_SCHEMA) },
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: VERIFIER_SYSTEM,
-      messages: [{ role: 'user', content: `TRECHOS:\n\n${context}\n\nRESPOSTA A VERIFICAR:\n\n${answer}` }],
-    });
+    const response = await traceChat('verification', config.claudeModel, () =>
+      claudeClient!.beta.messages.parse({
+        model: config.claudeModel,
+        max_tokens: 8000,
+        output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(CLAIMS_SCHEMA) },
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        system: VERIFIER_SYSTEM,
+        messages: [{ role: 'user', content: `TRECHOS:\n\n${context}\n\nRESPOSTA A VERIFICAR:\n\n${answer}` }],
+      })
+    );
     recordClaudeUsage('verification', response.model, response.usage);
     if (response.stop_reason === 'refusal' || !response.parsed_output) {
       return skipped('O verificador não devolveu um resultado válido.');

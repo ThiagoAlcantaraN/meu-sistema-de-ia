@@ -31,13 +31,15 @@ save("1-documento", 1560, 460, "Fluxo 1 · Subir um documento",
 ])
 
 # 2. uma pergunta no chat
-save("2-pergunta", 1560, 500, "Fluxo 2 · Uma pergunta no chat",
+save("2-pergunta", 1560, 540, "Fluxo 2 · Uma pergunta no chat",
      "Um grafo do LangGraph: o Haiku desambigua e classifica; se a pergunta já foi respondida, volta do cache (passo 4); senão, Haiku ou Opus responde.", [
     spa(40, 210), rag(460, 210), cohere(880, 80), db(880, 360, "cache, busca, rastro e custo"), claude(1300, 210),
+    box(40, 400, "Application Insights", "OpenTelemetry", "purple", "tempos, tokens e custo, sem o texto", icons=("activity",)),
     arrow([(260, 226), (460, 226)], "1. pergunta + perfil", flow="web", dy=-22),
     arrow([(260, 226), (460, 226)], flow="web"),
     arrow([(460, 258), (260, 258)], "10. resposta + fontes", flow="web", dy=22),
     arrow([(460, 258), (260, 258)], flow="web"),
+    arrow([(500, 274), (500, 432), (260, 432)], "11. trace", at=0.5, flow="obs"),
     arrow([(570, 210), (570, 112), (880, 112)], "3. embedding · 6. rerank", at=0.6, flow="rag"),
     arrow([(570, 274), (570, 392), (880, 392)], "4. cache · 5. busca · 9. grava", at=0.52, flow="rag"),
     arrow([(680, 226), (1300, 226)], "2. análise (Haiku)", at=0.5, flow="rag", dy=-22),

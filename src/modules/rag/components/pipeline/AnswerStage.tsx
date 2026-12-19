@@ -15,6 +15,7 @@ import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type AskResult, type GuardrailCheck, type GuardrailStatus, type GuardrailVerdict } from '../../api/ragApi';
+import { AnswerFeedback } from '../AnswerFeedback';
 
 interface AnswerStageProps {
   ready: boolean;
@@ -384,6 +385,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
               <div className="rounded-lg border border-slate-200 p-4">
                 <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">O que o usuário recebe</p>
                 <MarkdownRenderer markdown={result.answer} />
+                {result.route?.runId && <AnswerFeedback runId={result.route.runId} />}
               </div>
             </div>
 

@@ -10,6 +10,7 @@ import type {
   HomeConversationItem,
 } from '../../shared/types/domain';
 import { MarkdownRenderer } from '../../shared/components/MarkdownRenderer';
+import { AnswerFeedback } from '../rag/components/AnswerFeedback';
 import { CorujaTai } from './CorujaTai';
 
 /** Nome do agente, exibido na pílula abaixo da coruja e no cabeçalho da conversa. */
@@ -358,6 +359,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
                   <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-coruja-muted px-3 py-1.5 text-xs leading-snug text-slate-900">
                     {item.error ? <span className="text-red-700">{item.error}</span> : <MarkdownRenderer markdown={item.content} />}
                     <SourceList item={item} />
+                    {item.runId && <AnswerFeedback runId={item.runId} />}
                     {item.shortcuts?.map((sc) => (
                       <button
                         key={sc.label}

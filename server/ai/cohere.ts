@@ -3,6 +3,7 @@
  * (embed-v4.0) e o reranking (rerank). A chave nunca sai do servidor.
  */
 import { config } from '../config';
+import { noteRetry, traceCohere } from '../observability/tracing';
 import { recordUsage } from '../rag/usage';
 import { embedCost, rerankCost } from './pricing';
 
@@ -37,6 +38,7 @@ async function call<T>(endpoint: string, body: unknown): Promise<T> {
     } catch (error) {
       // Timeout ou falha de rede: a requisição não foi processada, então repetir é seguro.
       if (networkFailures++ < MAX_NETWORK_RETRIES) {
+        noteRetry('network');
         console.warn(`Cohere ${endpoint}: ${(error as Error).name}, tentando de novo.`);
         continue;
       }
@@ -44,12 +46,16 @@ async function call<T>(endpoint: string, body: unknown): Promise<T> {
     }
     if (response.status === 429 && attempt < MAX_RETRIES) {
       // Espera o que a API pedir (Retry-After) ou recua de forma exponencial.
+      noteRetry('rate-limit');
       const retryAfter = Number(response.headers.get('retry-after'));
       await sleep(Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : 2000 * 2 ** attempt);
       continue;
     }
     const data = (await response.json().catch(() => ({}))) as T & { message?: string };
-    if (!response.ok) throw new Error(`Cohere ${endpoint} respondeu ${response.status}: ${data.message ?? 'erro'}`);
+    if (!response.ok) {
+      const error = new Error(`Cohere ${endpoint} respondeu ${response.status}: ${data.message ?? 'erro'}`);
+      throw Object.assign(error, { status: response.status });
+    }
     return data;
   }
 }
@@ -61,15 +67,22 @@ async function call<T>(endpoint: string, body: unknown): Promise<T> {
 export async function embedTexts(texts: string[], inputType: 'search_document' | 'search_query'): Promise<number[][]> {
   const vectors: number[][] = [];
   for (let i = 0; i < texts.length; i += EMBED_BATCH) {
-    const data = await call<{ embeddings: { float: number[][] } } & BilledUnits>('embed', {
-      model: config.cohereEmbedModel,
-      texts: texts.slice(i, i + EMBED_BATCH),
-      input_type: inputType,
-      embedding_types: ['float'],
-      output_dimension: config.embeddingDimensions,
-    });
+    const billedTokens = (r: BilledUnits) => r.meta?.billed_units?.input_tokens ?? 0;
+    const data = await traceCohere(
+      'embeddings',
+      config.cohereEmbedModel,
+      () =>
+        call<{ embeddings: { float: number[][] } } & BilledUnits>('embed', {
+          model: config.cohereEmbedModel,
+          texts: texts.slice(i, i + EMBED_BATCH),
+          input_type: inputType,
+          embedding_types: ['float'],
+          output_dimension: config.embeddingDimensions,
+        }),
+      (r) => ({ inputTokens: billedTokens(r), costUsd: embedCost(config.cohereEmbedModel, billedTokens(r)) })
+    );
     vectors.push(...data.embeddings.float);
-    const tokens = data.meta?.billed_units?.input_tokens ?? 0;
+    const tokens = billedTokens(data);
     recordUsage({
       stage: inputType === 'search_document' ? 'embed-documents' : 'embed-query',
       provider: 'Cohere',
@@ -83,13 +96,20 @@ export async function embedTexts(texts: string[], inputType: 'search_document' |
 
 /** Reordena os documentos pela relevância para a pergunta (cross-encoder). */
 export async function rerank(query: string, documents: string[], topN: number) {
-  const data = await call<{ results: { index: number; relevance_score: number }[] } & BilledUnits>('rerank', {
-    model: config.cohereRerankModel,
-    query,
-    documents,
-    top_n: topN,
-  });
-  const searches = data.meta?.billed_units?.search_units ?? 1;
+  const billedSearches = (r: BilledUnits) => r.meta?.billed_units?.search_units ?? 1;
+  const data = await traceCohere(
+    'rerank',
+    config.cohereRerankModel,
+    () =>
+      call<{ results: { index: number; relevance_score: number }[] } & BilledUnits>('rerank', {
+        model: config.cohereRerankModel,
+        query,
+        documents,
+        top_n: topN,
+      }),
+    (r) => ({ costUsd: rerankCost(config.cohereRerankModel, billedSearches(r)) })
+  );
+  const searches = billedSearches(data);
   recordUsage({
     stage: 'rerank',
     provider: 'Cohere',

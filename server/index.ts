@@ -11,6 +11,7 @@ import fs from 'fs';
 import path from 'path';
 import { config } from './config';
 import { runMigrations } from './db/migrate';
+import { flushTraces } from './observability/tracing';
 import { agentChatRouter } from './routes/agentChat';
 import { healthRouter } from './routes/health';
 import { mcpApiRouter, mcpRouter } from './routes/mcp';
@@ -67,5 +68,11 @@ async function startServer() {
     console.log(`Servidor Meu sistema de IA ativo na porta ${config.port}`);
   });
 }
+
+// O App Service avisa antes de parar: dá tempo de enviar os traces que estão na fila.
+process.once('SIGTERM', () => {
+  setTimeout(() => process.exit(0), 5_000).unref();
+  void flushTraces().finally(() => process.exit(0));
+});
 
 startServer();

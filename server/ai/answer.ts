@@ -5,6 +5,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { config } from '../config';
+import { traceChat } from '../observability/tracing';
 import { recordClaudeUsage, recordSourcesText } from '../rag/usage';
 import { claudeClient } from './claudeClient';
 import { buildPromptInput, buildSystemInstruction, type AgentChunkPayload, type ChatTurn } from './ragPrompt';
@@ -31,19 +32,21 @@ export async function generateGroundedAnswer(params: {
 
   const model = params.model ?? config.claudeModel;
   try {
-    const response = await claudeClient.beta.messages.create({
-      model,
-      max_tokens: 16000,
-      // Resposta curta e fundamentada nos trechos: esforço baixo basta e responde mais rápido.
-      output_config: { effort: 'low' },
-      // Se o modelo recusar por política, a API refaz a mesma chamada num modelo de fallback.
-      // O Haiku não tem fallback no servidor: a recusa volta como stop_reason 'refusal'.
-      ...(model.startsWith('claude-haiku')
-        ? {}
-        : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
-      system: buildSystemInstruction(params.userProfile),
-      messages: [{ role: 'user', content: buildPromptInput(params) }],
-    });
+    const response = await traceChat('answer', model, () =>
+      claudeClient!.beta.messages.create({
+        model,
+        max_tokens: 16000,
+        // Resposta curta e fundamentada nos trechos: esforço baixo basta e responde mais rápido.
+        output_config: { effort: 'low' },
+        // Se o modelo recusar por política, a API refaz a mesma chamada num modelo de fallback.
+        // O Haiku não tem fallback no servidor: a recusa volta como stop_reason 'refusal'.
+        ...(model.startsWith('claude-haiku')
+          ? {}
+          : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+        system: buildSystemInstruction(params.userProfile),
+        messages: [{ role: 'user', content: buildPromptInput(params) }],
+      })
+    );
 
     recordClaudeUsage('answer', response.model, response.usage);
     recordSourcesText(params.chunks.map((c) => c.content).join('\n'));

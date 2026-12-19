@@ -100,7 +100,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 | Módulo | O que mostra | Status |
 | --- | --- | --- |
 | **Home + agente TAI** | Entrada da aplicação e agente que entende pedidos como "quero subir um documento". | Detecção de intenção por regras; perguntas usam o pipeline RAG. |
-| **RAG** | Pipeline completo, do upload à resposta com citações. | **Real.** Documentos e chunks num PostgreSQL com pgvector, embeddings e rerank da Cohere, busca híbrida em SQL, evals por rodada e respostas do Claude. Sem as chaves, a tela diz o que falta. |
+| **RAG** | Pipeline completo, do upload à resposta com citações. | **Real.** Documentos e chunks num PostgreSQL com pgvector, embeddings e rerank da Cohere, busca híbrida em SQL, evals por rodada, respostas do Claude e observabilidade de cada pergunta com OpenTelemetry. Sem as chaves, a tela diz o que falta. |
 | **Arquitetura/SpecDrive** | Por que um monólito modular (ADR com alternativas e trade-offs), stack por camada, método SpecDrive e pipeline de IA com RBAC. | Conteúdo real do projeto; matriz RBAC real; auditoria em memória. |
 | **Gestão de tarefas** | Kanban e roadmap do backlog real: épicos, features e histórias, divisão Eu × IA e o commit de cada entrega. | **Real**: é o histórico do próprio projeto, mantido em código. |
 | **MCP** | Ferramentas com contrato, permissão e limites. | Chamadas **simuladas**; checagem de permissão real. |
@@ -140,6 +140,7 @@ Veja [`.env.example`](.env.example). Todas são lidas **apenas pelo servidor**, 
 - `PORT`: porta do Express (padrão `3000`).
 - `APP_URL`: URL pública da aplicação (opcional).
 - `VITE_CLARITY_PROJECT_ID` e `VITE_APPINSIGHTS_CONNECTION_STRING`: telemetria do front-end (opcionais; sem elas, nada é carregado). Em produção ficam nas Variables do GitHub, porque o build roda lá.
+- `APPLICATIONINSIGHTS_CONNECTION_STRING`: envia o rastro das perguntas do RAG ao Azure Application Insights (opcional; sem ela, o rastro fica só no banco).
 
 > ⚠️ **Segurança:** nenhuma chave secreta é enviada ao navegador nem versionada neste repositório. Em produção, ela fica nas configurações do Azure App Service.
 

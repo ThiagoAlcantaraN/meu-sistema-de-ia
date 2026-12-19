@@ -14,6 +14,8 @@
  * POST   /api/rag/search                     busca híbrida + reranking
  * GET    /api/rag/graph                      o grafo do LangGraph (Mermaid)
  * GET    /api/rag/ask-runs                   rastro das últimas perguntas no grafo
+ * POST   /api/rag/ask-runs/:id/feedback      o voto de quem perguntou (1, -1 ou null)
+ * GET    /api/rag/metrics                    indicadores das perguntas (latência, custo, qualidade)
  * POST   /api/rag/ask                        pergunta ao agente: busca no banco + resposta do Claude
  * GET    /api/rag/costs                      custo por modelo e comparação sem roteamento
  * GET    /api/rag/evals/cases                casos de avaliação (golden set)
@@ -38,6 +40,7 @@ import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
 import { cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
+import { askMetrics, saveFeedback } from '../rag/askMetrics';
 import { metered, usageSummary } from '../rag/usage';
 import { MAX_PDF_BYTES, PdfError, extractPdfText } from '../rag/pdf';
 import { usdToBrl } from '../ai/exchangeRate';
@@ -559,8 +562,34 @@ ragRouter.get('/rag/graph', async (_req, res) => {
 ragRouter.get('/rag/ask-runs', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   try {
-    res.json({ runs: await listAskRuns(clamp(req.query.limit, 1, 50, 15)) });
+    res.json({ runs: await listAskRuns(clamp(req.query.limit, 1, 50, 15), req.query.review === '1') });
   } catch (error) {
     fail(res, error, 'GET /api/rag/ask-runs');
+  }
+});
+
+const feedbackLimit = rateLimit({ windowMs: 60 * 60_000, max: 60 });
+
+/** 👍, 👎 ou nenhum (null desfaz o voto). */
+ragRouter.post('/rag/ask-runs/:id/feedback', feedbackLimit, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  const value = req.body?.value;
+  if (value !== 1 && value !== -1 && value !== null) return res.status(400).json({ error: 'O voto deve ser 1, -1 ou null.' });
+  if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Pergunta não encontrada.' });
+  try {
+    if (!(await saveFeedback(req.params.id, value))) return res.status(404).json({ error: 'Pergunta não encontrada.' });
+    res.status(204).end();
+  } catch (error) {
+    fail(res, error, 'POST /api/rag/ask-runs/:id/feedback');
+  }
+});
+
+/** Indicadores das perguntas no período: latência por etapa, custo, qualidade e falhas. */
+ragRouter.get('/rag/metrics', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  try {
+    res.json(await askMetrics(clamp(req.query.days, 1, 90, 30)));
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/metrics');
   }
 });

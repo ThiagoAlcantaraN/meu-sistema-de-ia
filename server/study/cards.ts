@@ -205,6 +205,20 @@ const SCREEN_CARDS: StudyCard[] = [
     'Mede se a busca acha o trecho certo (recall) e se a resposta está certa e fiel.',
     'Rodar a cada mudança de parâmetro ou documento mostra regressões antes de publicar.',
   ], 'https://docs.claude.com/en/docs/test-and-evaluate/develop-tests'),
+  card('rag', 'observabilidade-de-rag', 'Observabilidade de RAG em produção', [
+    'Evals respondem "ficou bom antes de publicar?", com perguntas conhecidas; observabilidade responde "o que aconteceu com as perguntas reais?".',
+    'São três níveis: indicadores (p95, custo, fidelidade, falhas) avisam que algo piorou, o trace mostra em que etapa e o conteúdo da pergunta explica o porquê.',
+    'Qualidade também é sinal de produção: uma resposta pode voltar com status 200, rápida e errada. Por isso se mede fidelidade e se coleta o voto do usuário.',
+    'Use p50 e p95 em vez da média, sempre com o tamanho da amostra; conte as falhas separadas da latência.',
+    'O ciclo fecha quando a pergunta que deu errado vira caso dos Evals.',
+  ], 'https://last9.io/blog/rag-pipeline-observability/'),
+  card('rag', 'opentelemetry-genai', 'Tracing com OpenTelemetry em aplicações de IA', [
+    'Um trace é a pergunta inteira; cada span é uma etapa com início, duração, pai e atributos, o que permite desenhar a cascata.',
+    'O OpenTelemetry separa a instrumentação do destino: dá para trocar Application Insights por Langfuse ou Datadog sem reescrever as medições.',
+    'As convenções gen_ai.* padronizam operação, modelo e tokens; ainda estão em desenvolvimento, então os nomes podem mudar.',
+    'Texto de pergunta e resposta não deve ir por padrão para a telemetria: pode conter dado pessoal.',
+    'O envio é em lote e em segundo plano; com muito volume, entra a amostragem, guardando sempre os erros.',
+  ], 'https://opentelemetry.io/docs/specs/semconv/gen-ai/gen-ai-spans/'),
   card('rag', 'roteamento-langgraph', 'Desambiguação e roteamento de modelo com LangGraph', [
     'Antes da busca, um modelo pequeno reescreve a pergunta com o histórico e diz se ela é ambígua; ambígua volta como pergunta ao usuário.',
     'O mesmo passo classifica a complexidade: pergunta simples vai para o modelo pequeno, complexa para o grande.',

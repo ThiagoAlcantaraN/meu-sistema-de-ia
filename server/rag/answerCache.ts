@@ -28,6 +28,7 @@ import { config } from '../config';
 import { pool, toVector } from '../db/pool';
 import type { FaithfulnessClaim, GuardrailCheck } from './guardrails';
 import type { AskSource } from './askGraph';
+import { traceChat } from '../observability/tracing';
 import { recordClaudeUsage } from './usage';
 
 export const CACHE_JUDGE_MODEL = 'claude-haiku-5-5';
@@ -117,15 +118,17 @@ const JUDGE_SYSTEM = [
 /** Modelo pequeno confere se alguma das vizinhas é a mesma pergunta. Índice da escolhida ou -1. */
 export async function judgeSameQuestion(question: string, previous: string[]): Promise<{ index: number; reason: string }> {
   if (!claudeClient) return { index: -1, reason: 'Sem o Claude configurado, não dá para confirmar.' };
-  const response = await claudeClient.beta.messages.parse({
-    model: CACHE_JUDGE_MODEL,
-    max_tokens: 2000,
-    output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(JUDGE_SCHEMA) },
-    system: JUDGE_SYSTEM,
-    messages: [
-      { role: 'user', content: JSON.stringify({ nova: question, anteriores: previous.map((text, i) => ({ numero: i + 1, pergunta: text })) }) },
-    ],
-  });
+  const response = await traceChat('cache', CACHE_JUDGE_MODEL, () =>
+    claudeClient!.beta.messages.parse({
+      model: CACHE_JUDGE_MODEL,
+      max_tokens: 2000,
+      output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(JUDGE_SCHEMA) },
+      system: JUDGE_SYSTEM,
+      messages: [
+        { role: 'user', content: JSON.stringify({ nova: question, anteriores: previous.map((text, i) => ({ numero: i + 1, pergunta: text })) }) },
+      ],
+    })
+  );
   recordClaudeUsage('cache', response.model, response.usage);
   const parsed = response.parsed_output as { match: number; reason: string } | null;
   if (response.stop_reason === 'refusal' || !parsed) return { index: -1, reason: 'O juiz não devolveu um resultado válido.' };

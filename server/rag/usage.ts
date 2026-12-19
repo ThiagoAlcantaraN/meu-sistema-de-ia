@@ -68,6 +68,9 @@ export const generationCost = () =>
     .filter((e) => e.stage === 'rerank' || e.stage === 'answer' || e.stage === 'verification')
     .reduce((sum, e) => sum + e.costUsd, 0);
 
+/** Custo da operação até aqui, somando todas as chamadas. */
+export const operationCost = () => (storage.getStore()?.events ?? []).reduce((sum, e) => sum + e.costUsd, 0);
+
 /** Informa quantos tokens de trechos foram para o prompt da resposta. */
 export function recordSourcesText(text: string) {
   const meter = storage.getStore();

@@ -100,6 +100,7 @@ const CARD_AREA: Record<string, Area> = {
   ...inArea('producao', [
     'llm-como-juiz', 'cache-semantico', 'ia-escolha-modelo', 'ia-harness', 'ia-evals-producao', 'ia-latencia', 'ia-resiliencia',
     'ia-seguranca-pii', 'ia-finops', 'ia-rollout', 'ia-poc-vs-producao', 'ia-cloud-vs-local', 'ia-mlops-llmops',
+    'observabilidade-de-rag', 'opentelemetry-genai',
   ]),
   ...inArea('arquitetura', ['ia-case-end-to-end', 'ia-comunicacao-tradeoffs']),
 };

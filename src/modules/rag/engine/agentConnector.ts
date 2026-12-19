@@ -14,6 +14,8 @@ export interface AgentQueryInput {
 
 export interface AgentQueryResponse {
   answer: string;
+  /** A pergunta gravada em rag.ask_runs, para o voto. Só existe quando a resposta veio do banco. */
+  runId?: string;
   modelLabel: string;
   connectorUsed: ConnectorMode;
   /** Trechos que a busca no banco devolveu (substituem os do motor local). */
@@ -117,7 +119,7 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
     sources?: AskSource[];
     blockedByAccess?: number;
     guardrails?: { verdict: string; claims: { supported: boolean }[] };
-    route?: { cache: { status: string } | null };
+    route?: { runId: string | null; cache: { status: string } | null };
   };
   if (!response.ok) throw new Error(payload.error || `Erro HTTP ${response.status} ao consultar /api/rag/ask.`);
 
@@ -147,6 +149,7 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
 
   return {
     answer: payload.answer || 'Resposta vazia retornada pelo modelo.',
+    runId: payload.route?.runId ?? undefined,
     modelLabel: guardrailLabel(payload.model ?? null, payload.guardrails, payload.route?.cache?.status === 'hit'),
     connectorUsed: 'claude-api',
     sources,

@@ -14,6 +14,7 @@ import type { AccessProfile } from '../../src/shared/types/domain';
 import { embedTexts, rerank } from '../ai/cohere';
 import { config } from '../config';
 import { pool, toVector } from '../db/pool';
+import { traceRetrieval } from '../observability/tracing';
 import { queryTerms, toOrTsQuery } from './textSearch';
 
 /** Constante do RRF (valor usual na literatura e nos bancos que implementam RRF). */
@@ -197,7 +198,7 @@ export async function hybridSearch(params: {
   const embeddingMs = since(t);
 
   t = performance.now();
-  const hits = await runHybridQuery({ queryVector, tsquery, allowedProfiles, documentId: params.documentId });
+  const hits = await traceRetrieval(() => runHybridQuery({ queryVector, tsquery, allowedProfiles, documentId: params.documentId }));
   const counts = await pool.query<{ total: string; allowed: string }>(
     `SELECT count(*) AS total, count(*) FILTER (WHERE c.access_profile = ANY($1::text[])) AS allowed
        FROM rag.chunks c JOIN rag.documents d ON d.id = c.document_id

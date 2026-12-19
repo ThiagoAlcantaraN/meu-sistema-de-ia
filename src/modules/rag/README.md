@@ -16,6 +16,8 @@
 | `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
 | `components/pipeline/AnswerStage.tsx` | Etapa 6: a resposta com os guardrails de entrada e de saída. |
 | `components/pipeline/EvalsStage.tsx` | Etapa 7: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
+| `components/pipeline/ObserveStage.tsx` | Etapa 8: indicadores das perguntas reais, tempo por nó, rastro de uma pergunta (`TraceWaterfall.tsx`) e a lista para revisar, que vira caso dos Evals. |
+| `components/AnswerFeedback.tsx` | "A resposta ajudou?", no chat, na TAI e nas etapas que respondem. |
 | `components/AgentChatView.tsx` | Chat com o agente, citações e alternância Simulador Local / API Claude. |
 | `engine/chunkingEngine.ts` | Conversão TXT/MD/CSV/JSON → Markdown e chunking com overlap (usado também pelo servidor). |
 | `engine/documentParser.ts` | Parse para JSON: seções com título, perfil de acesso e conteúdo em campos separados. |
@@ -41,12 +43,25 @@ Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mes
 | Etapa | Tabela | O que tem |
 |---|---|---|
 | Entendimento | `rag.ask_runs` | Pergunta (mascarada), pergunta reescrita, ambígua, complexidade e motivo, modelo que respondeu, tentativas, caminho, cada passo do grafo e o que o cache decidiu |
+| Observar | `rag.ask_runs` | Na mesma linha: `trace_id`, `spans`, custo, fidelidade, categoria da falha e voto |
 | Entendimento | `rag.answer_cache` | Respostas guardadas: pergunta, embedding, perfil, impressão digital da base, fontes, custo evitado por acerto e validade |
 | Chunking | `rag.chunks` | Texto de cada chunk, posições (`char_start`, `char_end`), `token_estimate`, `overlap_chars` e o embedding |
 | Busca híbrida | `rag.queries` | Uma linha por pergunta: `created_at`, `access_profile`, `source` (pipeline, chat ou guardrails) e as listas `lexical`, `semantic` e `fused` |
 | Reranking | `rag.queries.reranked` | Os 10 candidatos reavaliados, com `previousRank` (posição na fusão), `rank` (depois do rerank) e a nota |
 
 As listas são `jsonb`; `jsonb_to_recordset` transforma cada uma em linhas para juntar com `rag.chunks`. O registro guarda o perfil de acesso de quem perguntou (o site não tem login) e a pergunta já com dados pessoais mascarados.
+
+## Observabilidade
+
+Os Evals medem a qualidade com perguntas conhecidas; a etapa **Observar** mostra o que aconteceu com as perguntas reais.
+
+- **Uma instrumentação, dois destinos:** cada pergunta é um trace do OpenTelemetry. Os spans ficam em `rag.ask_runs.spans` (a tela) e vão para o Azure Application Insights com o mesmo `trace_id`.
+- **Sem texto na telemetria:** para o Azure vão tempos, modelos, tokens, custo e veredito. As falhas são gravadas por categoria; a mensagem original fica só no log do servidor.
+- **Falha também conta:** a pergunta que quebra no meio é gravada com `verdict = 'error'` e o caminho até o nó que falhou. Ela fica fora da latência, para um erro rápido não deixar o número bonito.
+- **Avaliação em produção:** toda resposta nova já passa pela verificação de fidelidade, então a média vem de todas, não de uma amostra.
+- **Ciclo fechado:** voto negativo, falha, reprovação e pergunta sem trecho caem em "Para revisar", de onde viram caso dos Evals.
+
+Os alvos (p95 até 15 s, fidelidade de 85%, falhas até 2%) só são julgados com 20 perguntas ou mais no período.
 
 ## Cache semântico
 

@@ -15,6 +15,7 @@ import type {
   DocumentChunk,
   DocumentRecord,
 } from '../../../shared/types/domain';
+import { AnswerFeedback } from './AnswerFeedback';
 import { MarkdownRenderer } from '../../../shared/components/MarkdownRenderer';
 
 interface AgentChatViewProps {
@@ -258,6 +259,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                   ) : (
                     <div className="text-sm text-slate-800">
                       <MarkdownRenderer markdown={msg.content} />
+                      {msg.runId && <AnswerFeedback runId={msg.runId} />}
                     </div>
                   )}
 

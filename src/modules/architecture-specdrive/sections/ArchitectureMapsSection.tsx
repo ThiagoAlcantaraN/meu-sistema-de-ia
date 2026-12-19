@@ -24,7 +24,7 @@ const MAPS: MapEntry[] = [
     label: 'Mapa completo',
     image: lld,
     caption:
-      'Tudo o que existe e quem fala com quem. Cada cor é um fluxo: navegador, RAG, tools e MCP, deploy.',
+      'Tudo o que existe e quem fala com quem. Cada cor é um fluxo: navegador, RAG, tools e MCP, deploy e observabilidade.',
     script: 'docs/architecture/draw.py',
   },
   {
@@ -38,7 +38,7 @@ const MAPS: MapEntry[] = [
     id: 'pergunta',
     label: 'Fluxo 2 · Pergunta',
     image: flowQuestion,
-    caption: 'Uma pergunta no chat, orquestrada por um grafo do LangGraph: análise no Haiku, cache semântico, busca híbrida, rerank, resposta no Haiku ou no Opus e verificação.',
+    caption: 'Uma pergunta no chat, orquestrada por um grafo do LangGraph: análise no Haiku, cache semântico, busca híbrida, rerank, resposta no Haiku ou no Opus, verificação e o rastro no Application Insights.',
     script: 'docs/architecture/draw_flows.py',
   },
   {

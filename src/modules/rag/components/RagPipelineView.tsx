@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, ArrowRight, ClipboardCheck, FileInput, GitBranch, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, ClipboardCheck, FileInput, GitBranch, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
 import type { AccessProfile } from '../../../shared/types/domain';
 import {
   ragApi,
@@ -18,12 +18,13 @@ import { CostPanel } from './pipeline/CostPanel';
 import { EvalsStage } from './pipeline/EvalsStage';
 import { HybridSearchStage } from './pipeline/HybridSearchStage';
 import { IngestStage } from './pipeline/IngestStage';
+import { ObserveStage } from './pipeline/ObserveStage';
 import { PipelineStepper, type PipelineStage } from './pipeline/PipelineStepper';
 import { RerankingStage } from './pipeline/RerankingStage';
 import { SetupPanel } from './pipeline/SetupPanel';
 import { UnderstandingStage } from './pipeline/UnderstandingStage';
 
-type StageId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'answer' | 'evals';
+type StageId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'answer' | 'evals' | 'observe';
 
 const STAGES: PipelineStage<StageId>[] = [
   { id: 'ingest', label: 'Documento', caption: 'Upload e parse para Markdown ou JSON', Icon: FileInput },
@@ -33,6 +34,7 @@ const STAGES: PipelineStage<StageId>[] = [
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
   { id: 'answer', label: 'Guardrails', caption: 'Resposta verificada antes de sair', Icon: ShieldCheck },
   { id: 'evals', label: 'Evals', caption: 'Qualidade medida a cada rodada', Icon: ClipboardCheck },
+  { id: 'observe', label: 'Observar', caption: 'Rastro, custo e qualidade das perguntas reais', Icon: Activity },
 ];
 
 interface RagPipelineViewProps {
@@ -44,7 +46,8 @@ interface RagPipelineViewProps {
  * A pipeline de RAG como uma trilha de etapas. Cada etapa mostra o que de fato
  * aconteceu no servidor: o documento e os chunks gravados no Postgres, os
  * embeddings da Cohere, a busca híbrida em SQL (pgvector + full-text), o
- * reranking, a resposta com os guardrails e os evals que medem a qualidade a cada mudança.
+ * reranking, a resposta com os guardrails, os evals que medem a qualidade a cada
+ * mudança e o que aconteceu com as perguntas reais.
  */
 export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, onChangeUserProfile }) => {
   const [stage, setStage] = useState<StageId>('ingest');
@@ -279,6 +282,8 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
           />
         ) : stage === 'evals' ? (
           <EvalsStage ready={Boolean(ready)} onUsage={bumpCost} />
+        ) : stage === 'observe' ? (
+          <ObserveStage ready={Boolean(ready)} />
         ) : (
           <RerankingStage
             result={searchResult}

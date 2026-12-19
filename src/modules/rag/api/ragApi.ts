@@ -357,11 +357,56 @@ export interface StoredAskRun {
   reason: string | null;
   answerModel: string | null;
   attempts: number;
-  verdict: GuardrailVerdict;
+  verdict: RunVerdict;
   path: GraphNode[];
   steps: GraphStep[];
   totalMs: number;
   cache: CacheInfo | null;
+  traceId: string | null;
+  /** null nas perguntas gravadas antes de o rastreamento existir. */
+  spans: TraceSpan[] | null;
+  costUsd: number | null;
+  faithfulness: number | null;
+  errorKind: ErrorKind | null;
+  feedback: FeedbackValue;
+}
+
+/** 'error': a pergunta falhou antes de ter resposta. */
+export type RunVerdict = GuardrailVerdict | 'error';
+export type ErrorKind = 'limite-anthropic' | 'recusa' | 'claude' | 'cohere' | 'banco' | 'outro';
+export type FeedbackValue = 1 | -1 | null;
+export type SpanType = 'node' | 'chat' | 'embeddings' | 'rerank' | 'retrieval';
+
+/** Um span do OpenTelemetry, resumido. */
+export interface TraceSpan {
+  id: string;
+  parentId: string | null;
+  name: string;
+  type: SpanType;
+  startMs: number;
+  ms: number;
+  model?: string;
+  inputTokens?: number;
+  outputTokens?: number;
+  costUsd?: number;
+  retries?: number;
+  error?: string;
+}
+
+/** Indicadores das perguntas num período, sempre com o tamanho da amostra. */
+export interface AskMetrics {
+  days: number;
+  questions: number;
+  errors: number;
+  verdicts: Partial<Record<RunVerdict, number>>;
+  latency: { sample: number; p50: number | null; p95: number | null };
+  cost: { sample: number; avgUsd: number | null; totalUsd: number };
+  faithfulness: { sample: number; avg: number | null };
+  cache: { lookups: number; hits: number };
+  answers: { generated: number; secondAttempts: number };
+  feedback: { up: number; down: number };
+  stages: { node: GraphNode; sample: number; p50: number; p95: number }[];
+  exportsToAzure: boolean;
 }
 
 export interface AskResult {
@@ -411,6 +456,9 @@ export const ragApi = {
   }) => post<AskResult>('/ask', { history: [], source: 'guardrails', ...params }),
   graph: () => request<{ mermaid: string; smallModel: string; largeModel: string }>('/graph'),
   askRuns: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15').then((r) => r.runs),
+  askRunsToReview: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15&review=1').then((r) => r.runs),
+  askMetrics: (days: number) => request<AskMetrics>(`/metrics?days=${days}`),
+  sendFeedback: (runId: string, value: FeedbackValue) => post<void>(`/ask-runs/${runId}/feedback`, { value }),
   evalCases: () => request<{ cases: EvalCase[] }>('/evals/cases').then((r) => r.cases),
   addEvalCase: (payload: { question: string; expectedEvidence: string; accessProfile: AccessProfile; kind: EvalCase['kind'] }) =>
     post<{ id: string }>('/evals/cases', payload),

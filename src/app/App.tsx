@@ -260,6 +260,7 @@ export default function App() {
         userProfile,
         connectorUsed: response.connectorUsed,
         modelLabel: response.modelLabel,
+        runId: response.runId,
         sources: response.sources ?? authorizedSources,
         blockedByRbacCount: response.blockedByRbacCount ?? blockedByRbacCount,
       };
@@ -466,6 +467,7 @@ export default function App() {
         content: response.answer,
         timestamp: new Date().toISOString(),
         userProfile,
+        runId: response.runId,
         sources: response.sources ?? authorizedSources,
         blockedByRbacCount: response.blockedByRbacCount ?? blockedByRbacCount,
         shortcuts: [{ label: 'Inspecionar Pipeline RAG', targetView: 'rag' }],
