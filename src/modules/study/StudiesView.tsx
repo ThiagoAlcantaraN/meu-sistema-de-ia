@@ -1,16 +1,50 @@
-import React, { useEffect, useState } from 'react';
-import { Brain, CalendarClock, Flame, GraduationCap, Loader2, Sparkles, Target } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BarChart3, Brain, Briefcase, CalendarClock, Compass, Flame, GraduationCap, Loader2, Mic, Sparkles, Target, UserRound } from 'lucide-react';
+import { InterviewsPanel } from './InterviewsPanel';
+import { JobsPanel } from './JobsPanel';
+import { MentorPlanPanel } from './MentorPlanPanel';
+import { ProfilePanel } from './ProfilePanel';
 import { useStudy } from './StudyAccess';
-import { PAGE_LABELS, StudyApiError, shortDate, studyApi, type RatingName, type StudyStats } from './studyApi';
+import { StudyApiError, shortDate, studyApi, type RatingName, type StudyStats } from './studyApi';
+
+type Tab = 'painel' | 'plano' | 'vagas' | 'entrevistas' | 'perfil';
+
+const TABS: Array<{ id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
+  { id: 'painel', label: 'Desempenho', icon: BarChart3 },
+  { id: 'plano', label: 'Plano do mentor', icon: Compass },
+  { id: 'vagas', label: 'Vagas', icon: Briefcase },
+  { id: 'entrevistas', label: 'Entrevistas', icon: Mic },
+  { id: 'perfil', label: 'Meu perfil', icon: UserRound },
+];
+const TAB_KEY = 'study-tab';
 
 const RATING_LABEL: Record<RatingName, string> = { again: 'De novo', hard: 'Difícil', good: 'Bom', easy: 'Fácil' };
 const pct = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
 
-/** Pontuação e desempenho do estudo. Só aparece com a área de estudo desbloqueada. */
+/**
+ * Área de estudo e mentor de carreira. Só aparece com a área desbloqueada.
+ * Abas: desempenho na repetição espaçada, plano da semana, vagas, entrevistas e perfil.
+ */
 export const StudiesView: React.FC = () => {
   const { openSession, lock, revision } = useStudy();
   const [stats, setStats] = useState<StudyStats | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>(() => (sessionStorage.getItem(TAB_KEY) as Tab | null) ?? 'painel');
+  const tabRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const trackTopics = useMemo(() => new Map((stats?.pages ?? []).map((p) => [p.page, p.topic])), [stats]);
+
+  const selectTab = (next: Tab, focus = false) => {
+    setTab(next);
+    sessionStorage.setItem(TAB_KEY, next);
+    if (focus) tabRefs.current[TABS.findIndex((t) => t.id === next)]?.focus();
+  };
+
+  const onTabKey = (e: React.KeyboardEvent, index: number) => {
+    const delta = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (!delta) return;
+    e.preventDefault();
+    selectTab(TABS[(index + delta + TABS.length) % TABS.length].id, true);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -24,7 +58,7 @@ export const StudiesView: React.FC = () => {
     return () => {
       alive = false;
     };
-  }, [revision, lock]);
+  }, [revision, lock, tab]);
 
   return (
     <div className="space-y-6">
@@ -32,8 +66,9 @@ export const StudiesView: React.FC = () => {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Estudos</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
-            Repetição espaçada sobre os temas de cada tela: o FSRS traz cada conceito de volta perto de quando eu
-            esqueceria. Esta área só aparece com a senha.
+            Meu mentor de carreira: repetição espaçada nos temas do site e do guia de entrevista (o FSRS traz cada
+            conceito de volta perto de quando eu esqueceria), análise das vagas e das minhas entrevistas e um plano da
+            semana. Esta área só aparece com a senha.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -48,14 +83,45 @@ export const StudiesView: React.FC = () => {
         </div>
       </header>
 
-      {error && <p className="text-sm text-rose-700">{error}</p>}
-      {!stats && !error && (
+      <div role="tablist" aria-label="Seções de Estudos" className="flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_#e2e8f0]">
+        {TABS.map((t, i) => (
+          <button
+            key={t.id}
+            ref={(el) => {
+              tabRefs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            id={`study-tab-${t.id}`}
+            aria-selected={tab === t.id}
+            aria-controls={`study-panel-${t.id}`}
+            tabIndex={tab === t.id ? 0 : -1}
+            onClick={() => selectTab(t.id)}
+            onKeyDown={(e) => onTabKey(e, i)}
+            className={`inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-2 text-xs font-medium ${
+              tab === t.id ? 'border-emerald-600 text-emerald-800' : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <t.icon className="h-3.5 w-3.5" aria-hidden="true" />
+            {t.label}
+          </button>
+        ))}
+      </div>
+
+      <div role="tabpanel" id={`study-panel-${tab}`} aria-labelledby={`study-tab-${tab}`} className="space-y-6">
+      {tab === 'plano' && <MentorPlanPanel trackTopics={trackTopics} />}
+      {tab === 'vagas' && <JobsPanel />}
+      {tab === 'entrevistas' && <InterviewsPanel />}
+      {tab === 'perfil' && <ProfilePanel />}
+
+      {tab === 'painel' && error && <p className="text-sm text-rose-700">{error}</p>}
+      {tab === 'painel' && !stats && !error && (
         <div className="flex items-center gap-2 text-sm text-slate-500">
           <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
         </div>
       )}
 
-      {stats && (
+      {tab === 'painel' && stats && (
         <>
           <section aria-label="Resumo" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
             <Tile icon={Sparkles} label="XP total" value={stats.totals.xp.toLocaleString('pt-BR')} />
@@ -105,7 +171,7 @@ export const StudiesView: React.FC = () => {
                     <tr key={p.page}>
                       <td className="py-2.5 pr-3">
                         <div className="font-medium text-slate-900">{p.topic}</div>
-                        <div className="text-[11px] text-slate-500">{PAGE_LABELS[p.page]}</div>
+                        <div className="text-[11px] text-slate-500">{p.label}</div>
                       </td>
                       <td className="py-2.5 pr-3">
                         <Meter value={p.started / p.total} label={`${p.started} de ${p.total}`} />
@@ -140,7 +206,7 @@ export const StudiesView: React.FC = () => {
                 {stats.recent.map((r) => (
                   <li key={`${r.at}-${r.cardId}`} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2 text-xs">
                     <span className="font-medium text-slate-900">
-                      {r.title} <span className="font-normal text-slate-500">· {PAGE_LABELS[r.page]}</span>
+                      {r.title} <span className="font-normal text-slate-500">· {r.pageLabel}</span>
                     </span>
                     <span className="tabular-nums text-slate-600">
                       {r.correct} de 3 · {RATING_LABEL[r.rating]} · volta {shortDate(r.nextDate)}
@@ -152,6 +218,7 @@ export const StudiesView: React.FC = () => {
           </section>
         </>
       )}
+      </div>
     </div>
   );
 };

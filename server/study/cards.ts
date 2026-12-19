@@ -7,11 +7,16 @@
  * O id é estável (o progresso no banco aponta para ele); não renomeie.
  */
 
-export type StudyPage = 'home' | 'readme' | 'architecture' | 'tasks' | 'rag' | 'mcp' | 'fine-tuning' | 'skills';
+import { GUIDE_CARDS, GUIDE_TOPICS, type GuideTrack } from './guideCards';
+
+type ScreenPage = 'home' | 'readme' | 'architecture' | 'tasks' | 'rag' | 'mcp' | 'fine-tuning' | 'skills';
+/** Trilhas fixas: as telas do site e as do guia de entrevista. As do mentor ('vaga:<id>', 'entrevistas') vêm do banco. */
+export type StudyPage = ScreenPage | GuideTrack;
 
 export interface StudyCard {
   id: string;
-  page: StudyPage;
+  /** A trilha do card: uma StudyPage ou uma trilha criada pelo mentor. */
+  page: string;
   topic: string;
   title: string;
   points: string[];
@@ -27,9 +32,25 @@ export const PAGE_TOPICS: Record<StudyPage, string> = {
   mcp: 'Agentes, tools e MCP',
   'fine-tuning': 'Fine-tuning',
   skills: 'Claude Code e Skills',
+  ...GUIDE_TOPICS,
 };
 
-const card = (page: StudyPage, id: string, title: string, points: string[], source: string): StudyCard => ({
+/** Subtítulo de cada trilha fixa na tabela de desempenho. */
+export const PAGE_LABELS: Record<StudyPage, string> = {
+  home: 'Tela Home',
+  readme: 'Tela Readme',
+  architecture: 'Tela Arquitetura',
+  tasks: 'Tela Gestão de tarefas',
+  rag: 'Tela RAG',
+  mcp: 'Tela MCP',
+  'fine-tuning': 'Tela Fine-tuning',
+  skills: 'Tela Skills',
+  'guia-ia': 'Guia de entrevista',
+  'guia-sw': 'Guia de entrevista',
+  'guia-python': 'Guia de entrevista',
+};
+
+const card = (page: ScreenPage, id: string, title: string, points: string[], source: string): StudyCard => ({
   id,
   page,
   topic: PAGE_TOPICS[page],
@@ -38,7 +59,7 @@ const card = (page: StudyPage, id: string, title: string, points: string[], sour
   source,
 });
 
-export const STUDY_CARDS: StudyCard[] = [
+const SCREEN_CARDS: StudyCard[] = [
   // ── Home · Fundamentos ────────────────────────────────────────────────
   card('home', 'tokens-janela-de-contexto', 'Tokens e janela de contexto', [
     'O modelo lê e gera texto em tokens, pedaços de palavra; custo e limites são contados em tokens, não em caracteres.',
@@ -241,4 +262,4 @@ export const STUDY_CARDS: StudyCard[] = [
   ], 'https://docs.claude.com/en/docs/agents-and-tools/agent-skills/overview'),
 ];
 
-export const cardById = new Map(STUDY_CARDS.map((c) => [c.id, c]));
+export const STUDY_CARDS: StudyCard[] = [...SCREEN_CARDS, ...GUIDE_CARDS];

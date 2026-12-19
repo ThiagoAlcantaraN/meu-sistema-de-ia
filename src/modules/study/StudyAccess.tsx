@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { StudyApiError, studyApi, studyToken, type StudyPage } from './studyApi';
+import { StudyApiError, studyApi, studyToken, type StudyTrack } from './studyApi';
 import { StudySessionDialog } from './StudySessionDialog';
 
 interface StudyAccess {
@@ -8,7 +8,7 @@ interface StudyAccess {
   unlock: (password: string) => Promise<void>;
   lock: () => void;
   /** Abre a sessão de estudo de uma página (ou de tudo o que vence hoje). */
-  openSession: (page: StudyPage | 'all') => void;
+  openSession: (track: StudyTrack) => void;
   /** Muda depois de cada nota dada, para a página Estudos recarregar. */
   revision: number;
 }
@@ -23,7 +23,7 @@ export function useStudy(): StudyAccess {
 
 export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [unlocked, setUnlocked] = useState(false);
-  const [sessionPage, setSessionPage] = useState<StudyPage | 'all' | null>(null);
+  const [sessionPage, setSessionPage] = useState<StudyTrack | null>(null);
   const [revision, setRevision] = useState(0);
 
   const lock = useCallback(() => {

@@ -12,8 +12,9 @@ import {
   type GradeResult,
   type RateResult,
   type RatingName,
-  type StudyPage,
   type StudySession,
+  type StudyPage,
+  type StudyTrack,
 } from './studyApi';
 
 type Phase = 'loading' | 'empty' | 'intro' | 'choice' | 'open' | 'grading' | 'result' | 'retry' | 'summary' | 'error';
@@ -41,7 +42,7 @@ interface SummaryRow {
  * aparece no fim de cada conceito, com a nota sugerida e quando ele volta.
  */
 export const StudySessionDialog: React.FC<{
-  page: StudyPage | 'all';
+  page: StudyTrack;
   onClose: () => void;
   onRated: () => void;
   onExpired: () => void;
@@ -190,7 +191,7 @@ export const StudySessionDialog: React.FC<{
     cardIndex * 4 +
     (phase === 'choice' ? questionIndex : phase === 'open' || phase === 'grading' ? 2 : phase === 'result' || phase === 'retry' ? (rated ? 4 : 3) : 0);
   const progress = phase === 'summary' ? 1 : totalCards ? stepsDone / (totalCards * 4) : 0;
-  const scope = page === 'all' ? 'tudo o que vence hoje' : PAGE_LABELS[page];
+  const scope = page === 'all' ? 'tudo o que vence hoje' : session?.label ?? PAGE_LABELS[page as StudyPage] ?? 'Estudo';
 
   const progressBar =
     totalCards > 0 && phase !== 'empty' ? (

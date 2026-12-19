@@ -15,9 +15,12 @@ import { randomInt, randomUUID } from 'node:crypto';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { Rating, TypeConvert, createEmptyCard, fsrs, generatorParameters, type Card, type Grade } from 'ts-fsrs';
 import { claudeClient } from '../ai/claudeClient';
-import { pool } from '../db/pool';
 import { LARGE_MODEL, SMALL_MODEL } from '../rag/askGraph';
-import { PAGE_TOPICS, STUDY_CARDS, cardById, type StudyCard, type StudyPage } from './cards';
+import { PAGE_TOPICS, type StudyCard } from './cards';
+import { StudyError, requirePool } from './db';
+import { allCards, trackLabel, trackTopic } from './mentor';
+
+export { StudyError };
 
 export const SESSION_SIZE = 2;
 const STRUGGLING = 3; // "again" entre as 4 últimas revisões de um card
@@ -33,15 +36,6 @@ const RATINGS: Record<RatingName, Grade> = {
   easy: Rating.Easy,
 };
 
-export class StudyError extends Error {
-  constructor(
-    message: string,
-    readonly status = 400
-  ) {
-    super(message);
-  }
-}
-
 const scheduler = fsrs(generatorParameters({ enable_fuzz: false, enable_short_term: false }));
 
 /** Hoje no fuso do Brasil, como AAAA-MM-DD. */
@@ -50,11 +44,6 @@ const todayIso = (now = new Date()) => now.toLocaleDateString('en-CA', { timeZon
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
 const dayOf = (date: Date) => date.toISOString().slice(0, 10);
 const daysBetween = (fromIso: string, toIso: string) => Math.round((noon(toIso).getTime() - noon(fromIso).getTime()) / 86_400_000);
-
-function requirePool() {
-  if (!pool) throw new StudyError('O banco não está configurado.', 503);
-  return pool;
-}
 
 interface StoredState {
   card_id: string;
@@ -204,17 +193,21 @@ export interface SessionCardView {
 
 export interface SessionView {
   sessionId: string | null;
+  /** Nome da trilha estudada, para o título da sessão. */
+  label: string;
   cards: SessionCardView[];
   leftAfterThis: number;
   nextDate: string | null;
 }
 
 /** Escolhe os cards (vencidos primeiro, novos completando) e gera as perguntas. */
-export async function startSession(page: StudyPage | 'all', early = false): Promise<SessionView> {
+export async function startSession(page: string, early = false): Promise<SessionView> {
   pruneSessions();
-  const states = await loadStates();
+  const [states, cards] = await Promise.all([loadStates(), allCards()]);
   const now = noon(todayIso());
-  const inScope = STUDY_CARDS.filter((c) => page === 'all' || c.page === page);
+  const inScope = cards.filter((c) => page === 'all' || c.page === page);
+  if (!inScope.length) throw new StudyError('Esta trilha não tem cards.', 404);
+  const label = page === 'all' ? 'tudo o que vence hoje' : trackTopic(page, cards);
 
   const due = inScope
     .filter((c) => states.has(c.id) && states.get(c.id)!.due <= now)
@@ -235,7 +228,7 @@ export async function startSession(page: StudyPage | 'all', early = false): Prom
   const nextDate = upcoming.length ? dayOf(upcoming[0]) : null;
 
   const picked = interleave(pool_.slice(0, SESSION_SIZE));
-  if (!picked.length) return { sessionId: null, cards: [], leftAfterThis: 0, nextDate };
+  if (!picked.length) return { sessionId: null, label, cards: [], leftAfterThis: 0, nextDate };
 
   const histories = await loadHistories(picked.map((c) => c.id));
   const generated = await Promise.all(picked.map((c) => generateQuestions(c, histories.get(c.id) ?? [])));
@@ -246,6 +239,7 @@ export async function startSession(page: StudyPage | 'all', early = false): Prom
 
   return {
     sessionId: session.id,
+    label,
     cards: picked.map((card, i) => ({
       id: card.id,
       title: card.title,
@@ -526,8 +520,9 @@ export interface StudyStats {
   totals: { xp: number; reviews: number; questions: number; correct: number; streak: number; studiedToday: boolean };
   cards: { total: number; new: number; due: number; learned: number };
   pages: Array<{
-    page: StudyPage;
+    page: string;
     topic: string;
+    label: string;
     total: number;
     started: number;
     due: number;
@@ -535,13 +530,13 @@ export interface StudyStats {
     recall: number | null;
   }>;
   days: Array<{ day: string; reviews: number; xp: number; correct: number; questions: number }>;
-  recent: Array<{ at: string; cardId: string; title: string; page: StudyPage; correct: number; rating: RatingName; nextDate: string }>;
+  recent: Array<{ at: string; cardId: string; title: string; page: string; pageLabel: string; correct: number; rating: RatingName; nextDate: string }>;
   dueToday: number;
 }
 
 export async function studyStats(): Promise<StudyStats> {
   const db = requirePool();
-  const states = await loadStates();
+  const [states, allStudyCards] = await Promise.all([loadStates(), allCards()]);
   const today = todayIso();
   const now = noon(today);
 
@@ -549,7 +544,7 @@ export async function studyStats(): Promise<StudyStats> {
     db.query<{ xp: string; reviews: string; correct: string }>(
       'SELECT coalesce(sum(xp), 0) AS xp, count(*) AS reviews, coalesce(sum(correct), 0) AS correct FROM study.reviews'
     ),
-    db.query<{ page: StudyPage; correct: string; reviews: string }>(
+    db.query<{ page: string; correct: string; reviews: string }>(
       'SELECT page, sum(correct) AS correct, count(*) AS reviews FROM study.reviews GROUP BY page'
     ),
     db.query<{ day: string; reviews: string; xp: string; correct: string }>(
@@ -559,7 +554,7 @@ export async function studyStats(): Promise<StudyStats> {
         WHERE created_at > now() - interval '15 days'
         GROUP BY 1`
     ),
-    db.query<{ created_at: Date; card_id: string; page: StudyPage; correct: number; rating: RatingName; next_due: Date }>(
+    db.query<{ created_at: Date; card_id: string; page: string; correct: number; rating: RatingName; next_due: Date }>(
       'SELECT created_at, card_id, page, correct, rating, next_due FROM study.reviews ORDER BY created_at DESC LIMIT 12'
     ),
     db.query<{ day: string }>(
@@ -592,13 +587,16 @@ export async function studyStats(): Promise<StudyStats> {
 
   const pageAccuracy = new Map(perPage.rows.map((r) => [r.page, Number(r.correct) / (Number(r.reviews) * 3)]));
   const isDue = (c: StudyCard) => states.has(c.id) && states.get(c.id)!.due <= now;
-  const pages = (Object.keys(PAGE_TOPICS) as StudyPage[]).map((page) => {
-    const cards = STUDY_CARDS.filter((c) => c.page === page);
+  // Trilhas fixas na ordem do catálogo, depois as do mentor na ordem em que foram criadas.
+  const tracks = [...new Set([...Object.keys(PAGE_TOPICS), ...allStudyCards.map((c) => c.page)])];
+  const pages = tracks.map((page) => {
+    const cards = allStudyCards.filter((c) => c.page === page);
     const started = cards.filter((c) => states.has(c.id));
     const recalls = started.map((c) => scheduler.retrievability(states.get(c.id)!, now));
     return {
       page,
-      topic: PAGE_TOPICS[page],
+      topic: trackTopic(page, allStudyCards),
+      label: trackLabel(page),
       total: cards.length,
       started: started.length,
       due: cards.filter(isDue).length,
@@ -608,7 +606,8 @@ export async function studyStats(): Promise<StudyStats> {
   });
 
   const reviews = Number(totals.rows[0].reviews);
-  const dueCount = STUDY_CARDS.filter(isDue).length;
+  const dueCount = allStudyCards.filter(isDue).length;
+  const titles = new Map(allStudyCards.map((c) => [c.id, c.title]));
   return {
     totals: {
       xp: Number(totals.rows[0].xp),
@@ -619,18 +618,19 @@ export async function studyStats(): Promise<StudyStats> {
       studiedToday,
     },
     cards: {
-      total: STUDY_CARDS.length,
-      new: STUDY_CARDS.filter((c) => !states.has(c.id)).length,
+      total: allStudyCards.length,
+      new: allStudyCards.filter((c) => !states.has(c.id)).length,
       due: dueCount,
-      learned: STUDY_CARDS.filter((c) => states.has(c.id) && !isDue(c)).length,
+      learned: allStudyCards.filter((c) => states.has(c.id) && !isDue(c)).length,
     },
     pages,
     days: last14,
     recent: recent.rows.map((r) => ({
       at: r.created_at.toISOString(),
       cardId: r.card_id,
-      title: cardById.get(r.card_id)?.title ?? r.card_id,
+      title: titles.get(r.card_id) ?? '(card removido)',
       page: r.page,
+      pageLabel: trackTopic(r.page, allStudyCards),
       correct: r.correct,
       rating: r.rating,
       nextDate: dayOf(r.next_due),
