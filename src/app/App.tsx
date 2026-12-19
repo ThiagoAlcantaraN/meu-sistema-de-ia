@@ -21,6 +21,7 @@ import { ragApi } from '../modules/rag/api/ragApi';
 import { useStudy } from '../modules/study/StudyAccess';
 import { StudyToolbar } from '../modules/study/StudyToolbar';
 import { StudiesView } from '../modules/study/StudiesView';
+import { ObservabilityView } from '../modules/observability/ObservabilityView';
 import { trackView } from '../shared/telemetry/telemetry';
 import type {
   AccessProfile,
@@ -50,9 +51,9 @@ const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
   const { unlocked: studyUnlocked } = useStudy();
-  // Ao sair da área de estudo estando na página Estudos, volta para a Home.
+  // Ao sair da área privada estando em uma tela dela, volta para a Home.
   useEffect(() => {
-    if (!studyUnlocked && activeView === 'studies') setActiveView('home');
+    if (!studyUnlocked && (activeView === 'studies' || activeView === 'observability')) setActiveView('home');
   }, [studyUnlocked, activeView]);
   const [documents, setDocuments] = useState<DocumentRecord[]>(INITIAL_DOCUMENTS);
   const [activeDocumentId, setActiveDocumentId] = useState<string>(
@@ -689,6 +690,7 @@ export default function App() {
           )}
 
           {activeView === 'studies' && studyUnlocked && <StudiesView />}
+          {activeView === 'observability' && studyUnlocked && <ObservabilityView />}
           {activeView === 'profile' && (
             <ProfileView onBackHome={() => setActiveView('home')} onNavigate={setActiveView} />
           )}

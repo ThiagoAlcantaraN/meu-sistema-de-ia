@@ -24,6 +24,7 @@ push/PR na main ──► GitHub Actions: build ─────────► d
 | `DATABASE_URL` | **App Service → Configuração (App Settings)** | Postgres com pgvector (`meu_sistema_ia`). Nunca no GitHub nem no código. |
 | `COHERE_API_KEY` | **App Service → Configuração (App Settings)** | Embeddings e reranking da pipeline de RAG. |
 | `ANTHROPIC_API_KEY` | **App Service → Configuração (App Settings)** | Respostas do chat (Claude). Opcional: sem ela o app usa o Simulador RAG Local. |
+| `APPINSIGHTS_APP_ID` | **App Service → Configuração (App Settings)** | Leitura das métricas pelo servidor, sem chave: usa a identidade gerenciada do App Service com o papel *Monitoring Reader* no recurso. Opcional. |
 | `NODE_ENV=production`, `SCM_DO_BUILD_DURING_DEPLOYMENT=false` | App Service → App Settings | Definidos pelo script de setup. |
 
 ## Setup inicial (uma vez)

@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  Activity,
   BookOpen,
   CheckSquare,
   Cpu,
@@ -80,6 +81,12 @@ const NAV_ITEMS: Array<{
   },
 ];
 
+/** Só existem no menu com a área privada desbloqueada. */
+const PRIVATE_NAV_ITEMS: typeof NAV_ITEMS = [
+  { id: 'studies', label: 'Estudos', description: 'Score e desempenho', icon: GraduationCap },
+  { id: 'observability', label: 'Observabilidade', description: 'Visitas, erros e tempos', icon: Activity },
+];
+
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   onSelectView,
@@ -89,10 +96,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onChangeUserProfile,
 }) => {
   const { unlocked } = useStudy();
-  // "Estudos" só existe no menu com a área de estudo desbloqueada.
-  const items = unlocked
-    ? [...NAV_ITEMS, { id: 'studies' as AppView, label: 'Estudos', description: 'Score e desempenho', icon: GraduationCap }]
-    : NAV_ITEMS;
+  const items = unlocked ? [...NAV_ITEMS, ...PRIVATE_NAV_ITEMS] : NAV_ITEMS;
   return (
     <aside className="w-full lg:w-[264px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col justify-between">
       <div>

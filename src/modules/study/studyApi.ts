@@ -173,7 +173,8 @@ export class StudyApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+/** Chamada com o login da área privada; a tela Observabilidade também usa. */
+export async function studyRequest<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
   const token = studyToken.get();
   const res = await fetch(`/api/study${path}`, {
     method: init?.method ?? 'GET',
@@ -189,32 +190,32 @@ async function call<T>(path: string, init?: { method?: string; body?: unknown })
 }
 
 export const studyApi = {
-  login: (password: string) => call<{ token: string; expiresAt: string }>('/login', { method: 'POST', body: { password } }),
-  check: () => call<{ ok: true }>('/check'),
+  login: (password: string) => studyRequest<{ token: string; expiresAt: string }>('/login', { method: 'POST', body: { password } }),
+  check: () => studyRequest<{ ok: true }>('/check'),
   session: (page: StudyTrack, early = false) =>
-    call<StudySession>('/session', { method: 'POST', body: { page, early } }),
+    studyRequest<StudySession>('/session', { method: 'POST', body: { page, early } }),
   grade: (body: { sessionId: string; cardId: string; choices: number[]; open: string; choiceMs: number | null; thinkMs: number | null }) =>
-    call<GradeResult>('/grade', { method: 'POST', body }),
+    studyRequest<GradeResult>('/grade', { method: 'POST', body }),
   rate: (sessionId: string, cardId: string, rating: RatingName) =>
-    call<RateResult>('/rate', { method: 'POST', body: { sessionId, cardId, rating } }),
-  stats: () => call<StudyStats>('/stats'),
-  level: () => call<LevelReport>('/level'),
-  startPlacement: () => call<{ id: string; question: PlacementQuestion }>('/placement', { method: 'POST', body: {} }),
+    studyRequest<RateResult>('/rate', { method: 'POST', body: { sessionId, cardId, rating } }),
+  stats: () => studyRequest<StudyStats>('/stats'),
+  level: () => studyRequest<LevelReport>('/level'),
+  startPlacement: () => studyRequest<{ id: string; question: PlacementQuestion }>('/placement', { method: 'POST', body: {} }),
   answerPlacement: (body: { id: string; index: number; choice: number | null; open: string; ms: number; thinkMs: number | null }) =>
-    call<{ question: PlacementQuestion | null }>('/placement/answer', { method: 'POST', body }),
-  finishPlacement: (id: string) => call<PlacementResult>('/placement/finish', { method: 'POST', body: { id } }),
-  jobs: () => call<JobRow[]>('/jobs'),
-  createJob: (body: { company: string; role: string; description: string }) => call<{ id: string }>('/jobs', { method: 'POST', body }),
-  deleteJob: (id: string) => call<{ ok: true }>(`/jobs/${id}`, { method: 'DELETE' }),
-  interviews: () => call<InterviewRow[]>('/interviews'),
+    studyRequest<{ question: PlacementQuestion | null }>('/placement/answer', { method: 'POST', body }),
+  finishPlacement: (id: string) => studyRequest<PlacementResult>('/placement/finish', { method: 'POST', body: { id } }),
+  jobs: () => studyRequest<JobRow[]>('/jobs'),
+  createJob: (body: { company: string; role: string; description: string }) => studyRequest<{ id: string }>('/jobs', { method: 'POST', body }),
+  deleteJob: (id: string) => studyRequest<{ ok: true }>(`/jobs/${id}`, { method: 'DELETE' }),
+  interviews: () => studyRequest<InterviewRow[]>('/interviews'),
   createInterview: (body: { company: string; jobId: string | null; transcript: string }) =>
-    call<{ id: string }>('/interviews', { method: 'POST', body }),
-  deleteInterview: (id: string) => call<{ ok: true }>(`/interviews/${id}`, { method: 'DELETE' }),
-  drill: (body: { question: string; answer: string; jobId: string | null; count: boolean }) => call<DrillResult>('/drill', { method: 'POST', body }),
-  profile: () => call<{ text: string; updatedAt: string | null }>('/profile'),
-  saveProfile: (text: string) => call<{ text: string; updatedAt: string | null }>('/profile', { method: 'PUT', body: { text } }),
-  plan: () => call<{ plan: MentorPlan; generatedAt: string } | null>('/plan'),
-  buildPlan: () => call<{ plan: MentorPlan; generatedAt: string }>('/plan', { method: 'POST', body: {} }),
+    studyRequest<{ id: string }>('/interviews', { method: 'POST', body }),
+  deleteInterview: (id: string) => studyRequest<{ ok: true }>(`/interviews/${id}`, { method: 'DELETE' }),
+  drill: (body: { question: string; answer: string; jobId: string | null; count: boolean }) => studyRequest<DrillResult>('/drill', { method: 'POST', body }),
+  profile: () => studyRequest<{ text: string; updatedAt: string | null }>('/profile'),
+  saveProfile: (text: string) => studyRequest<{ text: string; updatedAt: string | null }>('/profile', { method: 'PUT', body: { text } }),
+  plan: () => studyRequest<{ plan: MentorPlan; generatedAt: string } | null>('/plan'),
+  buildPlan: () => studyRequest<{ plan: MentorPlan; generatedAt: string }>('/plan', { method: 'POST', body: {} }),
 };
 
 // ── Mentor ──────────────────────────────────────────────────────────────────

@@ -15,6 +15,8 @@ export const config = {
   cohereEmbedModel: 'embed-v4.0',
   embeddingDimensions: 1024,
   databaseUrl: process.env.DATABASE_URL?.trim() || '',
+  // Application ID do Application Insights (identificador, não é senha): a tela Observabilidade lê dele.
+  appInsightsAppId: process.env.APPINSIGHTS_APP_ID?.trim() || '',
   // Senha da área de estudo: só no ambiente, nunca no código.
   studyPassword: process.env.STUDY_PASSWORD ?? '',
 } as const;

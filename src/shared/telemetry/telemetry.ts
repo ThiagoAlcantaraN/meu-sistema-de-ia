@@ -16,11 +16,19 @@ declare global {
   }
 }
 
-const CLARITY_PROJECT_ID = import.meta.env.VITE_CLARITY_PROJECT_ID?.trim();
+const clarityId = import.meta.env.VITE_CLARITY_PROJECT_ID?.trim() ?? '';
+// Um ID fora do formato geraria um script inválido na página: conta como não configurado.
+const CLARITY_PROJECT_ID = /^[a-z0-9]+$/i.test(clarityId) ? clarityId : null;
 const APPINSIGHTS_CONNECTION_STRING = import.meta.env.VITE_APPINSIGHTS_CONNECTION_STRING?.trim();
 
+/** O que este build tem ligado; a tela Observabilidade mostra. */
+export const telemetryStatus = {
+  clarityProjectId: CLARITY_PROJECT_ID,
+  appInsights: Boolean(APPINSIGHTS_CONNECTION_STRING),
+};
+
 /** Área pessoal, protegida por senha: não é uso de visitante e não vai para a telemetria. */
-const PRIVATE_VIEW: AppView = 'studies';
+const PRIVATE_VIEWS: AppView[] = ['studies', 'observability'];
 const PRIVATE_API = '/api/study';
 
 let started = false;
@@ -47,7 +55,7 @@ export function initTelemetry(): void {
  * Se um roteador com URLs entrar no projeto, remova esta chamada para não contar em dobro.
  */
 export function trackView(view: AppView): void {
-  if (view === PRIVATE_VIEW) return;
+  if (PRIVATE_VIEWS.includes(view)) return;
   window.clarity?.('set', 'tela', view);
   // Só a primeira tela tem tempo de carregamento; nas trocas o SDK repetiria o da
   // primeira, então vai 0 (o mesmo que o SDK envia no rastreio automático de rotas).
@@ -59,8 +67,7 @@ export function trackView(view: AppView): void {
 }
 
 function startClarity(): void {
-  // Um ID fora do formato geraria um script inválido na página.
-  if (!CLARITY_PROJECT_ID || !/^[a-z0-9]+$/i.test(CLARITY_PROJECT_ID)) return;
+  if (!CLARITY_PROJECT_ID) return;
   if (!window.clarity) {
     // Fila oficial do Clarity: guarda as chamadas até o script carregar.
     const queue: ClarityFn = (...args) => {

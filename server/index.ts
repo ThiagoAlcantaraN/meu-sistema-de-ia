@@ -14,6 +14,7 @@ import { runMigrations } from './db/migrate';
 import { agentChatRouter } from './routes/agentChat';
 import { healthRouter } from './routes/health';
 import { mcpApiRouter, mcpRouter } from './routes/mcp';
+import { observabilityRouter } from './routes/observability';
 import { studyRouter } from './routes/study';
 import { ragRouter } from './routes/rag';
 
@@ -37,6 +38,7 @@ async function startServer() {
   app.use('/api', ragRouter);
   app.use('/api', mcpApiRouter);
   app.use('/api', studyRouter);
+  app.use('/api', observabilityRouter);
   // O servidor MCP fica em /mcp, fora de /api: é o endereço que outros agentes configuram.
   app.use(mcpRouter);
 

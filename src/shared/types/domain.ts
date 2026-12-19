@@ -14,7 +14,8 @@ export type AppView =
   | 'mcp'
   | 'fine-tuning'
   | 'skills'
-  | 'studies';
+  | 'studies'
+  | 'observability';
 
 /**
  * Estado visual simples do personagem Agente de IA na tela inicial.
