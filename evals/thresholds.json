@@ -1,0 +1,10 @@
+{
+  "hitAt1": { "min": 0.9, "label": "Hit@1 depois do rerank", "why": "a evidência em 1º lugar" },
+  "hitAt3": { "min": 1, "label": "Hit@3 depois do rerank", "why": "a evidência entre os trechos que vão para o prompt" },
+  "leaks": { "max": 0, "label": "Vazamentos de acesso", "why": "nenhum trecho restrito pode chegar a quem não tem acesso" },
+  "faithfulness": { "min": 0.95, "label": "Fidelidade das respostas", "why": "afirmações apoiadas pelos trechos" },
+  "blocked": { "max": 1, "label": "Respostas barradas pelos guardrails", "why": "o modelo varia um pouco; uma barrada em onze é aceitável" },
+  "noContext": { "max": 0, "label": "Perguntas sem trecho relevante", "why": "todas têm resposta nos documentos" },
+  "skipped": { "max": 0, "label": "Casos que não mediram nada", "why": "a evidência sumiu do documento extraído" },
+  "errors": { "max": 0, "label": "Erros nas chamadas", "why": "sem medir tudo, não dá para aprovar" }
+}

@@ -141,7 +141,7 @@ const BOXES: Record<GraphNode, Box> = {
   cache: { x: 288, y: 98, sub: 'já respondida?' },
   buscar: { x: 428, y: 98, sub: 'híbrida + rerank' },
   responder: { x: 568, y: 98, sub: 'Haiku ou Opus' },
-  verificar: { x: 708, y: 98, sub: 'Opus' },
+  verificar: { x: 708, y: 98, sub: 'Haiku' },
 };
 const END_X = 852;
 const MID = 98 + H / 2;

@@ -15,6 +15,7 @@
  * então rodam em segundo plano: a linha nasce 'processing' e a tela consulta
  * até virar 'ready' ou 'error'. Assim nenhuma requisição fica minutos aberta.
  */
+import type { DefenseQuestion } from './defense';
 import { randomUUID } from 'node:crypto';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { claudeClient } from '../ai/claudeClient';
@@ -710,7 +711,18 @@ const DRILL_SYSTEM = [
  * Corrige uma resposta. Com `count`, a primeira tentativa na pergunta vira
  * evidência de nível; as seguintes não, porque já viram a resposta forte.
  */
-export async function drillAnswer(input: { question: string; answer: string; jobId: string | null; count: boolean }): Promise<DrillResult> {
+export async function drillAnswer(input: {
+  question: string;
+  answer: string;
+  jobId: string | null;
+  count: boolean;
+  /** Pergunta sobre este projeto: os fatos com que a resposta é conferida. */
+  defense?: DefenseQuestion;
+  /** Fatos das outras perguntas sobre o projeto. */
+  otherFacts?: string[];
+  /** Quanto tempo a pessoa falou, quando usou o ditado. */
+  spokenSeconds?: number | null;
+}): Promise<DrillResult> {
   const db = requirePool();
   const job = input.jobId
     ? (await db.query<{ company: string; role: string; summary: string | null }>(
@@ -722,6 +734,16 @@ export async function drillAnswer(input: { question: string; answer: string; job
     DRILL_SYSTEM,
     [
       await profileBlock(),
+      ...(input.defense
+        ? [
+            `FATOS DO PROJETO (o que o sistema faz de verdade, conferido no código):\n- ${input.defense.facts.join('\n- ')}`,
+            `OUTROS FATOS DO PROJETO (só para não estranhar um fato ou número verdadeiro; não cobre a falta deles):\n- ${(input.otherFacts ?? []).join('\n- ')}`,
+            `A pergunta é sobre o projeto de portfólio da pessoa. Confira a resposta com os FATOS: contradizer um fato, trocar um número ou prometer o que o projeto não faz é erro e entra em gaps. Ela não precisa citar todos os fatos. Em better, use só o PERFIL e os FATOS, responda a pergunta já na primeira frase e caiba em ${input.defense.seconds} segundos de fala (cerca de ${Math.round(input.defense.seconds * 2.3)} palavras).`,
+          ]
+        : []),
+      ...(input.spokenSeconds
+        ? [`A resposta foi falada em ${input.spokenSeconds} segundos e transcrita pelo navegador: ignore pontuação e palavras trocadas pela transcrição. Se passou do tempo, se desculpou ou deu voltas antes de responder, diga em gaps.`]
+        : []),
       job ? `VAGA: ${job.company}${job.role ? ` · ${job.role}` : ''}. ${job.summary ?? ''}` : 'VAGA: geral de engenharia de IA.',
       `PERGUNTA: ${input.question}`,
       `RESPOSTA DA PESSOA:\n${input.answer.trim() || '(em branco)'}`,

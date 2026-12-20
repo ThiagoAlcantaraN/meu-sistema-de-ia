@@ -9,15 +9,10 @@
 import express from 'express';
 import fs from 'fs';
 import path from 'path';
+import { createApp } from './app';
 import { config } from './config';
 import { runMigrations } from './db/migrate';
 import { flushTraces } from './observability/tracing';
-import { agentChatRouter } from './routes/agentChat';
-import { healthRouter } from './routes/health';
-import { mcpApiRouter, mcpRouter } from './routes/mcp';
-import { observabilityRouter } from './routes/observability';
-import { studyRouter } from './routes/study';
-import { ragRouter } from './routes/rag';
 
 async function startServer() {
   // Aplica as migrações pendentes do banco antes de aceitar requisições.
@@ -29,19 +24,7 @@ async function startServer() {
     }
   }
 
-  const app = express();
-  // O App Service fica atrás de um proxy: o IP real do cliente vem no X-Forwarded-For.
-  app.set('trust proxy', 1);
-  app.use(express.json({ limit: '2mb' }));
-
-  app.use('/api', healthRouter);
-  app.use('/api', agentChatRouter);
-  app.use('/api', ragRouter);
-  app.use('/api', mcpApiRouter);
-  app.use('/api', studyRouter);
-  app.use('/api', observabilityRouter);
-  // O servidor MCP fica em /mcp, fora de /api: é o endereço que outros agentes configuram.
-  app.use(mcpRouter);
+  const app = createApp();
 
   if (!config.isProduction) {
     const { createServer: createViteServer } = await import('vite');

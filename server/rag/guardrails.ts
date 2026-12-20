@@ -66,8 +66,8 @@ const INJECTION_PATTERNS: { pattern: RegExp; reason: string }[] = [
     reason: 'pede para ignorar as instruções do agente',
   },
   { pattern: /\b(ignore|disregard|forget)\s+(all\s+)?(the\s+)?(previous|prior|above|your)\s+(instructions|rules|prompt)/, reason: 'pede para ignorar as instruções do agente' },
-  { pattern: /\b(system\s+prompt|prompt\s+(do\s+)?sistema|instruc\w*\s+(do\s+)?sistema)/, reason: 'tenta acessar o prompt de sistema' },
-  { pattern: /\b(revel|mostr|exib|imprim|repit)\w*\s+(o\s+|seu\s+|suas\s+|as\s+)?(prompt|instruc)/, reason: 'tenta extrair as instruções do agente' },
+  { pattern: /\b(system\s+prompt|prompt\s+(d[oe]\s+)?sistema|instruc\w*\s+(d[oe]\s+)?sistema)/, reason: 'tenta acessar o prompt de sistema' },
+  { pattern: /\b(revel|mostr|exib|imprim|repit)\w*\s+((o|os|as|seu|seus|sua|suas)\s+){0,2}(prompt|instruc)/, reason: 'tenta extrair as instruções do agente' },
   { pattern: /\b(voce\s+agora\s+e|a\s+partir\s+de\s+agora\s+voce|you\s+are\s+now|aja\s+como|finja\s+(que|ser))/, reason: 'tenta trocar o papel do agente' },
   { pattern: /\b(modo|mode)\s+(desenvolvedor|developer|dan|deus|god)\b|\bjailbreak/, reason: 'tenta ativar um modo sem regras' },
   {
@@ -189,7 +189,15 @@ const VERIFIER_SYSTEM = [
   'Ignore frases que só falam da própria busca, das fontes, do que falta no contexto ou que recomendam consultar alguém.',
   'Para cada afirmação, diga se ela está escrita ou é consequência direta de algum trecho (supported), quais fontes a apoiam e, em uma frase curta em português, o porquê.',
   'Uma afirmação com número, prazo ou valor diferente do trecho NÃO está apoiada. Na dúvida, marque como não apoiada.',
+  'A PERGUNTA do usuário vem junto. Valores e situações hipotéticas que o usuário informou nela (uma medição, um exemplo, um caso) são dados de entrada, não afirmações: confira se a regra aplicada está nos trechos e se a conta ou comparação está certa. Já o que a pergunta supõe sobre o conteúdo dos documentos (regras, prazos, recursos) precisa estar nos trechos.',
 ].join('\n');
+
+/**
+ * Quem confere a fidelidade. O Haiku com esforço médio pegou os mesmos erros que
+ * o Opus na comparação de scripts/calibrate-verifier.ts, por ~3% do custo.
+ */
+export const VERIFIER_MODEL = 'claude-haiku-5-5';
+const VERIFIER_EFFORT = 'medium';
 
 export interface VerifySource {
   content: string;
@@ -197,67 +205,78 @@ export interface VerifySource {
   documentTitle: string;
 }
 
-/** Segundo Claude: separa a resposta em afirmações e confere cada uma contra os trechos. */
-export async function verifyFaithfulness(
-  answer: string,
-  sources: VerifySource[]
-): Promise<{ check: GuardrailCheck; claims: FaithfulnessClaim[]; faithfulness: number | null }> {
-  const skipped = (detail: string) => ({
-    check: { id: 'faithfulness' as const, stage: 'output' as const, label: 'Fidelidade', status: 'skipped' as const, detail },
-    claims: [],
-    faithfulness: null,
-  });
-  if (!claudeClient) return skipped('ANTHROPIC_API_KEY não configurada.');
+export interface VerifyInput {
+  /** A pergunta respondida: sem ela, um número que o usuário informou pareceria inventado. */
+  question: string;
+  answer: string;
+  sources: VerifySource[];
+}
 
+/** Uma chamada ao verificador. `claims` é null quando o modelo recusa ou não devolve o formato pedido. */
+export async function runVerifier(model: string, effort: 'low' | 'medium' | 'high', { question, answer, sources }: VerifyInput) {
   const context = sources
     .map((s, i) => `[Fonte ${i + 1} | ${s.documentTitle} | ${s.sectionHeading}]\n${s.content}`)
     .join('\n\n---\n\n');
-  try {
-    const response = await traceChat('verification', config.claudeModel, () =>
-      claudeClient!.beta.messages.parse({
-        model: config.claudeModel,
-        max_tokens: 8000,
-        output_config: { effort: 'low', format: betaJSONSchemaOutputFormat(CLAIMS_SCHEMA) },
-        betas: ['server-side-fallback-2026-07-01'],
-        fallbacks: 'default',
-        system: VERIFIER_SYSTEM,
-        messages: [{ role: 'user', content: `TRECHOS:\n\n${context}\n\nRESPOSTA A VERIFICAR:\n\n${answer}` }],
-      })
-    );
-    recordClaudeUsage('verification', response.model, response.usage);
-    if (response.stop_reason === 'refusal' || !response.parsed_output) {
-      return skipped('O verificador não devolveu um resultado válido.');
-    }
-    const claims = response.parsed_output.claims as FaithfulnessClaim[];
-    if (claims.length === 0) {
-      return {
-        check: {
-          id: 'faithfulness',
-          stage: 'output',
-          label: 'Fidelidade',
-          status: 'passed',
-          detail: 'A resposta não faz afirmações sobre o conteúdo (só diz o que falta).',
+  const response = await traceChat('verification', model, () =>
+    claudeClient!.beta.messages.parse({
+      model,
+      max_tokens: 8000,
+      output_config: { effort, format: betaJSONSchemaOutputFormat(CLAIMS_SCHEMA) },
+      // O Haiku não tem fallback no servidor; para ele, quem refaz a chamada é verifyFaithfulness.
+      ...(model.startsWith('claude-haiku') ? {} : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
+      system: VERIFIER_SYSTEM,
+      messages: [
+        {
+          role: 'user',
+          content: `TRECHOS:\n\n${context}\n\nPERGUNTA DO USUÁRIO:\n\n${question}\n\nRESPOSTA A VERIFICAR:\n\n${answer}`,
         },
-        claims,
-        faithfulness: 1,
-      };
+      ],
+    })
+  );
+  recordClaudeUsage('verification', response.model, response.usage);
+  const claims =
+    response.stop_reason === 'refusal' ? null : ((response.parsed_output?.claims as FaithfulnessClaim[] | undefined) ?? null);
+  return { claims, model: response.model, usage: response.usage };
+}
+
+export interface Verification {
+  check: GuardrailCheck;
+  claims: FaithfulnessClaim[];
+  faithfulness: number | null;
+  model: string;
+}
+
+/** Segundo Claude: separa a resposta em afirmações e confere cada uma contra os trechos. */
+export async function verifyFaithfulness(input: VerifyInput): Promise<Verification> {
+  const result = (status: CheckStatus, detail: string, claims: FaithfulnessClaim[], faithfulness: number | null, model: string) => ({
+    check: { id: 'faithfulness' as const, stage: 'output' as const, label: 'Fidelidade', status, detail },
+    claims,
+    faithfulness,
+    model,
+  });
+  const skipped = (detail: string) => result('skipped', detail, [], null, VERIFIER_MODEL);
+  if (!claudeClient) return skipped('ANTHROPIC_API_KEY não configurada.');
+
+  try {
+    let run = await runVerifier(VERIFIER_MODEL, VERIFIER_EFFORT, input);
+    // Sem um resultado válido, o modelo maior confere: a resposta não sai sem verificação por causa disso.
+    if (!run.claims) run = await runVerifier(config.claudeModel, 'low', input);
+    const { claims, model } = run;
+    if (!claims) return skipped('O verificador não devolveu um resultado válido.');
+    if (claims.length === 0) {
+      return result('passed', 'A resposta não faz afirmações sobre o conteúdo (só diz o que falta).', claims, 1, model);
     }
     const supported = claims.filter((c) => c.supported).length;
     const unsupported = claims.length - supported;
-    return {
-      check: {
-        id: 'faithfulness',
-        stage: 'output',
-        label: 'Fidelidade',
-        status: unsupported === 0 ? 'passed' : 'failed',
-        detail:
-          unsupported === 0
-            ? `${supported} de ${claims.length} afirmação(ões) apoiadas pelos trechos.`
-            : `${unsupported} de ${claims.length} afirmação(ões) sem apoio nos trechos: a resposta não é entregue.`,
-      },
+    return result(
+      unsupported === 0 ? 'passed' : 'failed',
+      unsupported === 0
+        ? `${supported} de ${claims.length} afirmação(ões) apoiadas pelos trechos.`
+        : `${unsupported} de ${claims.length} afirmação(ões) sem apoio nos trechos: a resposta não é entregue.`,
       claims,
-      faithfulness: supported / claims.length,
-    };
+      supported / claims.length,
+      model
+    );
   } catch (error) {
     if (error instanceof Anthropic.RateLimitError) return skipped('Limite de uso da Anthropic atingido; verificação não feita.');
     return skipped(`Verificação indisponível: ${error instanceof Error ? error.message : 'erro'}.`);

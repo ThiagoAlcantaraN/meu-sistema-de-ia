@@ -211,7 +211,8 @@ export const studyApi = {
   createInterview: (body: { company: string; jobId: string | null; transcript: string }) =>
     studyRequest<{ id: string }>('/interviews', { method: 'POST', body }),
   deleteInterview: (id: string) => studyRequest<{ ok: true }>(`/interviews/${id}`, { method: 'DELETE' }),
-  drill: (body: { question: string; answer: string; jobId: string | null; count: boolean }) => studyRequest<DrillResult>('/drill', { method: 'POST', body }),
+  defense: () => studyRequest<DefenseQuestion[]>('/defense'),
+  drill: (body: { question: string; answer: string; jobId: string | null; count: boolean; defenseId?: string; spokenSeconds?: number }) => studyRequest<DrillResult>('/drill', { method: 'POST', body }),
   profile: () => studyRequest<{ text: string; updatedAt: string | null }>('/profile'),
   saveProfile: (text: string) => studyRequest<{ text: string; updatedAt: string | null }>('/profile', { method: 'PUT', body: { text } }),
   plan: () => studyRequest<{ plan: MentorPlan; generatedAt: string } | null>('/plan'),
@@ -283,6 +284,16 @@ export interface InterviewRow {
   coverage: Coverage[];
   cardCount: number;
   words: number;
+}
+
+/** Pergunta difícil sobre este projeto. */
+export interface DefenseQuestion {
+  id: string;
+  theme: string;
+  question: string;
+  seconds: number;
+  facts: string[];
+  followUp: string;
 }
 
 export interface DrillResult {

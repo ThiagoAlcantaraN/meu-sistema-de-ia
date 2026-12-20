@@ -456,7 +456,11 @@ async function verificar(state: State): Promise<Partial<State>> {
   const t = performance.now();
   const draft = state.draft ?? '';
   const citations = checkCitations(draft, state.sources.length);
-  const verification = await verifyFaithfulness(draft, state.sources);
+  const verification = await verifyFaithfulness({
+    question: state.analysis?.standaloneQuestion ?? state.question,
+    answer: draft,
+    sources: state.sources,
+  });
   const failed = citations.status === 'failed' || verification.check.status === 'failed';
   const retry = failed && state.answerModel !== null && !state.answerModel.startsWith(LARGE_MODEL) && state.attempts < 2;
   const checks = [citations, verification.check];
@@ -474,7 +478,7 @@ async function verificar(state: State): Promise<Partial<State>> {
         {
           node: 'verificar',
           ms: since(t),
-          model: config.claudeModel,
+          model: verification.model,
           detail: 'Reprovada com o modelo menor: volta para responder com o maior.',
           next: 'responder',
         },
@@ -489,7 +493,7 @@ async function verificar(state: State): Promise<Partial<State>> {
       {
         node: 'verificar',
         ms: since(t),
-        model: config.claudeModel,
+        model: verification.model,
         detail: failed
           ? 'Reprovada com o modelo maior: a resposta não é entregue.'
           : `Aprovada: citações válidas e ${verification.claims.filter((c) => c.supported).length} de ${verification.claims.length} afirmação(ões) apoiadas.`,

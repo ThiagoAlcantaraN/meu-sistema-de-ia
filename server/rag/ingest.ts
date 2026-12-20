@@ -12,7 +12,13 @@ import type { AccessProfile, DocumentSourceType, PipelineConfig } from '../../sr
 import { embedTexts } from '../ai/cohere';
 import { config } from '../config';
 import { pool, toVector } from '../db/pool';
+import { since } from './search';
 import { normalizeText } from './textSearch';
+import { metered } from './usage';
+import { SAMPLE_DOCUMENTS } from '../../src/modules/rag/data/sampleDocuments';
+
+/** Quantos chunks vão em cada INSERT. */
+const INSERT_BATCH = 200;
 
 export interface IngestInput {
   title: string;
@@ -68,24 +74,28 @@ async function insertChunks(
   documentId: string,
   { chunks, embeddings }: Awaited<ReturnType<typeof writeChunks>>
 ) {
-  for (const [i, chunk] of chunks.entries()) {
+  // Em lotes: um documento de 300 páginas tem uns 2 mil chunks, e um INSERT por chunk seriam 2 mil idas ao banco.
+  for (let start = 0; start < chunks.length; start += INSERT_BATCH) {
+    const batch = chunks.slice(start, start + INSERT_BATCH);
+    const column = <T>(pick: (chunk: (typeof batch)[number], i: number) => T) => batch.map(pick);
     await client.query(
       `INSERT INTO rag.chunks
          (document_id, chunk_index, section_heading, access_profile, content, overlap_chars,
           char_start, char_end, token_estimate, search_text, embedding)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+       SELECT $1, t.* FROM unnest($2::int[], $3::text[], $4::text[], $5::text[], $6::int[],
+                                  $7::int[], $8::int[], $9::int[], $10::text[], $11::vector[]) AS t`,
       [
         documentId,
-        chunk.index,
-        chunk.metadata.sectionHeading,
-        chunk.metadata.accessProfile,
-        chunk.content,
-        chunk.metadata.overlapChars,
-        chunk.metadata.charStart,
-        chunk.metadata.charEnd,
-        chunk.metadata.estimatedTokens,
-        normalizeText(`${chunk.metadata.sectionHeading} ${chunk.content}`),
-        toVector(embeddings[i]),
+        column((c) => c.index),
+        column((c) => c.metadata.sectionHeading),
+        column((c) => c.metadata.accessProfile),
+        column((c) => c.content),
+        column((c) => c.metadata.overlapChars),
+        column((c) => c.metadata.charStart),
+        column((c) => c.metadata.charEnd),
+        column((c) => c.metadata.estimatedTokens),
+        column((c) => normalizeText(`${c.metadata.sectionHeading} ${c.content}`)),
+        column((_, i) => toVector(embeddings[start + i])),
       ]
     );
   }
@@ -97,6 +107,17 @@ export interface IngestResult {
   version: number;
   /** Versões anteriores do mesmo arquivo que saíram da consulta. */
   replaced: number;
+  /** O que aconteceu na ingestão (só quando o documento é novo). */
+  stats?: IngestStats;
+}
+
+export interface IngestStats {
+  characters: number;
+  sections: number;
+  chunks: number;
+  parseMs: number;
+  embeddingMs: number;
+  storeMs: number;
 }
 
 export async function ingestDocument(input: IngestInput): Promise<IngestResult> {
@@ -110,6 +131,7 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
   if (existing.rows[0]) return { id: existing.rows[0].id, created: false, version: existing.rows[0].version, replaced: 0 };
 
   const id = crypto.randomUUID();
+  let t = performance.now();
   const markdown = normalizeToMarkdown(input.rawContent, input.title, input.sourceType);
   const sizeBytes = Buffer.byteLength(input.rawContent);
   const parsedJson = parseDocumentToJson(
@@ -125,8 +147,12 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
     input.defaultProfile
   );
   // As chamadas à Cohere acontecem antes de abrir a transação, para não segurar conexão.
+  const parseMs = since(t);
+  t = performance.now();
   const generated = await writeChunks(id, input.title, markdown, input.sourceType, input);
+  const embeddingMs = since(t);
 
+  t = performance.now();
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -165,13 +191,42 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
     );
     await insertChunks(client, id, generated);
     await client.query('COMMIT');
-    return { id, created: true, version, replaced: replaced.rowCount ?? 0 };
+    const stats: IngestStats = {
+      characters: input.rawContent.length,
+      sections: parsedJson.secoes.length,
+      chunks: generated.chunks.length,
+      parseMs,
+      embeddingMs,
+      storeMs: since(t),
+    };
+    return { id, created: true, version, replaced: replaced.rowCount ?? 0, stats };
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;
   } finally {
     client.release();
   }
+}
+
+/** Indexa os documentos de exemplo. Os que já estão na base ficam como estão. */
+export async function ingestSamples(): Promise<string[]> {
+  const ids: string[] = [];
+  for (const sample of SAMPLE_DOCUMENTS) {
+    const result = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
+      ingestDocument({
+        title: sample.title,
+        fileName: sample.fileName,
+        sourceType: sample.sourceType === 'pdf-simulado' ? 'txt' : sample.sourceType,
+        rawContent: sample.rawContent,
+        defaultProfile: 'Público Interno',
+        chunkSize: 650,
+        chunkOverlap: 100,
+        isSample: true,
+      })
+    );
+    ids.push(result.id);
+  }
+  return ids;
 }
 
 /** Refaz o chunking e os embeddings de um documento com novos parâmetros. */

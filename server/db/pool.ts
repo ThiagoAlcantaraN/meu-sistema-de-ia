@@ -15,13 +15,16 @@ function withoutSslMode(url: string): string {
   }
 }
 
+/** Banco na própria máquina (testes e CI): o tráfego não sai dela, então não há TLS. */
+const isLocal = /^postgres(ql)?:\/\/[^/]*@(localhost|127\.0\.0\.1)[:/]/.test(config.databaseUrl);
+
 export const pool = config.databaseUrl
   ? new pg.Pool({
       // O TLS é configurado abaixo (certificado sempre verificado). Por isso o
       // sslmode da URL é ignorado: evita a ambiguidade entre libpq e o driver pg.
       connectionString: withoutSslMode(config.databaseUrl),
       // O Azure exige TLS. O certificado é validado pela cadeia pública padrão.
-      ssl: { rejectUnauthorized: true },
+      ssl: isLocal ? false : { rejectUnauthorized: true },
       max: 5,
       idleTimeoutMillis: 30_000,
     })

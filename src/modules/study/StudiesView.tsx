@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Brain, Briefcase, CalendarClock, Compass, Flame, GraduationCap, Loader2, Mic, Sparkles, Target, UserRound } from 'lucide-react';
+import { BarChart3, Brain, Briefcase, CalendarClock, Compass, Flame, GraduationCap, Loader2, MessagesSquare, Mic, Sparkles, Target, UserRound } from 'lucide-react';
+import { DefensePanel } from './DefensePanel';
 import { InterviewsPanel } from './InterviewsPanel';
 import { JobsPanel } from './JobsPanel';
 import { LevelPanel } from './LevelPanel';
@@ -8,11 +9,12 @@ import { ProfilePanel } from './ProfilePanel';
 import { useStudy } from './StudyAccess';
 import { StudyApiError, shortDate, studyApi, type RatingName, type StudyStats } from './studyApi';
 
-type Tab = 'painel' | 'plano' | 'vagas' | 'entrevistas' | 'perfil';
+type Tab = 'painel' | 'plano' | 'defesa' | 'vagas' | 'entrevistas' | 'perfil';
 
 const TABS: Array<{ id: Tab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
   { id: 'painel', label: 'Desempenho', icon: BarChart3 },
   { id: 'plano', label: 'Plano do mentor', icon: Compass },
+  { id: 'defesa', label: 'Defesa do projeto', icon: MessagesSquare },
   { id: 'vagas', label: 'Vagas', icon: Briefcase },
   { id: 'entrevistas', label: 'Entrevistas', icon: Mic },
   { id: 'perfil', label: 'Meu perfil', icon: UserRound },
@@ -111,6 +113,7 @@ export const StudiesView: React.FC = () => {
 
       <div role="tabpanel" id={`study-panel-${tab}`} aria-labelledby={`study-tab-${tab}`} className="space-y-6">
       {tab === 'plano' && <MentorPlanPanel trackTopics={trackTopics} />}
+      {tab === 'defesa' && <DefensePanel />}
       {tab === 'vagas' && <JobsPanel />}
       {tab === 'entrevistas' && <InterviewsPanel />}
       {tab === 'perfil' && <ProfilePanel />}

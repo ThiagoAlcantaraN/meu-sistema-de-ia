@@ -1,0 +1,84 @@
+/** Envio de documentos pela API: do PDF até a busca, e o que é recusado. */
+import request from 'supertest';
+import { describe, expect, it } from 'vitest';
+import { createApp } from '../../server/app';
+import { fake, json } from '../support/fakeApis';
+import { makePdf } from '../support/makePdf';
+
+const app = createApp();
+const upload = (body: Record<string, unknown>) => request(app).post('/api/rag/documents').send(body);
+const documents = async () => (await request(app).get('/api/rag/documents')).body.documents as { id: string; file_name: string }[];
+
+describe('envio de um PDF', () => {
+  it('extrai, divide pelos títulos, indexa e responde com o trecho certo', async () => {
+    const page = (n: number, lines: string[]) => ['Norma de Compras', ...lines, `Página ${n} de 4`];
+    const pdf = makePdf([
+      page(1, ['CAPÍTULO I', 'DISPOSIÇÕES GERAIS', 'Esta norma vale para todas as áreas.']),
+      page(2, ['CAPÍTULO II', 'DOS PRAZOS', 'O fornecedor deve entregar a mercadoria em até', 'quinze dias corridos.']),
+      page(3, ['CAPÍTULO III', 'DAS MULTAS', 'O atraso gera multa de um por cento ao dia.']),
+      page(4, ['CAPÍTULO IV', 'DISPOSIÇÕES FINAIS', 'Casos omissos vão para a diretoria.']),
+    ]);
+    const extracted = await request(app).post('/api/rag/extract-pdf').set('Content-Type', 'application/pdf').send(pdf);
+    expect(extracted.body.pages).toBe(4);
+
+    const created = await upload({ title: 'Compras', fileName: 'compras.pdf', sourceType: 'pdf', rawContent: extracted.body.text });
+    expect(created.status).toBe(201);
+    expect(created.body.stats).toMatchObject({ sections: 4, chunks: 4 });
+
+    const { body } = await request(app).post('/api/rag/search').send({ query: 'prazo para entregar mercadoria', accessProfile: 'Público Interno' });
+    expect(body.hits[0].sectionHeading).toBe('CAPÍTULO II · DOS PRAZOS');
+    expect(body.hits[0].content).toContain('em até quinze dias corridos');
+  });
+});
+
+describe('o que é recusado', () => {
+  it('documento vazio', async () => {
+    expect((await upload({ title: 'Vazio', rawContent: '   ' })).status).toBe(400);
+  });
+
+  it('texto acima de 1 MB', async () => {
+    const { status, body } = await upload({ title: 'Grande', rawContent: 'a'.repeat(1_000_001) });
+    expect(status).toBe(400);
+    expect(body.error).toContain('1 MB');
+  });
+
+  it('arquivo que não é PDF na rota de PDF', async () => {
+    const { status } = await request(app).post('/api/rag/extract-pdf').set('Content-Type', 'application/pdf').send(Buffer.from('oi'));
+    expect(status).toBe(422);
+  });
+
+  it('se a Cohere falha no meio, nada fica gravado pela metade', async () => {
+    const before = await documents();
+    fake.cohere = () => json({ message: 'indisponível' }, 500);
+    expect((await upload({ title: 'Falha', fileName: 'falha.txt', rawContent: 'Texto qualquer.' })).status).toBe(502);
+    expect(await documents()).toEqual(before);
+  });
+});
+
+describe('remover um documento', () => {
+  it('some da lista e da busca', async () => {
+    const created = await upload({ title: 'Temporário', fileName: 'temp.txt', rawContent: 'O código do cofre é azul.' });
+    expect((await request(app).delete(`/api/rag/documents/${created.body.id}`)).status).toBe(204);
+    expect((await documents()).some((d) => d.file_name === 'temp.txt')).toBe(false);
+    const { body } = await request(app).post('/api/rag/search').send({ query: 'código do cofre', accessProfile: 'Público Interno' });
+    expect(JSON.stringify(body.hits)).not.toContain('cofre');
+  });
+});
+
+describe('avaliação (evals)', () => {
+  it('mede a busca com os exemplos e não acha vazamento', async () => {
+    await request(app).post('/api/rag/samples').expect(200);
+    const started = await request(app).post('/api/rag/evals/runs').send({ label: 'teste', measureAnswers: true });
+    expect(started.status).toBeLessThan(300);
+
+    let run: { status: string; metrics: { access: { leaks: number }; relevantCases: number; answers: { faithfulness: number } } };
+    do {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      run = (await request(app).get(`/api/rag/evals/runs/${started.body.id}`)).body;
+    } while (run.status === 'running');
+    expect(run.status).toBe('done');
+    expect(run.metrics.access.leaks).toBe(0);
+    expect(run.metrics.relevantCases).toBeGreaterThan(5);
+    expect(run.metrics.answers.faithfulness).toBe(1);
+  });
+});

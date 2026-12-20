@@ -26,7 +26,7 @@ import { embedTexts } from '../ai/cohere';
 import { buildSystemInstruction } from '../ai/ragPrompt';
 import { config } from '../config';
 import { pool } from '../db/pool';
-import { MIN_RERANK_SCORE, checkCitations, verifyFaithfulness } from './guardrails';
+import { MIN_RERANK_SCORE, VERIFIER_MODEL, checkCitations, verifyFaithfulness } from './guardrails';
 import { CANDIDATES_PER_SEARCH, RERANK_CANDIDATES, RRF_K, rerankHits, runHybridQuery, since, type SearchHit } from './search';
 import { normalizeText, queryTerms, toOrTsQuery } from './textSearch';
 
@@ -113,7 +113,7 @@ export async function seedSampleEvalCases() {
 const mean = (values: number[]) => (values.length ? values.reduce((a, b) => a + b, 0) / values.length : 0);
 const round = (value: number) => Math.round(value * 1000) / 1000;
 
-function stageMetrics(ranks: (number | null)[]): StageMetrics {
+export function stageMetrics(ranks: (number | null)[]): StageMetrics {
   return {
     hitAt1: round(mean(ranks.map((r) => (r !== null && r <= 1 ? 1 : 0)))),
     hitAt3: round(mean(ranks.map((r) => (r !== null && r <= 3 ? 1 : 0)))),
@@ -123,7 +123,7 @@ function stageMetrics(ranks: (number | null)[]): StageMetrics {
 }
 
 /** Posição (1-based) do primeiro item cujo texto contém a evidência. */
-function firstMatch<T>(items: T[], text: (item: T) => string, evidence: string): number | null {
+export function firstMatch<T>(items: T[], text: (item: T) => string, evidence: string): number | null {
   const index = items.findIndex((item) => normalizeText(text(item)).includes(evidence));
   return index === -1 ? null : index + 1;
 }
@@ -148,6 +148,7 @@ async function snapshotConfig(measureAnswers: boolean) {
     evalCases: Number(cases.rows[0].n),
     measureAnswers,
     answerModel: measureAnswers ? config.claudeModel : null,
+    verifierModel: measureAnswers ? VERIFIER_MODEL : null,
     // Impressão digital do prompt de resposta: mostra quando ele mudou entre duas rodadas.
     answerPrompt: crypto.createHash('sha256').update(buildSystemInstruction('{perfil}')).digest('hex').slice(0, 8),
   };
@@ -305,10 +306,11 @@ async function measureAnswer(
     const answerMs = since(t);
     const citations = checkCitations(answer, context.length);
     t = performance.now();
-    const verification = await verifyFaithfulness(
+    const verification = await verifyFaithfulness({
+      question: evalCase.question,
       answer,
-      context.map((h) => ({ content: h.content, sectionHeading: h.sectionHeading, documentTitle: titleById.get(h.documentId) ?? '' }))
-    );
+      sources: context.map((h) => ({ content: h.content, sectionHeading: h.sectionHeading, documentTitle: titleById.get(h.documentId) ?? '' })),
+    });
     const verificationMs = since(t);
     if (verification.check.status === 'skipped') {
       return { verdict: 'error', ...empty, answerMs, verificationMs, error: verification.check.detail };
@@ -329,7 +331,7 @@ async function measureAnswer(
   }
 }
 
-function answerMetrics(answers: CaseAnswer[]): AnswerMetrics {
+export function answerMetrics(answers: CaseAnswer[]): AnswerMetrics {
   const verified = answers.filter((a) => a.faithfulness !== null);
   return {
     evaluated: verified.length,

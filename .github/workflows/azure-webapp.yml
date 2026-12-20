@@ -1,16 +1,21 @@
 # CI/CD — Meu sistema de IA -> Azure App Service (Linux, Node 24 LTS)
 #
-# - Pull requests e pushes: instala, checa tipos e gera o build (job "build").
-# - Push na main (ou execução manual): publica o pacote no Azure App Service (job "deploy").
+# - Todo push e pull request: checa tipos e gera o build (job "build") e roda os testes
+#   unitários e de integração, com um Postgres + pgvector de verdade (job "test").
+# - Quando o RAG muda (ou na execução manual): roda os evals com a Cohere e o Claude de
+#   verdade e compara com evals/thresholds.json (job "evals").
+# - Push na main (ou execução manual): publica no Azure App Service (job "deploy"), só se
+#   tudo acima passou. Qualidade abaixo do limite = o deploy não sai.
 #
 # Autenticação na Azure via OIDC (federated credentials): nenhuma senha ou
 # publish profile fica guardado no GitHub. Configuração em docs/DEPLOY_AZURE.md.
 #
-# Secrets do repositório: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID
+# Secrets do repositório: AZURE_CLIENT_ID, AZURE_TENANT_ID, AZURE_SUBSCRIPTION_ID e, para os
+# evals, ANTHROPIC_API_KEY e COHERE_API_KEY (sem elas, os evals são pulados com um aviso)
 # Variables do repositório: AZURE_WEBAPP_NAME e, opcionais, VITE_CLARITY_PROJECT_ID e
 # VITE_APPINSIGHTS_CONNECTION_STRING (telemetria do front-end, usadas no build)
-# DATABASE_URL, COHERE_API_KEY e ANTHROPIC_API_KEY NÃO ficam no GitHub: são configuradas direto nas
-# App Settings do App Service (variável de ambiente lida por server/config.ts).
+# DATABASE_URL NÃO fica no GitHub: os testes e os evals usam um banco descartável. As chaves
+# que a aplicação usa em produção ficam nas App Settings do App Service.
 
 name: CI/CD Azure App Service
 
@@ -30,6 +35,8 @@ concurrency:
 
 env:
   NODE_VERSION: '24.x'
+  # Banco descartável do próprio job; não é segredo.
+  CI_DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
 
 jobs:
   build:
@@ -75,12 +82,99 @@ jobs:
           path: release.zip
           retention-days: 7
 
+  test:
+    name: Testes
+    runs-on: ubuntu-latest
+    services:
+      postgres: &postgres
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+      - name: Testes unitários e de integração
+        run: npm test
+        env:
+          TEST_DATABASE_URL: ${{ env.CI_DATABASE_URL }}
+
+  changes:
+    name: O RAG mudou?
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # para achar a última execução aprovada
+    outputs:
+      rag: ${{ steps.detect.outputs.rag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: detect
+        run: bash scripts/ci-rag-changed.sh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          WORKFLOW: azure-webapp.yml
+
+  evals:
+    name: Evals do RAG
+    # Depois dos testes: se o código está quebrado, não gasta com a IA.
+    needs: [changes, test]
+    if: needs.changes.outputs.rag == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres: *postgres
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      COHERE_API_KEY: ${{ secrets.COHERE_API_KEY }}
+    steps:
+      - name: Conferir as chaves
+        id: keys
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ] && [ -n "$COHERE_API_KEY" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Evals NÃO rodaram: faltam os secrets ANTHROPIC_API_KEY e COHERE_API_KEY."
+            echo "## Evals do RAG: ⚠️ não rodaram (faltam os secrets)" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/checkout@v4
+        if: steps.keys.outputs.ready
+      - uses: actions/setup-node@v4
+        if: steps.keys.outputs.ready
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+      - run: npm ci
+        if: steps.keys.outputs.ready
+      - name: Rodar e comparar com os limites
+        if: steps.keys.outputs.ready
+        run: npm run evals
+        env:
+          TEST_DATABASE_URL: ${{ env.CI_DATABASE_URL }}
+
   deploy:
     name: Deploy no Azure App Service
-    needs: build
+    needs: [build, test, changes, evals]
     runs-on: ubuntu-latest
-    # Só publica a partir da main e quando o App Service já estiver configurado.
+    # Só publica a partir da main e quando o App Service já estiver configurado. Os evals podem
+    # ter sido pulados (o RAG não mudou), mas nunca reprovados.
     if: >-
+      !cancelled() &&
+      needs.build.result == 'success' &&
+      needs.test.result == 'success' &&
+      needs.changes.result == 'success' &&
+      (needs.evals.result == 'success' || needs.evals.result == 'skipped') &&
       github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' || github.event_name == 'workflow_dispatch') &&
       vars.AZURE_WEBAPP_NAME != ''

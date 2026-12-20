@@ -125,12 +125,17 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       const result = await ragApi.upload(payload);
       await refreshDocuments(result.id);
       setStatus(await ragApi.status());
+      const s = result.stats;
+      const seconds = (ms: number) => `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
+      const numbers = s
+        ? ` ${s.sections.toLocaleString('pt-BR')} seções viraram ${s.chunks.toLocaleString('pt-BR')} chunks: parse em ${seconds(s.parseMs)}, chunks e embeddings em ${seconds(s.embeddingMs)}, gravação em ${seconds(s.storeMs)}.`
+        : '';
       setNotice(
         !result.created
           ? `Esse conteúdo já estava no banco (${payload.fileName}, v${result.version}). Nada foi reindexado.`
           : result.version > 1
-            ? `${payload.fileName} entrou como v${result.version}. A versão anterior saiu da consulta e continua no banco.`
-            : `${payload.fileName} indexado e marcado para consulta.`
+            ? `${payload.fileName} entrou como v${result.version}. A versão anterior saiu da consulta e continua no banco.${numbers}`
+            : `${payload.fileName} indexado e marcado para consulta.${numbers}`
       );
     });
 

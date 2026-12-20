@@ -42,7 +42,7 @@ export const CACHE_MIN_SIMILARITY = 0.6;
 const CACHE_CANDIDATES = 3;
 export const CACHE_TTL_DAYS = 7;
 /** Mude quando o prompt ou as regras da resposta mudarem: aposenta as respostas antigas. */
-const PIPELINE_VERSION = 1;
+const PIPELINE_VERSION = 2;
 
 /** O que o cache decidiu numa pergunta; vai para a tela e para rag.ask_runs. */
 export interface CacheInfo {

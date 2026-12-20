@@ -1025,6 +1025,33 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-19',
   },
 
+  {
+    id: 'US-43',
+    featureId: 'FT-03.5',
+    title: 'Testes automatizados e evals que bloqueiam o deploy',
+    asA: 'responsável pela pipeline',
+    iWant: 'que cada mudança seja testada e que a qualidade do RAG seja medida antes de publicar',
+    soThat: 'uma regressão não chegue ao site e eu possa provar que a pipeline funciona, também com documentos longos',
+    acceptanceCriteria: [
+      'Testes unitários e de integração rodam em todo push, com Postgres e pgvector de verdade e sem gastar API',
+      'Os testes cobrem o filtro de acesso, o cache por perfil, os guardrails, as versões e o caminho da pergunta',
+      'Quando o RAG muda, os evals rodam no CI com os modelos de verdade; abaixo do limite, o deploy não sai',
+      'A fidelidade passa a ser conferida pelo Haiku, com a troca medida em 69 casos e o Opus de reserva',
+      'Um PDF longo entra sem cabeçalho, rodapé e sumário, com capítulos e seções reconhecidos',
+      'Dá para rodar o site com um banco descartável para testar um documento próprio',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 13,
+    split: {
+      me: 'Pedi testes reais e evals no CI, defini que rodam só quando o RAG muda, aprovei a troca do verificador depois da comparação e pedi a pipeline com documento real.',
+      ai: 'Escreveu os testes e o gate, comparou os modelos, corrigiu as falhas que apareceram (guardrails e verificador) e preparou a ingestão para documentos longos.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('tests/integration/search.test.ts', 'search.test.ts'), file('scripts/eval-gate.ts', 'eval-gate.ts'), file('evals/thresholds.json', 'thresholds.json')],
+    completedAt: '2026-12-19',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

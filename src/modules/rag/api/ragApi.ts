@@ -240,6 +240,16 @@ export interface EvalCase {
   is_sample: boolean;
 }
 
+/** Os números da ingestão de um documento novo. */
+export interface IngestStats {
+  characters: number;
+  sections: number;
+  chunks: number;
+  parseMs: number;
+  embeddingMs: number;
+  storeMs: number;
+}
+
 export interface UploadPayload {
   title: string;
   fileName: string;
@@ -433,7 +443,7 @@ export const ragApi = {
       headers: { 'Content-Type': 'application/pdf' },
     }),
   upload: (payload: UploadPayload) =>
-    post<{ id: string; created: boolean; version: number; replaced: number }>('/documents', payload),
+    post<{ id: string; created: boolean; version: number; replaced: number; stats?: IngestStats }>('/documents', payload),
   setActive: (id: string, active: boolean) =>
     request<{ id: string; active: boolean }>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) }),
   indexSamples: () => post<{ ids: string[] }>('/samples', {}),

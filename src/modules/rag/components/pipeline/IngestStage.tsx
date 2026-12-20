@@ -67,6 +67,20 @@ function formatFromFileName(name: string): SourceType {
   return 'txt';
 }
 
+/** Lê um arquivo de texto em UTF-8 ou, se não for, no padrão antigo do Windows (comum em .txt e .csv do Excel). */
+async function readText(file: File): Promise<string> {
+  const bytes = await file.arrayBuffer();
+  try {
+    return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+  } catch {
+    return new TextDecoder('windows-1252').decode(bytes);
+  }
+}
+
+/** Até onde a tela mostra o parse: um documento de 300 páginas travaria o navegador. A indexação usa o texto todo. */
+const PREVIEW_CHARS = 40_000;
+const preview = (text: string) => (text.length > PREVIEW_CHARS ? text.slice(0, text.lastIndexOf('\n', PREVIEW_CHARS)) : text);
+
 const EXAMPLE_TEXT =
   `1. Objetivo da Integração MCP\n` +
   `O conector MCP de faturamento permite que o Agente consulte faturas em aberto sem expor credenciais de banco de dados ao prompt do usuário.\n\n` +
@@ -110,6 +124,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   const parsedJson = useMemo(() => (doc ? JSON.stringify(doc.parsed_json, null, 2) : ''), [doc]);
   const displayMarkdown = useMemo(() => (doc ? stripRbacCommentsForDisplay(doc.parsed_markdown) : ''), [doc]);
   const output = parseFormat === 'json' ? parsedJson : (doc?.parsed_markdown ?? '');
+  const truncated = output.length > PREVIEW_CHARS;
   const disabled = !ready || busy || extractingPdf !== null;
   const activeCount = documents.filter((d) => d.active).length;
   // Maior versão de cada nome de arquivo: as outras aparecem como "anterior".
@@ -140,7 +155,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           setExtractingPdf(null);
         }
       } else {
-        text = await file.text();
+        text = await readText(file);
       }
       if (!text.trim()) {
         setError('O arquivo está vazio.');
@@ -310,6 +325,11 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             </div>
           </form>
         )}
+
+        <p className="mt-2 max-w-3xl text-xs leading-relaxed text-amber-800">
+          Este site é aberto: quem entrar vê, consulta e pode remover o que for enviado aqui. Não envie documento confidencial
+          nem com dados pessoais.
+        </p>
 
         {extractingPdf && (
           <p className="mt-3 text-xs text-slate-600">Extraindo o texto de {extractingPdf}…</p>
@@ -559,9 +579,14 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             {!doc ? (
               <p className="text-center text-[11px] text-slate-500">Selecione ou envie um documento para ver o parse.</p>
             ) : parseFormat === 'markdown' && markdownView === 'rendered' ? (
-              <MarkdownRenderer markdown={displayMarkdown} />
+              <MarkdownRenderer markdown={preview(displayMarkdown)} />
             ) : (
-              <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-700">{output}</pre>
+              <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-700">{preview(output)}</pre>
+            )}
+            {truncated && (
+              <p className="mt-4 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500">
+                A tela mostra só o começo. O documento inteiro foi indexado.
+              </p>
             )}
           </div>
         </div>

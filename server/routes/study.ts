@@ -19,7 +19,8 @@
  * DELETE     /api/study/jobs/:id        apaga a vaga e os cards dela
  * GET/POST   /api/study/interviews      entrevistas (transcrição → raio-x), também em segundo plano
  * DELETE     /api/study/interviews/:id
- * POST       /api/study/drill           { question, answer, jobId?, count? } → correção como entrevistador
+ * POST       /api/study/drill           { question, answer, jobId?, count?, defenseId?, spokenSeconds? } → correção como entrevistador
+ * GET        /api/study/defense         perguntas difíceis sobre este projeto, com os fatos
  * GET/PUT    /api/study/profile         meu perfil, a fonte do mentor sobre a minha experiência
  * GET/POST   /api/study/plan            plano da semana (o POST gera um novo)
  */
@@ -40,6 +41,7 @@ import {
   listJobs,
   saveProfile,
 } from '../study/mentor';
+import { listDefense } from '../study/defense';
 import { cleanMs, levelReport } from '../study/levels';
 import { answerPlacement, finishPlacement, startPlacement } from '../study/placement';
 
@@ -218,9 +220,30 @@ studyRouter.post('/study/drill', requireStudy, mentorLimit, async (req, res) => 
   const jobId = typeof req.body?.jobId === 'string' && UUID.test(req.body.jobId) ? req.body.jobId : null;
   if (!question || !answer) return res.status(400).json({ error: 'Escreva a sua resposta antes de enviar.' });
   try {
-    res.json(await drillAnswer({ question, answer, jobId, count: req.body?.count === true }));
+    const project = typeof req.body?.defenseId === 'string' ? await listDefense() : [];
+    const defense = project.find((q) => q.id === req.body.defenseId);
+    const spoken = Number(req.body?.spokenSeconds);
+    res.json(
+      await drillAnswer({
+        question: defense?.question ?? question,
+        answer,
+        jobId,
+        count: req.body?.count === true,
+        defense,
+        otherFacts: project.filter((q) => q !== defense).flatMap((q) => q.facts),
+        spokenSeconds: spoken > 0 && spoken < 1800 ? Math.round(spoken) : null,
+      })
+    );
   } catch (error) {
     fail(res, error, 'POST /api/study/drill');
+  }
+});
+
+studyRouter.get('/study/defense', requireStudy, async (_req, res) => {
+  try {
+    res.json(await listDefense());
+  } catch (error) {
+    fail(res, error, 'GET /api/study/defense');
   }
 });
 

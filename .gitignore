@@ -51,3 +51,6 @@ local.settings.json
 
 # Claude Code (configurações locais)
 .claude/settings.local.json
+
+# Conteúdo pessoal: vai para o banco, nunca para o repositório
+private/

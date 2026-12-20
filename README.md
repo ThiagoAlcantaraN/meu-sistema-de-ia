@@ -35,7 +35,8 @@ O objetivo é que ele funcione ao mesmo tempo como:
 | **MCP (Model Context Protocol)** | Ferramentas corporativas com contrato JSON Schema, modo read-only/controlado, permissão, timeout e rate limit. |
 | **Fine-tuning** | Quando ajustar um modelo × quando usar RAG, curadoria de dataset, sanitização de PII, SFT/LoRA. |
 | **Arquitetura e produto** | Decisão arquitetural documentada (ADR), backlog em épicos, features e histórias, roadmap por release. |
-| **Desenvolvimento full-stack** | React 19 + TypeScript + Vite no front-end, Node/Express no backend, SDK `@google/genai`. |
+| **Desenvolvimento full-stack** | React 19 + TypeScript + Vite no front-end, Node/Express no backend, SDK `@anthropic-ai/sdk`. |
+| **Testes e qualidade de IA** | Testes automatizados com um Postgres de verdade e evals no CI, que bloqueiam o deploy quando a qualidade do RAG cai. |
 | **DevOps e nuvem** | CI/CD com GitHub Actions, deploy no Azure App Service com login OIDC (sem senhas no repositório). |
 
 ## Guia rápido pelo código
@@ -53,6 +54,8 @@ Para quem quer ir direto ao ponto:
 | Como a chave da API fica protegida | [`server/config.ts`](server/config.ts) e [`server/ai/claudeClient.ts`](server/ai/claudeClient.ts) |
 | O catálogo de ferramentas MCP | [`src/modules/mcp/mcpTools.ts`](src/modules/mcp/mcpTools.ts) |
 | O agente TAI e a detecção de intenção | [`src/modules/agent-tai/`](src/modules/agent-tai) |
+| Os testes: regras isoladas e a API inteira com banco | [`tests/unit/`](tests/unit) e [`tests/integration/`](tests/integration) |
+| O que reprova a qualidade do RAG no CI | [`scripts/eval-gate.ts`](scripts/eval-gate.ts) e [`evals/thresholds.json`](evals/thresholds.json) |
 | O pipeline de CI/CD | [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) |
 | A decisão de arquitetura (ADR) e a stack | [`src/modules/architecture-specdrive/architectureData.ts`](src/modules/architecture-specdrive/architectureData.ts) |
 | O backlog SpecDrive (épicos, features, histórias) | [`src/shared/specdrive/backlog.ts`](src/shared/specdrive/backlog.ts) |
@@ -90,6 +93,8 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 │       ├── specdrive/            #     backlog do produto: épicos, features e histórias
 │       ├── telemetry/            #     Microsoft Clarity e Azure Application Insights
 │       └── components/           #     componentes reutilizáveis
+├── tests/                        # unit/ (regras isoladas) e integration/ (API + Postgres)
+├── evals/thresholds.json         # Limites de qualidade do RAG no CI
 ├── docs/                         # Arquitetura e guia de deploy
 ├── scripts/azure-setup.sh        # Provisionamento da Azure + OIDC
 └── .github/workflows/            # CI/CD
@@ -127,6 +132,9 @@ npm run dev
 | --- | --- |
 | `npm run dev` | Servidor de desenvolvimento com hot reload. |
 | `npm run build` | Gera o front-end em `dist/` e empacota o servidor em `server.js` (esbuild). |
+| `npm test` | Testes automatizados. Não precisam de chave, de Docker nem do banco do `.env`: um Postgres com pgvector sobe junto, e a rede da Cohere e do Claude é simulada. |
+| `npm run evals` | Avalia o RAG com os modelos de verdade, num banco descartável, e reprova se a qualidade ficar abaixo dos limites. Gasta cerca de US$ 0,15. |
+| `npm run dev:local` | O site inteiro com um banco descartável, para testar documentos sem gravar no banco do `.env`. O texto ainda vai para a Cohere e o Claude. |
 | `npm run lint` | Checagem de tipos TypeScript (`tsc --noEmit`). |
 | `NODE_ENV=production npm start` | Sobe o servidor de produção (`node server.js`). Requer `npm run build` antes. |
 
@@ -146,7 +154,7 @@ Veja [`.env.example`](.env.example). Todas são lidas **apenas pelo servidor**, 
 
 ## Deploy (CI/CD Azure)
 
-O pipeline [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) roda checagem de tipos e build em todo pull request e push. Em push na `main`, publica no **Azure App Service (Linux, Node 24 LTS)** com login via **OIDC** e, no fim, testa o `/api/health`.
+O pipeline [`.github/workflows/azure-webapp.yml`](.github/workflows/azure-webapp.yml) roda checagem de tipos, build e testes em todo pull request e push, e os evals quando o RAG muda. Se algo reprova, o deploy não sai. Em push na `main`, publica no **Azure App Service (Linux, Node 24 LTS)** com login via **OIDC** e, no fim, testa o `/api/health`.
 
 - **Produção:** https://meu-sistema-de-ia.azurewebsites.net ([`/api/health`](https://meu-sistema-de-ia.azurewebsites.net/api/health))
 - **Plano:** F1 (gratuito). A aplicação "dorme" sem uso, e o primeiro acesso depois disso pode levar alguns segundos.

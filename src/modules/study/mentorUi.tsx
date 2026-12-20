@@ -2,8 +2,9 @@
  * Peças compartilhadas pelas abas do mentor (Vagas, Entrevistas, Plano, Perfil).
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, GraduationCap, Loader2, MessageSquareText, X } from 'lucide-react';
+import { Check, GraduationCap, Loader2, MessageSquareText, Mic, Square, X } from 'lucide-react';
 import { useStudy } from './StudyAccess';
+import { useDictation } from './useDictation';
 import { ShownLevelNote } from './LevelPanel';
 import { StudyApiError, studyApi, type Coverage, type DrillResult, type MentorCard } from './studyApi';
 
@@ -169,20 +170,29 @@ export const CoverageSummary: React.FC<{ coverage: Coverage[]; newCards: number;
 };
 
 /** Escrevo a resposta como falaria e o mentor corrige como entrevistador. */
-export const DrillBox: React.FC<{ question: string; jobId: string | null; sawOutline: boolean }> = ({ question, jobId, sawOutline }) => {
+export const DrillBox: React.FC<{
+  question: string;
+  jobId: string | null;
+  sawOutline: boolean;
+  /** Pergunta da defesa do projeto: a correção usa os fatos dela. */
+  defenseId?: string;
+  targetSeconds?: number;
+}> = ({ question, jobId, sawOutline, defenseId, targetSeconds = 90 }) => {
   const { bump } = useStudy();
   const toMessage = useStudyErrors();
   const [answer, setAnswer] = useState('');
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<DrillResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const speech = useDictation((text) => setAnswer((a) => (a ? `${a.trimEnd()} ${text}` : text)));
   const id = useRef(`drill-${Math.random().toString(36).slice(2, 8)}`).current;
 
   const submit = async () => {
+    speech.stop();
     setBusy(true);
     setError(null);
     try {
-      const graded = await studyApi.drill({ question, answer, jobId, count: !sawOutline });
+      const graded = await studyApi.drill({ question, answer, jobId, count: !sawOutline, defenseId, spokenSeconds: speech.seconds || undefined });
       setResult(graded);
       if (graded.counted) bump();
     } catch (err) {
@@ -196,7 +206,7 @@ export const DrillBox: React.FC<{ question: string; jobId: string | null; sawOut
     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-3">
       <label htmlFor={id} className="flex items-center gap-1.5 text-xs font-medium text-slate-700">
         <MessageSquareText className="h-3.5 w-3.5" aria-hidden="true" />
-        Treinar: escreva como você responderia em voz alta
+        Treinar: {speech.supported ? 'fale ou escreva' : 'escreva'} como você responderia na entrevista
       </label>
       <textarea id={id} value={answer} onChange={(e) => setAnswer(e.target.value)} rows={5} className={inputClass} />
       <div className="flex flex-wrap items-center gap-2">
@@ -204,8 +214,24 @@ export const DrillBox: React.FC<{ question: string; jobId: string | null; sawOut
           {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
           {busy ? 'Corrigindo…' : result ? 'Corrigir de novo' : 'Corrigir minha resposta'}
         </button>
-        {error && <span className="text-xs text-rose-700">{error}</span>}
+        {speech.supported && (
+          <button type="button" disabled={busy} onClick={speech.listening ? speech.stop : speech.start} className={secondaryButton}>
+            {speech.listening ? <Square className="h-4 w-4 text-rose-600" /> : <Mic className="h-4 w-4" />}
+            {speech.listening ? 'Parar' : 'Falar a resposta'}
+          </button>
+        )}
+        {(speech.listening || speech.seconds > 0) && (
+          <span className={`text-xs tabular-nums ${speech.seconds > targetSeconds ? 'font-semibold text-rose-700' : 'text-slate-600'}`}>
+            {speech.seconds} s de {targetSeconds} s{speech.seconds > targetSeconds ? ' · passou do tempo' : ''}
+          </span>
+        )}
+        {(error ?? speech.error) && <span className="text-xs text-rose-700">{error ?? speech.error}</span>}
       </div>
+      {speech.supported && (
+        <p className="text-[11px] text-slate-500">
+          O ditado é do navegador: no Chrome, o áudio é transcrito pelo Google. Não guardo a gravação.
+        </p>
+      )}
       {result && (
         <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-3" aria-live="polite">
           <div className="flex items-center gap-3">

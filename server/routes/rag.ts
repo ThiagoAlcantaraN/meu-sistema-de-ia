@@ -27,7 +27,6 @@
  */
 import express, { Router, type Request, type Response } from 'express';
 import { ACCESS_PROFILES } from '../../src/shared/rbac/accessControl';
-import { SAMPLE_DOCUMENTS } from '../../src/modules/rag/data/sampleDocuments';
 import type { AccessProfile } from '../../src/shared/types/domain';
 import { cohereConfigured } from '../ai/cohere';
 import { claudeClient } from '../ai/claudeClient';
@@ -36,7 +35,7 @@ import { fromVector, pool } from '../db/pool';
 import { rateLimit } from '../http/rateLimit';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
-import { ingestDocument, reindexDocument, type IngestInput } from '../rag/ingest';
+import { ingestDocument, ingestSamples, reindexDocument, type IngestInput } from '../rag/ingest';
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
 import { cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
@@ -49,7 +48,8 @@ import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery, type Que
 
 export const ragRouter = Router();
 
-const MAX_DOCUMENT_BYTES = 200_000;
+/** Texto de um documento: 1 MB dá mais de 300 páginas e uns US$ 0,04 de embeddings. */
+const MAX_DOCUMENT_BYTES = 1_000_000;
 const MAX_UPLOADED_DOCUMENTS = 40;
 const SOURCE_TYPES = ['md', 'txt', 'csv', 'json', 'pdf'] as const;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -158,7 +158,7 @@ function parseIngestBody(req: Request): IngestInput | string {
   const body = req.body ?? {};
   const rawContent = typeof body.rawContent === 'string' ? body.rawContent : '';
   if (!rawContent.trim()) return 'O documento está vazio.';
-  if (Buffer.byteLength(rawContent) > MAX_DOCUMENT_BYTES) return 'O documento passa de 200 KB.';
+  if (Buffer.byteLength(rawContent) > MAX_DOCUMENT_BYTES) return 'O documento passa de 1 MB de texto.';
   const sourceType = SOURCE_TYPES.includes(body.sourceType) ? body.sourceType : 'txt';
   const title = typeof body.title === 'string' && body.title.trim() ? body.title.trim().slice(0, 160) : 'Documento';
   const fileName =
@@ -184,7 +184,7 @@ ragRouter.post(
     try {
       const result = await extractPdfText(req.body);
       if (Buffer.byteLength(result.text) > MAX_DOCUMENT_BYTES) {
-        return res.status(413).json({ error: 'O texto deste PDF passa de 200 KB. Envie um PDF menor.' });
+        return res.status(413).json({ error: 'O texto deste PDF passa de 1 MB. Envie um PDF menor.' });
       }
       res.json(result);
     } catch (error) {
@@ -213,23 +213,7 @@ ragRouter.post('/rag/documents', writeLimit, async (req, res) => {
 ragRouter.post('/rag/samples', writeLimit, async (_req, res) => {
   if (!requireReady(res)) return;
   try {
-    const ids: string[] = [];
-    for (const sample of SAMPLE_DOCUMENTS) {
-      const sourceType = sample.sourceType === 'pdf-simulado' ? 'txt' : sample.sourceType;
-      const result = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
-        ingestDocument({
-        title: sample.title,
-        fileName: sample.fileName,
-        sourceType,
-        rawContent: sample.rawContent,
-        defaultProfile: 'Público Interno',
-        chunkSize: 650,
-        chunkOverlap: 100,
-        isSample: true,
-        })
-      );
-      ids.push(result.id);
-    }
+    const ids = await ingestSamples();
     // Os exemplos vêm com o conjunto de avaliação deles.
     await seedSampleEvalCases();
     res.json({ ids });

@@ -16,6 +16,9 @@ interface ChunkingStageProps {
   onReindex: (params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) => void;
 }
 
+/** Quantos chunks a lista mostra por vez: um documento grande tem mais de mil. */
+const PAGE_SIZE = 50;
+
 const label = (chunk: { chunk_index: number }) => `#${String(chunk.chunk_index + 1).padStart(2, '0')}`;
 
 /** Cor de uma posição do vetor: azul para valores positivos, laranja para negativos. */
@@ -55,6 +58,8 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
   const [chunkSearch, setChunkSearch] = useState('');
   const [profileFilter, setProfileFilter] = useState<AccessProfile | 'Todos'>('Todos');
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [visible, setVisible] = useState(PAGE_SIZE);
+  useEffect(() => setVisible(PAGE_SIZE), [doc?.id, chunkSearch, profileFilter]);
 
   const [embeddingChunkId, setEmbeddingChunkId] = useState<string | null>(null);
   const [embedding, setEmbedding] = useState<ChunkEmbedding | null>(null);
@@ -353,7 +358,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
           {filteredChunks.length === 0 ? (
             <div className="p-8 text-center text-xs text-slate-500">Nenhum chunk encontrado para os filtros aplicados.</div>
           ) : (
-            filteredChunks.map((chunk) => {
+            filteredChunks.slice(0, visible).map((chunk) => {
               const isOpen = expandedId === chunk.id;
               const prefix = chunk.content.slice(0, chunk.overlap_chars);
               const core = chunk.content.slice(chunk.overlap_chars);
@@ -416,6 +421,15 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
                 </article>
               );
             })
+          )}
+          {filteredChunks.length > visible && (
+            <button
+              type="button"
+              onClick={() => setVisible((n) => n + PAGE_SIZE)}
+              className="w-full p-3 text-xs font-medium text-blue-700 hover:bg-slate-50"
+            >
+              Mostrar mais (vendo {visible} de {filteredChunks.length})
+            </button>
           )}
         </div>
       </section>

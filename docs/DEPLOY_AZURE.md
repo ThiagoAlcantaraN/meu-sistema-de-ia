@@ -3,10 +3,10 @@
 ## Visão geral
 
 ```
-push/PR na main ──► GitHub Actions: build ─────────► deploy (só main) ──► Azure App Service (Linux, Node 24 LTS)
-                     npm ci · tsc · vite build         login OIDC            npm start → node server.js
-                     esbuild server/ → server.js       zip deploy            /api/* + front-end (dist/)
-                     pacote com deps de produção       smoke test /api/health
+push/PR na main ──► build ─── npm ci · tsc · vite build · esbuild ──┐
+                ├─► test ──── testes com Postgres + pgvector ───────┼─► deploy (só main) ──► Azure App Service
+                └─► changes ► evals (só se o RAG mudou) ────────────┘   login OIDC            (Linux, Node 24 LTS)
+                                                                        zip deploy · smoke test /api/health
 ```
 
 - **Workflow:** [`.github/workflows/azure-webapp.yml`](../.github/workflows/azure-webapp.yml)
@@ -20,6 +20,7 @@ push/PR na main ──► GitHub Actions: build ─────────► d
 | --- | --- | --- |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | GitHub → Settings → Secrets | Identificadores do login OIDC (não são senhas). |
 | `AZURE_WEBAPP_NAME` | GitHub → Settings → Variables | Enquanto não existir, o job de deploy é pulado (só o build roda). |
+| `COHERE_API_KEY`, `ANTHROPIC_API_KEY` | GitHub → Settings → Secrets | Usadas só pelo job de evals. Sem elas, os evals são pulados com um aviso e o resto segue. |
 | `VITE_CLARITY_PROJECT_ID`, `VITE_APPINSIGHTS_CONNECTION_STRING` | GitHub → Settings → Variables | Telemetria do front-end. Entram no build, por isso não funcionam nas App Settings. Opcionais. |
 | `DATABASE_URL` | **App Service → Configuração (App Settings)** | Postgres com pgvector (`meu_sistema_ia`). Nunca no GitHub nem no código. |
 | `COHERE_API_KEY` | **App Service → Configuração (App Settings)** | Embeddings e reranking da pipeline de RAG. |
@@ -53,9 +54,16 @@ az webapp config appsettings set -g rg-meu-sistema-de-ia -n <APP_NAME> --setting
 
 ## Rodando o pipeline
 
-- **Automático:** todo push na `main` gera o build e faz o deploy. Pull requests só geram o build.
+- **Automático:** todo push na `main` gera o build e faz o deploy. Pull requests não publicam.
 - **Manual:** `gh workflow run "CI/CD Azure App Service" --ref main`
 - O último passo chama `/api/health` e falha se a aplicação não responder.
+
+## Testes e evals no CI
+
+- **`test`** roda em todo push e pull request, com um container `pgvector/pgvector`. Não usa chave nem chama API paga.
+- **`changes`** compara com a última execução aprovada da `main` e diz se algo do RAG mudou ([`scripts/ci-rag-changed.sh`](../scripts/ci-rag-changed.sh)).
+- **`evals`** só roda nesse caso, ou quando o pipeline é disparado à mão. Indexa os documentos de exemplo num banco vazio, faz as perguntas com os modelos de verdade e compara com [`evals/thresholds.json`](../evals/thresholds.json). Custa cerca de US$ 0,15.
+- **`deploy`** só sai com build e testes aprovados, e com os evals aprovados ou dispensados.
 
 ## Custos
 

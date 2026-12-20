@@ -29,28 +29,67 @@ export function normalizeToMarkdown(
 
   // Para txt, pdf-simulado ou md: garante um H1 inicial se ainda não existir
   const hasHeading = /^#\s+/m.test(trimmed);
-  if (hasHeading) {
+  if (hasHeading && sourceType !== 'pdf') {
     return trimmed;
   }
 
-  // Estrutura parágrafos simples de texto bruto em seções legíveis
-  const lines = trimmed.split(/\r?\n/);
-  const normalizedLines: string[] = [`# ${title}`, ''];
-  for (const line of lines) {
-    const clean = line.trim();
-    if (!clean) {
-      normalizedLines.push('');
+  return [`# ${title}`, '', ...promoteHeadings(trimmed.split(/\r?\n/).map((l) => l.trim()))]
+    .join('\n')
+    .replace(/\n{3,}/g, '\n\n');
+}
+
+type HeadingKind = { level: 2 | 3; kind: string; bare?: boolean };
+
+const isUpperCase = (line: string) => /[A-ZÀ-Ý]{4}/.test(line) && line === line.toUpperCase();
+
+/** Reconhece uma linha que parece título em texto puro: normas, contratos e manuais. */
+function headingOf(line: string): HeadingKind | null {
+  // Título é curto e não termina como frase; "1. Abra o app." é item de lista.
+  if (line.length >= 90 || /[.,;:]$/.test(line)) return null;
+  // CAPÍTULO II · TÍTULO I · ANEXO A (e, um nível abaixo, SEÇÃO III)
+  const division = line.match(/^(T[ÍI]TULO|CAP[ÍI]TULO|ANEXO|PARTE|LIVRO|SUBSE[ÇC][ÃA]O|SE[ÇC][ÃA]O)\s+([IVXLCDM]+|\d+|[A-Z]|[ÚU]NIC[OA])\b(.*)$/i);
+  if (division) return { level: /^(SUB)?SE/i.test(division[1]) ? 3 : 2, kind: division[1].toLowerCase(), bare: !division[3].trim() };
+  // 3. Prazos · 3.2 Prazos de resposta
+  const numbered = line.match(/^(\d{1,2}(?:\.\d{1,2})*)\.?\s+[A-ZÀ-Ý]/);
+  if (numbered) {
+    const depth = numbered[1].split('.').length;
+    return { level: depth === 1 ? 2 : 3, kind: `numerado-${depth}` };
+  }
+  // DISPOSIÇÕES GERAIS
+  if (isUpperCase(line) && line.split(' ').length <= 8) return { level: 2, kind: 'maiúsculas' };
+  return null;
+}
+
+/**
+ * Marca os títulos com ## e ###. Duas linhas seguidas do mesmo tipo são uma lista
+ * ou uma tabela, não títulos: viram texto, porque um título sem corpo não vai
+ * para nenhum chunk e o conteúdo se perderia.
+ */
+function promoteHeadings(lines: string[]): string[] {
+  const filled = lines.map((line, i) => ({ line, i })).filter(({ line }) => line);
+  const kinds = filled.map(({ line }) => headingOf(line));
+  const out = [...lines];
+  for (let n = 0; n < filled.length; n++) {
+    const kind = kinds[n];
+    if (!kind) continue;
+    const { line, i } = filled[n];
+    const next = filled[n + 1];
+    // "CAPÍTULO II" costuma trazer o nome na linha de baixo: os dois formam um título só.
+    if (kind.bare && next && (kinds[n + 1]?.kind === 'maiúsculas' || (!kinds[n + 1] && next.line.length < 60 && !/[.,;:]$/.test(next.line)))) {
+      out[i] = `${'#'.repeat(kind.level)} ${line} · ${next.line}`;
+      out[next.i] = '';
+      n++;
       continue;
     }
-    // Promove linhas curtas em caixa alta ou numeradas como subtítulos
-    if (/^(\d+\.)\s+[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(clean) && clean.length < 90) {
-      normalizedLines.push(`## ${clean}`);
-    } else {
-      normalizedLines.push(clean);
-    }
+    if (kind.kind === kinds[n + 1]?.kind || kind.kind === kinds[n - 1]?.kind || !next) continue;
+    out[i] = `${'#'.repeat(kind.level)} ${line}`;
   }
-  return normalizedLines.join('\n').replace(/\n{3,}/g, '\n\n');
+  return out;
 }
+
+/** Títulos que a conversão de CSV e JSON cria: agrupam, mas não dizem nada sobre o conteúdo. */
+const ROWS_HEADING = 'Registros Detalhados por Linha';
+const JSON_HEADING = 'Estrutura JSON Normalizada';
 
 function convertCsvToMarkdown(csvText: string, title: string): string {
   const rows = csvText
@@ -82,7 +121,7 @@ function convertCsvToMarkdown(csvText: string, title: string): string {
   }
 
   // Também gera blocos semânticos por linha para melhorar precisão do chunking e RBAC por linha
-  mdLines.push('', '## Registros Detalhados por Linha');
+  mdLines.push('', `## ${ROWS_HEADING}`);
   for (const cols of bodyRows) {
     const perfilIdx = headers.findIndex((h) => /perfil|rbac|acesso/i.test(h));
     const perfil = perfilIdx >= 0 ? normalizeProfileTag(cols[perfilIdx]) : null;
@@ -104,7 +143,7 @@ function convertCsvToMarkdown(csvText: string, title: string): string {
 function convertJsonToMarkdown(jsonText: string, title: string): string {
   try {
     const parsed = JSON.parse(jsonText);
-    const lines: string[] = [`# ${title}`, '', '## Estrutura JSON Normalizada', ''];
+    const lines: string[] = [`# ${title}`, '', `## ${JSON_HEADING}`, ''];
 
     const renderValue = (val: unknown, depth = 0): void => {
       if (Array.isArray(val)) {
@@ -173,6 +212,7 @@ export function splitMarkdownIntoSections(
   const sections: MarkdownSection[] = [];
 
   let currentHeading = 'Introdução';
+  let parentHeading = '';
   let currentProfile: AccessProfile = defaultProfile;
   let buffer: string[] = [];
 
@@ -209,7 +249,11 @@ export function splitMarkdownIntoSections(
       if (buffer.some((b) => b.trim().length > 0)) {
         flush();
       }
-      currentHeading = headingMatch[2].trim();
+      const heading = headingMatch[2].trim();
+      const level = headingMatch[1].length;
+      if (level <= 2) parentHeading = level === 2 && heading !== ROWS_HEADING && heading !== JSON_HEADING ? heading : '';
+      // A subseção leva o nome da seção: "Seção I" sozinha não diz de que capítulo é.
+      currentHeading = level === 3 && parentHeading ? `${parentHeading} › ${heading}` : heading;
       buffer.push(line);
       continue;
     }

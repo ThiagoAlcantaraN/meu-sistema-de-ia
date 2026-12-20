@@ -36,6 +36,9 @@ O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`
 - Enviar um arquivo com um nome que já existe cria a próxima versão (`rag.documents.version`): ela entra na consulta e as anteriores saem, mas continuam no banco.
 - Sem documento marcado, `POST /api/rag/ask` responde que não há documentos para consultar, sem chamar a Cohere nem o Claude.
 
+- **Limites:** texto de até 1 MB e PDF de até 15 MB. PDF escaneado é recusado, porque não há OCR.
+- **Documento longo:** no PDF, cabeçalho e rodapé repetidos, número de página e linhas de sumário saem, e as linhas quebradas pela margem voltam a ser um parágrafo (`server/rag/pdf.ts`). Capítulos, seções e anexos viram o título de cada chunk. Um regulamento de teste de 84 páginas virou 421 chunks em cerca de 7 segundos.
+
 ## Onde ver cada etapa no banco
 
 Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mesmo dado direto no Postgres:
@@ -97,6 +100,21 @@ Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`ser
 | Entrada | Dados pessoais (CPF, cartão, e-mail) | Mascara antes da busca, do modelo e do log |
 | Recuperação | Nota mínima do rerank (0,10) | O agente diz que não encontrou |
 | Saída | Citações `[Fonte N]` existentes | A resposta não é entregue |
-| Saída | Fidelidade: um segundo Claude confere cada afirmação contra os trechos | A resposta não é entregue |
+| Saída | Fidelidade: um segundo Claude (Haiku) recebe a pergunta, a resposta e os trechos e confere cada afirmação. A escolha do modelo está medida em `scripts/calibrate-verifier.ts` | A resposta não é entregue |
 
 Os Evals podem medir a fidelidade (opção "Medir também a fidelidade das respostas") e gravam a impressão digital do prompt de resposta, para mostrar quando ele mudou entre duas rodadas.
+
+## Testes e evals
+
+São duas perguntas diferentes:
+
+- **Teste: o código faz o que eu mandei?** Regras, SQL, acesso, cache e o caminho do grafo, com Postgres de verdade e modelos simulados. Dá sempre o mesmo resultado (`npm test`).
+- **Eval: a resposta é boa?** Modelos de verdade, perguntas com evidência conhecida e limites de qualidade em vez de igualdade (`npm run evals`).
+
+No CI, um único vazamento de acesso reprova. Para conferir que o gate funciona, desliguei o filtro de acesso numa cópia do código: dois vazamentos, deploy barrado.
+
+## Limites conhecidos
+
+- **Pergunta que compara dois assuntos:** os 4 trechos podem vir todos de um lado só. A resposta diz o que falta, mas não compara. O caminho é dividir a pergunta em duas buscas.
+- **Uma afirmação sem apoio barra a resposta inteira**, mesmo com o resto certo.
+- **Escala:** a busca por vetor compara todos os trechos permitidos. Serve para milhares de chunks; para milhões, a consulta precisa usar o índice HNSW.
