@@ -1048,7 +1048,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Escreveu os testes e o gate, comparou os modelos, corrigiu as falhas que apareceram (guardrails e verificador) e preparou a ingestão para documentos longos.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('tests/integration/search.test.ts', 'search.test.ts'), file('scripts/eval-gate.ts', 'eval-gate.ts'), file('evals/thresholds.json', 'thresholds.json')],
+    evidence: [commit('6210f99'), file('tests/integration/search.test.ts', 'search.test.ts'), file('scripts/eval-gate.ts', 'eval-gate.ts'), file('evals/thresholds.json', 'thresholds.json')],
     completedAt: '2026-12-19',
   },
 
