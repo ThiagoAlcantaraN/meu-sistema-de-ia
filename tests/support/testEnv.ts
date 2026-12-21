@@ -14,7 +14,8 @@ export function setTestEnv(databaseUrl: string) {
     COHERE_RERANK_MODEL: '',
     APPLICATIONINSIGHTS_CONNECTION_STRING: '',
     APPINSIGHTS_APP_ID: '',
-    STUDY_PASSWORD: '',
+    // Com senha, os testes entram como o dono quando precisam (tests/support/owner.ts).
+    STUDY_PASSWORD: 'senha-dos-testes',
   });
   installFakeApis();
 }

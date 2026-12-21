@@ -39,6 +39,20 @@ O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`
 - **Limites:** texto de até 1 MB e PDF de até 15 MB. PDF escaneado é recusado, porque não há OCR.
 - **Documento longo:** no PDF, cabeçalho e rodapé repetidos, número de página e linhas de sumário saem, e as linhas quebradas pela margem voltam a ser um parágrafo (`server/rag/pdf.ts`). Capítulos, seções e anexos viram o título de cada chunk. Um regulamento de teste de 84 páginas virou 421 chunks em cerca de 7 segundos.
 
+## Quem pode gastar
+
+O site é público, e cada análise de documento ou rodada de avaliação chama a Cohere e o Claude (`server/rag/quota.ts`):
+
+| Quem | Análises de documento e rodadas de avaliação |
+|---|---|
+| Visitante, sem login | Uma de cada, uma única vez; somando todos, até 7 por dia |
+| Dono, com login | Até 5 por dia: se a senha vazar, o gasto para aí |
+
+- A contagem fica em `rag.quota_uses`, com uma trava no banco para dois pedidos ao mesmo tempo não passarem do limite. O visitante é guardado só como HMAC do IP.
+- Pedido recusado antes da chamada paga, ou que falhou, não conta.
+- Apagar, tirar da consulta e reindexar um documento que já está no banco só com o login do dono, para ninguém desmontar o exemplo.
+- As perguntas no chat seguem com o limite por IP de `server/http/rateLimit.ts`.
+
 ## Onde ver cada etapa no banco
 
 Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mesmo dado direto no Postgres:

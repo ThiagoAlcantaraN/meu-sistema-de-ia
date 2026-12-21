@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { useQuota } from './pipeline/useQuota';
 import { Activity, ArrowLeft, ArrowRight, ClipboardCheck, FileInput, GitBranch, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
 import type { AccessProfile } from '../../../shared/types/domain';
 import {
@@ -68,6 +69,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
   const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
 
   const ready = status?.database === 'ok' && status.cohere;
+  const { quota, refresh: refreshQuota } = useQuota(Boolean(ready));
 
   const refreshDocuments = useCallback(async (selectId?: string) => {
     const list = await ragApi.listDocuments();
@@ -117,6 +119,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     } finally {
       setBusy(null);
       bumpCost();
+      refreshQuota();
     }
   };
 
@@ -242,6 +245,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onIndexSamples={handleIndexSamples}
             onRemove={handleRemove}
             onToggleActive={handleToggleActive}
+            quota={quota}
           />
         ) : stage === 'chunking' ? (
           <ChunkingStage
@@ -251,6 +255,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             status={status}
             parseFormat={parseFormat}
             onReindex={handleReindex}
+            quota={quota}
           />
         ) : stage === 'understand' ? (
           <UnderstandingStage

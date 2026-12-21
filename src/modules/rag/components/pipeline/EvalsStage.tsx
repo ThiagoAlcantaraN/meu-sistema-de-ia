@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { QuotaNote, useQuota } from './useQuota';
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, ShieldCheck, ShieldX, Trash2, XCircle } from 'lucide-react';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
@@ -342,6 +343,7 @@ interface EvalsStageProps {
  * anterior depois de subir um documento ou mudar qualquer parâmetro.
  */
 export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
+  const { quota, refresh: refreshQuota } = useQuota(ready);
   const confirm = useConfirm();
   const [runs, setRuns] = useState<EvalRun[]>([]);
   const [cases, setCases] = useState<EvalCase[]>([]);
@@ -420,6 +422,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
       setError((e as Error).message);
     } finally {
       setStarting(false);
+      refreshQuota();
     }
   };
 
@@ -521,7 +524,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
               <button
                 type="button"
                 onClick={startRun}
-                disabled={!ready || starting || !!running || cases.length === 0}
+                disabled={!ready || starting || !!running || cases.length === 0 || !quota?.evals.allowed}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
               >
                 {running || starting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
@@ -537,6 +540,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
               />
               Medir também a fidelidade das respostas (≈ 1 min a mais)
             </label>
+            <div className="mt-1">
+              <QuotaNote state={quota?.evals} />
+            </div>
           </div>
         </header>
 

@@ -1052,6 +1052,33 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-19',
   },
 
+  {
+    id: 'US-44',
+    featureId: 'FT-03.5',
+    title: 'Limite de gasto da pipeline no site público',
+    asA: 'dono do site',
+    iWant: 'deixar um documento de exemplo pronto e limitar quem pode gastar com análises e avaliações',
+    soThat: 'o site continue aberto para testar sem que testes aleatórios virem uma conta alta',
+    acceptanceCriteria: [
+      'Sem login, cada visitante faz uma única análise de documento e uma rodada de avaliação',
+      'Os visitantes, somados, fazem no máximo 7 de cada por dia (meia-noite de Brasília)',
+      'Com o login do dono, até 5 por dia: se a senha vazar, o gasto para aí',
+      'Só o dono apaga, tira da consulta ou reindexa um documento que já está no banco',
+      'A contagem fica no banco, resiste a reinício e a pedidos simultâneos; o visitante é guardado só como HMAC do IP',
+      'A tela diz quanto ainda dá para fazer, ou por que acabou',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 5,
+    split: {
+      me: 'Defini as regras: 5 por dia com o meu login, uma por visitante e 7 por dia no site, e um exemplo pronto aberto a todos.',
+      ai: 'Implementou a cota no banco com trava, fechou as ações que mexiam no exemplo, mostrou a cota na tela e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/quota.ts', 'quota.ts'), file('tests/integration/quota.test.ts', 'quota.test.ts')],
+    completedAt: '2026-12-21',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

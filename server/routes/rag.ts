@@ -7,9 +7,10 @@
  * POST   /api/rag/documents                  ingere um documento (parse → chunks → embeddings)
  * POST   /api/rag/samples                    indexa os documentos de exemplo
  * GET    /api/rag/documents/:id              documento, parse e chunks
- * POST   /api/rag/documents/:id/reindex      refaz chunks e embeddings com novos parâmetros
- * PATCH  /api/rag/documents/:id              marca ou desmarca o documento para consulta
- * DELETE /api/rag/documents/:id              remove o documento (e os chunks, em cascata)
+ * POST   /api/rag/documents/:id/reindex      refaz chunks e embeddings com novos parâmetros (só o dono)
+ * PATCH  /api/rag/documents/:id              marca ou desmarca o documento para consulta (só o dono)
+ * DELETE /api/rag/documents/:id              remove o documento e os chunks, em cascata (só o dono)
+ * GET    /api/rag/quota                      quantas análises e avaliações quem está vendo ainda pode fazer
  * GET    /api/rag/chunks/:id/embedding       vetor do chunk e os vizinhos mais próximos
  * POST   /api/rag/search                     busca híbrida + reranking
  * GET    /api/rag/graph                      o grafo do LangGraph (Mermaid)
@@ -24,6 +25,8 @@
  * GET    /api/rag/evals/runs                 rodadas de avaliação, da mais nova para a mais antiga
  * POST   /api/rag/evals/runs                 inicia uma rodada (em segundo plano)
  * GET    /api/rag/evals/runs/:id             rodada com o resultado de cada caso
+ *
+ * Análises de documento e rodadas de avaliação contam na cota de server/rag/quota.ts.
  */
 import express, { Router, type Request, type Response } from 'express';
 import { ACCESS_PROFILES } from '../../src/shared/rbac/accessControl';
@@ -44,6 +47,7 @@ import { metered, usageSummary } from '../rag/usage';
 import { MAX_PDF_BYTES, PdfError, extractPdfText } from '../rag/pdf';
 import { usdToBrl } from '../ai/exchangeRate';
 import { BASELINE_MODEL, MODEL_PRICES, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
+import { actorOf, quotaStatus, requireOwner, takeQuota } from '../rag/quota';
 import { HYBRID_SEARCH_SQL, hybridSearch, listQueries, loadStoredQuery, type QuerySource } from '../rag/search';
 
 export const ragRouter = Router();
@@ -203,17 +207,31 @@ ragRouter.post('/rag/documents', writeLimit, async (req, res) => {
     if (Number(rows[0].n) >= MAX_UPLOADED_DOCUMENTS) {
       return res.status(409).json({ error: 'Limite de documentos enviados atingido. Remova algum para enviar outro.' });
     }
-    const result = await metered({ operation: 'ingest', source: 'pipeline' }, () => ingestDocument(input));
-    res.status(result.created ? 201 : 200).json(result);
+    const quota = await takeQuota('document', actorOf(req));
+    if (!quota.ok) return res.status(429).json({ error: quota.message });
+    try {
+      const result = await metered({ operation: 'ingest', source: 'pipeline' }, () => ingestDocument(input));
+      // Conteúdo repetido não gera embedding: não conta.
+      if (!result.created) await quota.release();
+      res.status(result.created ? 201 : 200).json(result);
+    } catch (error) {
+      await quota.release();
+      throw error;
+    }
   } catch (error) {
     fail(res, error, 'POST /api/rag/documents');
   }
 });
 
-ragRouter.post('/rag/samples', writeLimit, async (_req, res) => {
+ragRouter.post('/rag/samples', writeLimit, async (req, res) => {
   if (!requireReady(res)) return;
   try {
-    const ids = await ingestSamples();
+    const quota = await takeQuota('document', actorOf(req));
+    if (!quota.ok) return res.status(429).json({ error: quota.message });
+    const ids = await ingestSamples().catch(async (error) => {
+      await quota.release();
+      throw error;
+    });
     // Os exemplos vêm com o conjunto de avaliação deles.
     await seedSampleEvalCases();
     res.json({ ids });
@@ -222,10 +240,12 @@ ragRouter.post('/rag/samples', writeLimit, async (_req, res) => {
   }
 });
 
-ragRouter.post('/rag/documents/:id/reindex', writeLimit, async (req, res) => {
+ragRouter.post('/rag/documents/:id/reindex', writeLimit, requireOwner, async (req, res) => {
   if (!requireReady(res)) return;
   if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
   try {
+    const quota = await takeQuota('document', actorOf(req));
+    if (!quota.ok) return res.status(429).json({ error: quota.message });
     const found = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
       reindexDocument(req.params.id, {
         chunkSize: clamp(req.body?.chunkSize, 300, 1200, 650),
@@ -233,14 +253,17 @@ ragRouter.post('/rag/documents/:id/reindex', writeLimit, async (req, res) => {
         defaultProfile: isProfile(req.body?.defaultProfile) ? req.body.defaultProfile : 'Público Interno',
       })
     );
-    if (!found) return res.status(404).json({ error: 'Documento não encontrado.' });
+    if (!found) {
+      await quota.release();
+      return res.status(404).json({ error: 'Documento não encontrado.' });
+    }
     res.json({ id: req.params.id });
   } catch (error) {
     fail(res, error, 'POST /api/rag/documents/:id/reindex');
   }
 });
 
-ragRouter.patch('/rag/documents/:id', searchLimit, async (req, res) => {
+ragRouter.patch('/rag/documents/:id', searchLimit, requireOwner, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
   if (typeof req.body?.active !== 'boolean') return res.status(400).json({ error: 'Informe active: true ou false.' });
@@ -256,7 +279,7 @@ ragRouter.patch('/rag/documents/:id', searchLimit, async (req, res) => {
   }
 });
 
-ragRouter.delete('/rag/documents/:id', writeLimit, async (req, res) => {
+ragRouter.delete('/rag/documents/:id', writeLimit, requireOwner, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
   try {
@@ -364,6 +387,17 @@ ragRouter.get('/rag/costs', async (req, res) => {
 
 const evalLimit = rateLimit({ windowMs: 60 * 60_000, max: 6 });
 
+/** Quanto quem está vendo ainda pode gastar (server/rag/quota.ts). */
+ragRouter.get('/rag/quota', async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  try {
+    const actor = actorOf(req);
+    res.json({ owner: actor.owner, ...(await quotaStatus(actor)) });
+  } catch (error) {
+    fail(res, error, 'GET /api/rag/quota');
+  }
+});
+
 ragRouter.get('/rag/evals/cases', async (_req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   try {
@@ -425,11 +459,19 @@ ragRouter.post('/rag/evals/runs', evalLimit, async (req, res) => {
     if (req.body?.measureAnswers === true && !claudeClient) {
       return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada: não dá para medir a fidelidade.' });
     }
+    const quota = await takeQuota('evals', actorOf(req));
+    if (!quota.ok) return res.status(429).json({ error: quota.message });
     const result = await startEvalRun(
       typeof req.body?.label === 'string' ? req.body.label : null,
       req.body?.measureAnswers === true
-    );
-    if ('error' in result) return res.status(409).json(result);
+    ).catch(async (error) => {
+      await quota.release();
+      throw error;
+    });
+    if ('error' in result) {
+      await quota.release();
+      return res.status(409).json(result);
+    }
     res.status(202).json(result);
   } catch (error) {
     fail(res, error, 'POST /api/rag/evals/runs');

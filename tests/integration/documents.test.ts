@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../../server/app';
 import { fake, json } from '../support/fakeApis';
 import { makePdf } from '../support/makePdf';
+import { asOwner } from '../support/owner';
 
 const app = createApp();
-const upload = (body: Record<string, unknown>) => request(app).post('/api/rag/documents').send(body);
+// Este arquivo envia vários documentos: entra como o dono. A cota dos visitantes está em quota.test.ts.
+const upload = (body: Record<string, unknown>) => asOwner(request(app).post('/api/rag/documents')).send(body);
 const documents = async () => (await request(app).get('/api/rag/documents')).body.documents as { id: string; file_name: string }[];
 
 describe('envio de um PDF', () => {
@@ -58,7 +60,7 @@ describe('o que é recusado', () => {
 describe('remover um documento', () => {
   it('some da lista e da busca', async () => {
     const created = await upload({ title: 'Temporário', fileName: 'temp.txt', rawContent: 'O código do cofre é azul.' });
-    expect((await request(app).delete(`/api/rag/documents/${created.body.id}`)).status).toBe(204);
+    expect((await asOwner(request(app).delete(`/api/rag/documents/${created.body.id}`))).status).toBe(204);
     expect((await documents()).some((d) => d.file_name === 'temp.txt')).toBe(false);
     const { body } = await request(app).post('/api/rag/search').send({ query: 'código do cofre', accessProfile: 'Público Interno' });
     expect(JSON.stringify(body.hits)).not.toContain('cofre');
@@ -67,8 +69,8 @@ describe('remover um documento', () => {
 
 describe('avaliação (evals)', () => {
   it('mede a busca com os exemplos e não acha vazamento', async () => {
-    await request(app).post('/api/rag/samples').expect(200);
-    const started = await request(app).post('/api/rag/evals/runs').send({ label: 'teste', measureAnswers: true });
+    await asOwner(request(app).post('/api/rag/samples')).expect(200);
+    const started = await asOwner(request(app).post('/api/rag/evals/runs')).send({ label: 'teste', measureAnswers: true });
     expect(started.status).toBeLessThan(300);
 
     let run: { status: string; metrics: { access: { leaks: number }; relevantCases: number; answers: { faithfulness: number } } };

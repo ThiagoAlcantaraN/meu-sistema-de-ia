@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
-import { ragApi, type ChunkEmbedding, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
+import { ragApi, type ChunkEmbedding, type Quota, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
 import type { ParseFormat } from '../../engine/documentParser';
 import { FirstCutWalkthrough } from './FirstCutWalkthrough';
 import { StageSection } from './StageSection';
@@ -14,6 +14,8 @@ interface ChunkingStageProps {
   status: RagStatus | null;
   parseFormat: ParseFormat;
   onReindex: (params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) => void;
+  /** Reindexar muda o documento para todos: só o dono, dentro da cota dele. */
+  quota: Quota | null;
 }
 
 /** Quantos chunks a lista mostra por vez: um documento grande tem mais de mil. */
@@ -39,7 +41,7 @@ const NEIGHBOURS_SQL = `SELECT n.chunk_index, 1 - (n.embedding <=> c.embedding) 
  * Etapa 2 da pipeline: os chunks gravados em rag.chunks, o overlap entre eles
  * e o embedding de cada um (gerado pela Cohere e guardado numa coluna vector).
  */
-export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detail, status, parseFormat, onReindex }) => {
+export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detail, status, parseFormat, onReindex, quota }) => {
   const doc = detail?.document ?? null;
   const chunks = useMemo(() => detail?.chunks ?? [], [detail]);
 
@@ -217,7 +219,8 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
             <button
               type="button"
               onClick={() => onReindex({ chunkSize, chunkOverlap, defaultProfile })}
-              disabled={!ready || busy}
+              disabled={!ready || busy || !quota?.owner || !quota.document.allowed}
+              title={quota?.owner ? quota.document.message : 'Só com o login do dono do site'}
               className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 font-medium text-white hover:bg-blue-800 disabled:opacity-40"
             >
               <RefreshCw className="h-3.5 w-3.5" />

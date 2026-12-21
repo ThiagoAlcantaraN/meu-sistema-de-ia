@@ -4,7 +4,8 @@ import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
 import type { AccessProfile } from '../../../../shared/types/domain';
-import { ragApi, type DocumentDetail, type DocumentSummary, type SourceType, type StoredChunk, type UploadPayload } from '../../api/ragApi';
+import { QuotaNote } from './useQuota';
+import { ragApi, type Quota, type DocumentDetail, type DocumentSummary, type SourceType, type StoredChunk, type UploadPayload } from '../../api/ragApi';
 import { stripRbacCommentsForDisplay } from '../../engine/chunkingEngine';
 import type { ParseFormat } from '../../engine/documentParser';
 
@@ -25,6 +26,8 @@ interface IngestStageProps {
   onIndexSamples: () => void;
   onRemove: (id: string) => void;
   onToggleActive: (id: string, active: boolean) => void;
+  /** Quanto quem está vendo ainda pode analisar; sem login, não mexe no que já está no banco. */
+  quota: Quota | null;
 }
 
 /** Por que escolher cada formato de saída do parse. */
@@ -108,6 +111,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   onIndexSamples,
   onRemove,
   onToggleActive,
+  quota,
 }) => {
   const confirm = useConfirm();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
@@ -126,6 +130,9 @@ export const IngestStage: React.FC<IngestStageProps> = ({
   const output = parseFormat === 'json' ? parsedJson : (doc?.parsed_markdown ?? '');
   const truncated = output.length > PREVIEW_CHARS;
   const disabled = !ready || busy || extractingPdf !== null;
+  const canAnalyze = quota?.document.allowed ?? false;
+  const isOwner = quota?.owner ?? false;
+  const ownerOnly = isOwner ? undefined : 'Só com o login do dono do site';
   const activeCount = documents.filter((d) => d.active).length;
   // Maior versão de cada nome de arquivo: as outras aparecem como "anterior".
   const latestVersion = useMemo(() => {
@@ -212,7 +219,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              disabled={disabled}
+              disabled={disabled || !canAnalyze}
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 disabled:opacity-40 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
             >
               <FileUp className="h-3.5 w-3.5" />
@@ -222,7 +229,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
               type="button"
               onClick={() => setShowPaste((prev) => !prev)}
               aria-expanded={showPaste}
-              disabled={disabled}
+              disabled={disabled || !canAnalyze}
               className="disabled:opacity-40 inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <ClipboardPaste className="h-3.5 w-3.5" />
@@ -237,6 +244,10 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             />
           </div>
         </header>
+
+        <div className="mt-2">
+          <QuotaNote state={quota?.document} />
+        </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
           <label htmlFor="upload-profile" className="text-slate-600">
@@ -347,7 +358,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
               <button
                 type="button"
                 onClick={onIndexSamples}
-                disabled={disabled}
+                disabled={disabled || !canAnalyze}
                 className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900 disabled:opacity-40"
               >
                 <Sparkles className="h-3.5 w-3.5" />
@@ -400,7 +411,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                               <input
                                 type="checkbox"
                                 checked={d.active}
-                                disabled={disabled}
+                                disabled={disabled || !isOwner}
+                                title={ownerOnly}
                                 onChange={(e) => onToggleActive(d.id, e.target.checked)}
                                 aria-label={`Usar ${d.title} v${d.version} na consulta`}
                                 className="h-3.5 w-3.5 accent-blue-600"
@@ -451,9 +463,9 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                                 });
                                 if (ok) onRemove(d.id);
                               }}
-                              disabled={disabled}
+                              disabled={disabled || !isOwner}
                               aria-label={`Excluir ${d.title} v${d.version}`}
-                              title="Excluir do banco"
+                              title={ownerOnly ?? 'Excluir do banco'}
                               className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
                             >
                               <Trash2 className="h-3.5 w-3.5" />

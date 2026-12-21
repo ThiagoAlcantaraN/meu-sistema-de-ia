@@ -3,6 +3,7 @@
  * Tudo o que a tela mostra vem do banco (Postgres + pgvector) e da Cohere.
  */
 import type { AccessProfile } from '../../../shared/types/domain';
+import { studyToken } from '../../study/studyApi';
 
 export interface RagStatus {
   database: 'ok' | 'not-configured' | 'error';
@@ -261,10 +262,11 @@ export interface UploadPayload {
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(`/api/rag${path}`, {
-    ...init,
-    headers: init?.headers ?? (init?.body ? { 'Content-Type': 'application/json' } : undefined),
-  });
+  const headers = new Headers(init?.headers ?? (init?.body ? { 'Content-Type': 'application/json' } : undefined));
+  // Com o login do dono, o servidor libera a cota dele e as ações sobre os documentos.
+  const token = studyToken.get();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`/api/rag${path}`, { ...init, headers });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `O servidor respondeu ${res.status}.`);
@@ -431,7 +433,21 @@ export interface AskResult {
   timingsMs: { embedding: number; hybridSql: number; rerank: number; answer: number; verification: number; total: number };
 }
 
+/** Quanto quem está vendo ainda pode gastar (server/rag/quota.ts). */
+export interface QuotaState {
+  allowed: boolean;
+  left: number;
+  message: string;
+}
+
+export interface Quota {
+  owner: boolean;
+  document: QuotaState;
+  evals: QuotaState;
+}
+
 export const ragApi = {
+  quota: () => request<Quota>('/quota'),
   status: () => request<RagStatus>('/status'),
   listDocuments: () => request<{ documents: DocumentSummary[] }>('/documents').then((r) => r.documents),
   getDocument: (id: string) => request<{ document: DocumentDetail; chunks: StoredChunk[] }>(`/documents/${id}`),
