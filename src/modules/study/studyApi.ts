@@ -200,6 +200,8 @@ export const studyApi = {
     studyRequest<RateResult>('/rate', { method: 'POST', body: { sessionId, cardId, rating } }),
   stats: () => studyRequest<StudyStats>('/stats'),
   level: () => studyRequest<LevelReport>('/level'),
+  currentPlacement: () =>
+    studyRequest<{ id: string; question: PlacementQuestion | null; openCount: number } | null>('/placement/current'),
   startPlacement: () => studyRequest<{ id: string; question: PlacementQuestion }>('/placement', { method: 'POST', body: {} }),
   answerPlacement: (body: { id: string; index: number; choice: number | null; open: string; ms: number; thinkMs: number | null }) =>
     studyRequest<{ question: PlacementQuestion | null }>('/placement/answer', { method: 'POST', body }),

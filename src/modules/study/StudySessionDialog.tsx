@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowRight, Check, ExternalLink, Lightbulb, Loader2, MessageSquarePlus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
+import { DictateButton, appendDictated } from './DictateButton';
 import { LevelChange, ShownLevelNote } from './LevelPanel';
 import { StudyModal } from './StudyModal';
 import { RetryRound, retryItemsFrom } from './RetryRound';
@@ -338,8 +339,16 @@ export const StudySessionDialog: React.FC<{
               thinkMs.current ??= performance.now() - shownAt.current;
               setOpenText(e.target.value);
             }}
-            placeholder="Responda como numa entrevista, em 2 a 4 frases."
+            placeholder="Responda como numa entrevista, em 2 a 4 frases. Escreva ou dite."
             className="w-full rounded-xl border-2 border-slate-200 px-4 py-3 text-sm text-slate-900 focus:border-emerald-500 focus:outline-none disabled:bg-slate-50"
+          />
+          <DictateButton
+            key={cardIndex}
+            disabled={phase === 'grading'}
+            onText={(dictated) => {
+              thinkMs.current ??= performance.now() - shownAt.current;
+              setOpenText((current) => appendDictated(current, dictated));
+            }}
           />
           {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
           <ContinueButton

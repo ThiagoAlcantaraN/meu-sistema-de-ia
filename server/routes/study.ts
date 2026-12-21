@@ -10,8 +10,9 @@
  * GET  /api/study/level     meu nível de senioridade, geral e por área (server/study/levels.ts)
  *
  * Teste de nivelamento (server/study/placement.ts):
- * POST /api/study/placement          começa e devolve a primeira pergunta
- * POST /api/study/placement/answer   { id, index, choice | open, ms?, thinkMs? } → a próxima pergunta
+ * GET  /api/study/placement/current  o teste que ficou pela metade, para continuar (ou null)
+ * POST /api/study/placement          começa e devolve a primeira pergunta (o aberto fica para trás)
+ * POST /api/study/placement/answer   { id, index, choice | open, ms?, thinkMs? } → a próxima pergunta; choice nulo = não sei
  * POST /api/study/placement/finish   { id } → correção e nível; pode vir antes do fim
  *
  * Mentor (server/study/mentor.ts):
@@ -43,7 +44,7 @@ import {
 } from '../study/mentor';
 import { listDefense } from '../study/defense';
 import { cleanMs, levelReport } from '../study/levels';
-import { answerPlacement, finishPlacement, startPlacement } from '../study/placement';
+import { answerPlacement, currentPlacement, finishPlacement, startPlacement } from '../study/placement';
 
 export const studyRouter = Router();
 
@@ -124,6 +125,16 @@ studyRouter.get('/study/level', requireStudy, async (_req, res) => {
 
 // ── Teste de nivelamento ────────────────────────────────────────────────────
 
+const PLACEMENT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+studyRouter.get('/study/placement/current', requireStudy, async (_req, res) => {
+  try {
+    res.json(await currentPlacement());
+  } catch (error) {
+    fail(res, error, 'GET /api/study/placement/current');
+  }
+});
+
 studyRouter.post('/study/placement', requireStudy, mentorLimit, async (_req, res) => {
   try {
     res.json(await startPlacement());
@@ -134,7 +145,7 @@ studyRouter.post('/study/placement', requireStudy, mentorLimit, async (_req, res
 
 studyRouter.post('/study/placement/answer', requireStudy, sessionLimit, async (req, res) => {
   const { id, index, choice, open, ms, thinkMs } = req.body ?? {};
-  if (typeof id !== 'string' || !Number.isInteger(index)) return res.status(400).json({ error: 'Teste inválido.' });
+  if (typeof id !== 'string' || !PLACEMENT_ID.test(id) || !Number.isInteger(index)) return res.status(400).json({ error: 'Teste inválido.' });
   try {
     const answer = { choice: Number.isInteger(choice) ? choice : null, open: text(open, 4_000), ms: cleanMs(ms), thinkMs: cleanMs(thinkMs) };
     res.json(await answerPlacement(id, index, answer));
@@ -144,7 +155,7 @@ studyRouter.post('/study/placement/answer', requireStudy, sessionLimit, async (r
 });
 
 studyRouter.post('/study/placement/finish', requireStudy, sessionLimit, async (req, res) => {
-  if (typeof req.body?.id !== 'string') return res.status(400).json({ error: 'Teste inválido.' });
+  if (typeof req.body?.id !== 'string' || !PLACEMENT_ID.test(req.body.id)) return res.status(400).json({ error: 'Teste inválido.' });
   try {
     res.json(await finishPlacement(req.body.id));
   } catch (error) {

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** O pedaço da Web Speech API que uso; ela não está nos tipos do TypeScript. */
 interface Recognition {
@@ -31,6 +31,8 @@ export function useDictation(onText: (text: string) => void) {
   const [listening, setListening] = useState(false);
   const [seconds, setSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
+  /** O trecho que ainda está sendo reconhecido, para a pessoa ver que está funcionando. */
+  const [interim, setInterim] = useState('');
   const recognition = useRef<Recognition | null>(null);
   const active = useRef(false);
   const handler = useRef(onText);
@@ -50,22 +52,28 @@ export function useDictation(onText: (text: string) => void) {
     []
   );
 
-  const stop = () => {
+  const stop = useCallback(() => {
     active.current = false;
     recognition.current?.stop();
     setListening(false);
-  };
+    setInterim('');
+  }, []);
 
   const start = () => {
     if (!RecognitionClass) return;
     const r = new RecognitionClass();
     r.lang = 'pt-BR';
     r.continuous = true;
-    r.interimResults = false;
+    r.interimResults = true;
     r.onresult = (event) => {
+      let pending = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
-        if (event.results[i].isFinal) handler.current(event.results[i][0].transcript.trim());
+        const text = event.results[i][0].transcript.trim();
+        if (event.results[i].isFinal) {
+          if (text) handler.current(text);
+        } else pending += `${text} `;
       }
+      setInterim(pending.trim());
     };
     r.onerror = ({ error: code }) => {
       // Uma pausa na fala não é erro: o reconhecimento recomeça em onend.
@@ -84,5 +92,5 @@ export function useDictation(onText: (text: string) => void) {
     r.start();
   };
 
-  return { supported: Boolean(RecognitionClass), listening, seconds, error, start, stop };
+  return { supported: Boolean(RecognitionClass), listening, seconds, error, interim, start, stop };
 }

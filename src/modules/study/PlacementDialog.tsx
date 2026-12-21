@@ -1,12 +1,19 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, Loader2, X } from 'lucide-react';
+import { ArrowRight, Check, HelpCircle, Loader2, RotateCcw, X } from 'lucide-react';
+import { DictateButton, appendDictated } from './DictateButton';
 import { useConfirm } from '../../shared/components/ConfirmDialog';
 import { LevelSummary, ShownLevelNote } from './LevelPanel';
 import { StudyModal } from './StudyModal';
 import { SubTitle, inputClass, primaryButton, secondaryButton } from './mentorUi';
 import { StudyApiError, studyApi, type PlacementQuestion, type PlacementResult } from './studyApi';
 
-type Phase = 'intro' | 'loading' | 'question' | 'finishing' | 'result';
+type Phase = 'checking' | 'resume' | 'intro' | 'loading' | 'question' | 'finishing' | 'result';
+
+/** O que está sendo escrito fica no navegador até ser enviado: um F5 não apaga. */
+const draftKey = (id: string, index: number) => `placement-draft:${id}:${index}`;
+const clearDrafts = () => {
+  for (const key of Object.keys(localStorage)) if (key.startsWith('placement-draft:')) localStorage.removeItem(key);
+};
 
 /**
  * Teste de nivelamento: uma pergunta rápida e uma aberta por área técnica, mais
@@ -18,7 +25,8 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
   onExpired,
 }) => {
   const confirm = useConfirm();
-  const [phase, setPhase] = useState<Phase>('intro');
+  const [phase, setPhase] = useState<Phase>('checking');
+  const [pending, setPending] = useState<{ id: string; question: PlacementQuestion | null; openCount: number } | null>(null);
   const [id, setId] = useState<string | null>(null);
   const [question, setQuestion] = useState<PlacementQuestion | null>(null);
   const [selected, setSelected] = useState<number | null>(null);
@@ -39,6 +47,26 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
     [onExpired]
   );
 
+  // Um teste que ficou pela metade (F5, queda, deploy) volta de onde parou.
+  useEffect(() => {
+    studyApi
+      .currentPlacement()
+      .then((found) => {
+        setPending(found);
+        setPhase(found ? 'resume' : 'intro');
+      })
+      .catch((err) => {
+        fail(err);
+        setPhase('intro');
+      });
+  }, [fail]);
+
+  useEffect(() => {
+    if (!id || !question || phase !== 'question' || question.kind !== 'open') return;
+    if (text) localStorage.setItem(draftKey(id, question.index), text);
+    else localStorage.removeItem(draftKey(id, question.index));
+  }, [id, question, phase, text]);
+
   // Cada pergunta nova zera o relógio e leva o foco para a resposta.
   useEffect(() => {
     if (phase !== 'question') return;
@@ -47,11 +75,19 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
     bodyRef.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }, [phase, question]);
 
-  const show = (next: PlacementQuestion) => {
+  const show = (placementId: string, next: PlacementQuestion) => {
     setQuestion(next);
     setSelected(null);
-    setText('');
+    setText(localStorage.getItem(draftKey(placementId, next.index)) ?? '');
     setPhase('question');
+  };
+
+  const resume = async () => {
+    if (!pending) return;
+    setId(pending.id);
+    setOpenCount(pending.openCount);
+    if (pending.question) show(pending.id, pending.question);
+    else await finish(pending.id);
   };
 
   const start = async () => {
@@ -59,8 +95,10 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
     setError(null);
     try {
       const started = await studyApi.startPlacement();
+      clearDrafts();
       setId(started.id);
-      show(started.question);
+      setOpenCount(0);
+      show(started.id, started.question);
     } catch (err) {
       fail(err);
       setPhase('intro');
@@ -72,6 +110,7 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
     setError(null);
     try {
       setResult(await studyApi.finishPlacement(placementId));
+      clearDrafts();
       setPhase('result');
       onFinished();
     } catch (err) {
@@ -79,7 +118,7 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
     }
   };
 
-  const answer = async () => {
+  const answer = async (choice: number | null = selected) => {
     if (!id || !question || sending) return;
     setSending(true);
     setError(null);
@@ -88,13 +127,16 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
       const { question: next } = await studyApi.answerPlacement({
         id,
         index: question.index,
-        choice: selected,
+        choice: question.kind === 'choice' ? choice : null,
         open: text,
         ms: now - shownAt.current,
         thinkMs: firstKeyAt.current === null ? null : firstKeyAt.current - shownAt.current,
       });
-      if (question.kind === 'open') setOpenCount((n) => n + 1);
-      if (next) show(next);
+      if (question.kind === 'open') {
+        setOpenCount((n) => n + 1);
+        localStorage.removeItem(draftKey(id, question.index));
+      }
+      if (next) show(id, next);
       else await finish(id);
     } catch (err) {
       fail(err);
@@ -108,10 +150,8 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
       phase === 'question' &&
       !(await confirm({
         title: 'Sair do teste?',
-        message: openCount
-          ? 'As respostas deste teste não contam se você sair. Para aproveitar o que já respondeu, use "Terminar agora e ver o nível".'
-          : 'O teste recomeça do zero na próxima vez.',
-        confirmLabel: 'Sair',
+        message: 'O que você já respondeu fica salvo. Ao abrir o teste de novo, você continua desta pergunta.',
+        confirmLabel: 'Sair e continuar depois',
         cancelLabel: 'Continuar o teste',
       }))
     ) {
@@ -128,7 +168,7 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
       labelId="placement-title"
       onClose={() => void requestClose()}
       header={
-        phase !== 'intro' && phase !== 'loading' ? (
+        phase !== 'intro' && phase !== 'loading' && phase !== 'checking' && phase !== 'resume' ? (
           <div className="px-5 pt-3">
             <div
               className="h-2 overflow-hidden rounded-full bg-slate-100"
@@ -145,13 +185,54 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
       }
     >
       <div ref={bodyRef}>
+        {phase === 'checking' && (
+          <div className="flex justify-center py-12 text-slate-500">
+            <Loader2 className="h-6 w-6 animate-spin" aria-label="Procurando um teste em andamento" />
+          </div>
+        )}
+
+        {phase === 'resume' && pending && (
+          <div className="space-y-4 py-2">
+            <h3 className="text-xl font-semibold text-slate-900">Você tem um teste pela metade</h3>
+            <p className="text-sm text-slate-700">
+              {pending.question
+                ? `Parou na pergunta ${pending.question.index + 1} de ${pending.question.total}. O que já respondeu está salvo.`
+                : 'Todas as perguntas foram respondidas. Falta só ver a correção.'}
+            </p>
+            {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
+            <div className="flex flex-wrap gap-2">
+              <button type="button" data-autofocus onClick={() => void resume()} className={primaryButton}>
+                {pending.question ? 'Continuar de onde parei' : 'Ver o nível'} <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: 'Começar um teste novo?',
+                      message: 'O teste pela metade é descartado: as respostas dele não contam para o nível.',
+                      confirmLabel: 'Começar do zero',
+                      cancelLabel: 'Voltar',
+                    })
+                  )
+                    void start();
+                }}
+                className={secondaryButton}
+              >
+                <RotateCcw className="h-4 w-4" /> Começar do zero
+              </button>
+            </div>
+          </div>
+        )}
+
         {phase === 'intro' && (
           <div className="space-y-4 py-2">
             <h3 className="text-xl font-semibold text-slate-900">De onde você parte?</h3>
             <div className="space-y-2 text-sm text-slate-700">
               <p>São 13 perguntas: uma rápida e uma aberta em cada uma das 6 áreas técnicas, e uma de experiência no fim.</p>
               <p>Responda como numa entrevista, em 2 a 5 frases. Diga o porquê da sua escolha e o que pode dar errado: é isso que separa os níveis.</p>
-              <p>Se não souber, diga que não sabe. A correção aparece só no fim, e você pode terminar antes.</p>
+              <p>Se não souber, use "Não sei": chutar esconde o que falta estudar. Dá para ditar as respostas pelo microfone.</p>
+              <p>Cada resposta fica salva na hora: se a página fechar, você continua de onde parou. A correção aparece só no fim, e você pode terminar antes.</p>
             </div>
             {error && <p className="text-xs font-medium text-rose-700">{error}</p>}
             <button type="button" data-autofocus onClick={() => void start()} className={primaryButton}>
@@ -222,8 +303,16 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
                     firstKeyAt.current ??= performance.now();
                     setText(e.target.value);
                   }}
-                  placeholder="O que você faria, por que, e o que pode dar errado."
+                  placeholder="O que você faria, por que, e o que pode dar errado. Escreva ou dite."
                   className={inputClass}
+                />
+                <DictateButton
+                  key={question.index}
+                  disabled={sending}
+                  onText={(dictated) => {
+                    firstKeyAt.current ??= performance.now();
+                    setText((current) => appendDictated(current, dictated));
+                  }}
                 />
               </>
             )}
@@ -237,6 +326,12 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
               ) : (
                 <span />
               )}
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              {question.kind === 'choice' && (
+                <button type="button" disabled={sending} onClick={() => void answer(null)} className={`${secondaryButton} justify-center`}>
+                  <HelpCircle className="h-4 w-4" /> Não sei
+                </button>
+              )}
               <button
                 type="button"
                 disabled={sending || (question.kind === 'choice' && selected === null)}
@@ -246,6 +341,7 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
                 {sending && <Loader2 className="h-4 w-4 animate-spin" />}
                 {question.kind === 'open' && !text.trim() ? 'Não sei' : 'Responder'}
               </button>
+              </div>
             </div>
           </div>
         )}
