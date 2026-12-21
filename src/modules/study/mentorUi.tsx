@@ -75,11 +75,20 @@ export const Panel: React.FC<{ title: string; subtitle?: string; actions?: React
   </section>
 );
 
-export const Loading: React.FC<{ label?: string }> = ({ label = 'Carregando…' }) => (
-  <div className="flex items-center gap-2 text-sm text-slate-500">
-    <Loader2 className="h-4 w-4 animate-spin" /> {label}
-  </div>
-);
+/** Depois de alguns segundos, diz por que está demorando. */
+export const Loading: React.FC<{ label?: string }> = ({ label = 'Carregando…' }) => {
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setSlow(true), 5_000);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <div className="flex items-center gap-2 text-sm text-slate-500" aria-live="polite">
+      <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
+      {slow ? 'O servidor estava desligado por falta de uso e está ligando. Leva cerca de um minuto; a tela carrega sozinha.' : label}
+    </div>
+  );
+};
 
 export const SubTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-500">{children}</h3>

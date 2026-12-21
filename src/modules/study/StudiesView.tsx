@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { BarChart3, Brain, Briefcase, CalendarClock, Compass, Flame, GraduationCap, Loader2, MessagesSquare, Mic, Sparkles, Target, UserRound } from 'lucide-react';
+import { BarChart3, Brain, Briefcase, CalendarClock, Compass, Flame, GraduationCap, MessagesSquare, Mic, Sparkles, Target, UserRound } from 'lucide-react';
+import { Loading } from './mentorUi';
 import { DefensePanel } from './DefensePanel';
 import { InterviewsPanel } from './InterviewsPanel';
 import { JobsPanel } from './JobsPanel';
@@ -121,9 +122,7 @@ export const StudiesView: React.FC = () => {
       {tab === 'painel' && <LevelPanel />}
       {tab === 'painel' && error && <p className="text-sm text-rose-700">{error}</p>}
       {tab === 'painel' && !stats && !error && (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Loader2 className="h-4 w-4 animate-spin" /> Carregando…
-        </div>
+        <Loading />
       )}
 
       {tab === 'painel' && stats && (

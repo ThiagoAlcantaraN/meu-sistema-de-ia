@@ -173,8 +173,34 @@ export class StudyApiError extends Error {
   }
 }
 
-/** Chamada com o login da área privada; a tela Observabilidade também usa. */
+/** O plano gratuito do Azure desliga o servidor sem uso, e ligar de novo leva perto de um minuto. */
+const ATTEMPT_MS = 30_000;
+const GIVE_UP_MS = 120_000;
+const RETRY_PAUSE_MS = 2_000;
+
+/** O servidor ainda não respondeu de verdade: sem conexão, demora ou página de erro do Azure. */
+class ServerAsleepError extends Error {}
+
+/**
+ * Chamada com o login da área privada; a tela Observabilidade também usa.
+ * Leitura (GET) tem tempo máximo e tenta de novo até o servidor acordar. Envio
+ * não se repete sozinho: poderia gravar ou cobrar duas vezes.
+ */
 export async function studyRequest<T>(path: string, init?: { method?: string; body?: unknown }): Promise<T> {
+  if (init?.method && init.method !== 'GET') return attempt<T>(path, init);
+  const startedAt = Date.now();
+  for (;;) {
+    try {
+      return await attempt<T>(path, init, AbortSignal.timeout(ATTEMPT_MS));
+    } catch (error) {
+      if (error instanceof StudyApiError) throw error;
+      if (Date.now() - startedAt > GIVE_UP_MS) throw new Error('O servidor não respondeu em 2 minutos. Recarregue a página para tentar de novo.');
+      await new Promise((resolve) => setTimeout(resolve, RETRY_PAUSE_MS));
+    }
+  }
+}
+
+async function attempt<T>(path: string, init?: { method?: string; body?: unknown }, signal?: AbortSignal): Promise<T> {
   const token = studyToken.get();
   const res = await fetch(`/api/study${path}`, {
     method: init?.method ?? 'GET',
@@ -183,8 +209,13 @@ export async function studyRequest<T>(path: string, init?: { method?: string; bo
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: init?.body !== undefined ? JSON.stringify(init.body) : undefined,
+    signal,
   });
-  const data = await res.json().catch(() => ({}));
+  // A API só responde JSON: HTML é a página de erro do Azure ou a versão antiga saindo do ar.
+  if (!res.headers.get('content-type')?.includes('application/json')) {
+    throw new ServerAsleepError('O servidor está iniciando. Tente de novo em um minuto.');
+  }
+  const data = await res.json();
   if (!res.ok) throw new StudyApiError(data.error || `O servidor respondeu ${res.status}.`, res.status);
   return data as T;
 }
