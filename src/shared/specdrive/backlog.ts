@@ -1075,7 +1075,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou a cota no banco com trava, fechou as ações que mexiam no exemplo, mostrou a cota na tela e escreveu os testes.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/quota.ts', 'quota.ts'), file('tests/integration/quota.test.ts', 'quota.test.ts')],
+    evidence: [commit('68ce977'), file('server/rag/quota.ts', 'quota.ts'), file('tests/integration/quota.test.ts', 'quota.test.ts')],
     completedAt: '2026-12-21',
   },
 
