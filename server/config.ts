@@ -4,9 +4,11 @@
  */
 import 'dotenv/config';
 
+const isProduction = process.env.NODE_ENV === 'production';
+
 export const config = {
   port: Number(process.env.PORT) || 3000,
-  isProduction: process.env.NODE_ENV === 'production',
+  isProduction,
   anthropicApiKey: process.env.ANTHROPIC_API_KEY?.trim() || '',
   claudeModel: 'claude-opus-5-5',
   cohereApiKey: process.env.COHERE_API_KEY?.trim() || '',
@@ -21,4 +23,9 @@ export const config = {
   appInsightsConnectionString: process.env.APPLICATIONINSIGHTS_CONNECTION_STRING?.trim() || '',
   // Senha da área de estudo: só no ambiente, nunca no código.
   studyPassword: process.env.STUDY_PASSWORD ?? '',
+  // Quem é o dono da senha acima. Vai assinado no token; vazio, o token sai como sempre saiu.
+  studyAccountId: process.env.STUDY_ACCOUNT_ID?.trim() || '',
+  // Laboratório de Filas e Cache: só com LAB_ENABLED=true e nunca em produção (npm run lab).
+  labEnabled: process.env.LAB_ENABLED === 'true' && !isProduction,
+  labAllowedAccount: process.env.LAB_ALLOWED_ACCOUNT?.trim() || '',
 } as const;

@@ -16,6 +16,13 @@ export function setTestEnv(databaseUrl: string) {
     APPINSIGHTS_APP_ID: '',
     // Com senha, os testes entram como o dono quando precisam (tests/support/owner.ts).
     STUDY_PASSWORD: 'senha-dos-testes',
+    STUDY_ACCOUNT_ID: 'conta-de-teste',
+    LAB_ENABLED: 'true',
+    LAB_ALLOWED_ACCOUNT: 'conta-de-teste',
+    // Laboratório em ritmo de teste: milissegundos no lugar de segundos.
+    LAB_LLM_MIN_MS: '2',
+    LAB_LLM_MAX_MS: '6',
+    LAB_RETRY_BASE_MS: '5',
   });
   installFakeApis();
 }
