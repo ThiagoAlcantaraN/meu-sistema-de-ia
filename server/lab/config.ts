@@ -22,6 +22,15 @@ export const labConfig = {
   /** 5% das perguntas falham; destas, 1 em cada 5 falha sempre e vai para a DLQ. */
   failureRate: 0.05,
   permanentShare: 0.2,
+  /** Chegada espalhada: em quanto tempo chegam todas. */
+  spreadMs: number('LAB_SPREAD_MS', 20_000, 0, 60_000),
+  /**
+   * Medido nas perguntas de teste: em 0,60 passam 54 dos 66 pares que pedem a
+   * mesma coisa. Só o limite deixaria passar milhares de pares errados; quem os
+   * barra é sameSubject.ts.
+   */
+  minSimilarity: number('LAB_MIN_SIMILARITY', 0.6, 0.5, 1),
+  ttlSeconds: number('LAB_TTL_SECONDS', 300, 1, 3600),
   /** Reenvios da mesma mensagem, para mostrar a idempotência. */
   duplicateRate: 0.02,
 } as const;

@@ -23,6 +23,7 @@ export function setTestEnv(databaseUrl: string) {
     LAB_LLM_MIN_MS: '2',
     LAB_LLM_MAX_MS: '6',
     LAB_RETRY_BASE_MS: '5',
+    LAB_SPREAD_MS: '400',
   });
   installFakeApis();
 }

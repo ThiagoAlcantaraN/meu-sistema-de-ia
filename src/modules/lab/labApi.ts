@@ -29,6 +29,8 @@ export const labApi = {
   status: () => request<LabStatus>('/status'),
   state: () => request<LabState>('/state'),
   start: (options: LabOptions) => request<{ id: string }>('/simulations', options),
+  documentChanged: (id: string) => request<{ removed: number }>(`/documents/${encodeURIComponent(id)}/changed`, {}),
+  clearCache: () => request<{ cleared: true }>('/cache/clear', {}),
   stop: () => request<{ stopped: boolean }>('/stop', {}),
 };
 

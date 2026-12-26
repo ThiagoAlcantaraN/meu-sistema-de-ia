@@ -1,8 +1,8 @@
 import React from 'react';
-import type { LabQuestionStatus, LabQuestionView, LabRun } from '../../shared/types/lab';
-import { duration, int, optionsLabel } from './format';
+import type { LabOrigin, LabQuestionStatus, LabQuestionView, LabRun } from '../../shared/types/lab';
+import { duration, int, money, optionsLabel, percent } from './format';
 
-const Tile: React.FC<{ label: string; value: string; note?: string; tone?: 'plain' | 'bad' }> = ({ label, value, note, tone = 'plain' }) => (
+export const Tile: React.FC<{ label: string; value: string; note?: string; tone?: 'plain' | 'bad' }> = ({ label, value, note, tone = 'plain' }) => (
   <div className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
     <div className="text-xs text-slate-500">{label}</div>
     <div className={`mt-0.5 text-lg font-semibold tabular-nums ${tone === 'bad' ? 'text-rose-700' : 'text-slate-900'}`}>{value}</div>
@@ -24,7 +24,7 @@ export const QueuePanel: React.FC<{ run: LabRun }> = ({ run }) => {
   const parts = {
     done: m.done,
     processing: m.processing,
-    pending: m.waiting + m.retrying,
+    pending: m.waiting + m.retrying + m.following,
     lost: useQueue ? m.dlq : m.failed,
   };
   return (
@@ -53,7 +53,10 @@ export const QueuePanel: React.FC<{ run: LabRun }> = ({ run }) => {
         <Tile
           label={useQueue ? 'Na fila' : 'Esperando vaga'}
           value={int(m.waiting + m.retrying)}
-          note={useQueue && m.retrying ? `${int(m.retrying)} para tentar de novo` : undefined}
+          note={
+            [m.retrying && `${int(m.retrying)} para tentar de novo`, m.following && `outras ${int(m.following)} esperam uma igual`].filter(Boolean).join(' · ') ||
+            undefined
+          }
         />
         <Tile label="Processando" value={int(m.processing)} />
         <Tile label="Concluídas" value={int(m.done)} />
@@ -93,7 +96,6 @@ export const QueuePanel: React.FC<{ run: LabRun }> = ({ run }) => {
 
 /** Quanto da execução ficou sem resposta: sem isto, a vazão do modo sem fila parece boa. */
 const lostShare = (run: LabRun) => (run.options.useQueue ? run.metrics.dlq : run.metrics.failed) / Math.max(1, run.metrics.received);
-const percent = (share: number) => share.toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: share < 0.1 ? 1 : 0 });
 
 export const MillionEstimate: React.FC<{ run: LabRun }> = ({ run }) => {
   const m = run.metrics;
@@ -104,12 +106,14 @@ export const MillionEstimate: React.FC<{ run: LabRun }> = ({ run }) => {
       <strong className="font-semibold">Estimativa</strong> para 1 milhão de perguntas nesta configuração: {duration(m.millionSeconds * 1000)}. É só
       1.000.000 ÷ {m.throughput.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} concluídas por segundo; nada disso foi executado.
       {lost > 0 && ` Nesta execução, ${percent(lost)} ficaram sem resposta, e o tempo não conta essas.`}
+      {run.options.useCache && ' Com cache, supõe que as perguntas se repitam na mesma proporção desta execução.'}
     </p>
   );
 };
 
 const STATUS: Record<LabQuestionStatus, { label: string; className: string }> = {
   'na-fila': { label: 'Esperando', className: 'bg-slate-100 text-slate-700' },
+  'aguardando-igual': { label: 'Esperando uma igual', className: 'bg-slate-100 text-slate-700' },
   processando: { label: 'Processando', className: 'bg-sky-100 text-sky-900' },
   'aguardando-retry': { label: 'Vai tentar de novo', className: 'bg-amber-100 text-amber-900' },
   concluida: { label: 'Concluída', className: 'bg-emerald-100 text-emerald-900' },
@@ -118,6 +122,13 @@ const STATUS: Record<LabQuestionStatus, { label: string; className: string }> = 
   timeout: { label: 'Timeout', className: 'bg-rose-100 text-rose-900' },
   recusada: { label: 'Recusada', className: 'bg-rose-100 text-rose-900' },
   parada: { label: 'Parada', className: 'bg-slate-100 text-slate-700' },
+};
+
+const ORIGIN: Record<LabOrigin, string> = {
+  LLM: 'border-violet-200 bg-violet-50 text-violet-900',
+  'cache exato': 'border-teal-200 bg-teal-50 text-teal-900',
+  'cache semântico': 'border-sky-200 bg-sky-50 text-sky-900',
+  reaproveitada: 'border-amber-200 bg-amber-50 text-amber-900',
 };
 
 export const QuestionList: React.FC<{ questions: LabQuestionView[]; empty: string }> = ({ questions, empty }) => {
@@ -129,14 +140,20 @@ export const QuestionList: React.FC<{ questions: LabQuestionView[]; empty: strin
           <div className="min-w-0">
             <p className="text-sm text-slate-900">{q.text}</p>
             <p className={`text-xs ${q.answer ? 'text-slate-600' : 'text-rose-700'}`}>{q.answer ?? q.error}</p>
+            {q.source && (
+              <p className="text-xs text-slate-500">
+                Resposta de “{q.source.question}”, similaridade {q.source.similarity.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+            )}
             <p className="font-mono text-[11px] text-slate-500">
               {q.id}
               {q.attempts > 1 && ` · ${q.attempts} tentativas`}
               {q.ms !== null && ` · ${duration(q.ms)}`}
             </p>
           </div>
-          <div className="flex shrink-0 gap-1.5">
-            {q.origin && <span className="rounded border border-violet-200 bg-violet-50 px-1.5 py-0.5 text-[11px] font-medium text-violet-900">{q.origin}</span>}
+          <div className="flex shrink-0 flex-wrap gap-1.5">
+            {q.personal && <span className="rounded border border-slate-300 px-1.5 py-0.5 text-[11px] font-medium text-slate-700">dado pessoal</span>}
+            {q.origin && <span className={`rounded border px-1.5 py-0.5 text-[11px] font-medium ${ORIGIN[q.origin]}`}>{q.origin}</span>}
             <span className={`rounded px-1.5 py-0.5 text-[11px] font-medium ${STATUS[q.status].className}`}>{STATUS[q.status].label}</span>
           </div>
         </li>
@@ -146,13 +163,18 @@ export const QuestionList: React.FC<{ questions: LabQuestionView[]; empty: strin
 };
 
 /** As últimas execuções lado a lado: cada coluna é uma. */
-export const RunComparison: React.FC<{ runs: LabRun[] }> = ({ runs }) => {
-  if (!runs.length) return <p className="text-sm text-slate-500">Rode com e sem fila para comparar. As execuções aparecem aqui quando terminam.</p>;
+export const RunComparison: React.FC<{ runs: LabRun[]; price: number }> = ({ runs, price }) => {
+  if (!runs.length) return <p className="text-sm text-slate-500">Rode com e sem fila, e com e sem cache, para comparar. As execuções aparecem aqui quando terminam.</p>;
   const rows: { label: string; value: (r: LabRun) => string }[] = [
     { label: 'Fila', value: (r) => (r.options.useQueue ? 'Com fila' : 'Sem fila') },
+    { label: 'Cache', value: (r) => (!r.options.useCache ? 'Sem cache' : r.cachedAtStart ? `Com ${int(r.cachedAtStart)} prontas` : 'Começou vazio') },
+    { label: 'Chegada', value: (r) => (r.options.spread ? 'Espalhada' : 'Todas juntas') },
     { label: 'Workers', value: (r) => String(r.options.workers) },
     { label: 'Concluídas', value: (r) => `${int(r.metrics.done)} de ${int(r.options.size)}` },
     { label: 'Sem resposta', value: (r) => int(r.options.useQueue ? r.metrics.dlq : r.metrics.failed) },
+    { label: 'Chamadas à LLM', value: (r) => int(r.metrics.llmCalls) },
+    { label: 'Chamadas evitadas', value: (r) => int(r.metrics.llmAvoided) },
+    { label: 'Economia estimada', value: (r) => money(r.metrics.llmAvoided * price) },
     { label: 'Requisição aberta', value: (r) => duration(r.metrics.avgRequestMs) },
     { label: 'Tempo médio', value: (r) => duration(r.metrics.avgMs) },
     { label: 'Tempo total', value: (r) => duration(r.metrics.totalMs) },

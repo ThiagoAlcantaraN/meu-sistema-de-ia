@@ -1,6 +1,7 @@
 /**
  * A massa de teste: uma faculdade fictícia. Cerca de 60% das perguntas se
- * repetem ou dizem a mesma coisa com outras palavras; 40% são únicas.
+ * repetem ou dizem a mesma coisa com outras palavras; 40% são únicas. Entre as
+ * repetidas, algumas trazem dado pessoal (inventado), que não pode ir para o cache.
  *
  * A mesma quantidade gera sempre as mesmas perguntas, com os mesmos atrasos e
  * as mesmas falhas: só assim dá para comparar uma execução com a outra.
@@ -50,6 +51,24 @@ export const TOPICS: Topic[] = [
   { documentId: 'estagio', answer: 'As atividades complementares somam 120 horas.', phrasings: ['Quantas horas de atividades complementares preciso fazer?', 'Qual a carga horária das atividades complementares?', 'Quanto tempo de atividade complementar é exigido?'] },
 ];
 
+/** Repetem de propósito: nem assim uma pode aproveitar a resposta da outra. */
+export const PERSONAL_QUESTIONS: Pick<LabQuestion, 'text' | 'documentId' | 'answer'>[] = [
+  { text: 'Qual a situação da matrícula do CPF 000.000.001-91?', documentId: 'secretaria', answer: 'A matrícula desse CPF está ativa.' },
+  { text: 'Enviem meu histórico para aluno.ficticio@exemplo.com', documentId: 'secretaria', answer: 'O histórico foi enviado para o e-mail informado.' },
+  { text: 'O RA 20260001 tem mensalidade em aberto?', documentId: 'financeiro', answer: 'Esse RA não tem mensalidade em aberto.' },
+];
+
+export const DOCUMENTS: Record<string, string> = {
+  calendario: 'Calendário acadêmico',
+  financeiro: 'Manual financeiro',
+  bolsas: 'Edital de bolsas',
+  biblioteca: 'Regras da biblioteca',
+  secretaria: 'Guia da secretaria',
+  regulamento: 'Regulamento geral',
+  estagio: 'Normas de estágio',
+  disciplinas: 'Catálogo de disciplinas',
+};
+
 const SUBJECTS = [
   'Cálculo I', 'Cálculo II', 'Álgebra Linear', 'Física Geral', 'Química Orgânica', 'Biologia Celular', 'Estatística', 'Programação Web',
   'Banco de Dados', 'Redes de Computadores', 'Sistemas Operacionais', 'Engenharia de Software', 'Inteligência Artificial', 'Compiladores',
@@ -70,9 +89,11 @@ const ASPECTS: [string, (subject: string, n: number) => string][] = [
   ['Tem monitor em', (s, n) => (n % 2 ? `Sim, ${s} tem monitor.` : `Não, ${s} não tem monitor.`)],
 ];
 
-const UNIQUE = ASPECTS.flatMap(([start, answer], a) =>
+export const UNIQUE = ASPECTS.flatMap(([start, answer], a) =>
   SUBJECTS.map((subject, s) => ({ text: `${start} ${subject}?`, documentId: 'disciplinas', answer: answer(subject, a * SUBJECTS.length + s) }))
 );
+
+const PERSONAL_SHARE = 0.02;
 
 /** Gerador pseudoaleatório com semente (mulberry32): a mesma semente dá a mesma sequência. */
 export function seededRandom(seed: number) {
@@ -98,6 +119,7 @@ export function buildQuestions(size: number): LabQuestion[] {
   const random = seededRandom(size);
   const uniqueCount = Math.min(UNIQUE.length, Math.round(size * 0.4));
   const picked: Pick<LabQuestion, 'text' | 'documentId' | 'answer'>[] = shuffle([...UNIQUE], random).slice(0, uniqueCount);
+  for (let i = 0; i < Math.round(size * PERSONAL_SHARE); i++) picked.push(PERSONAL_QUESTIONS[i % PERSONAL_QUESTIONS.length]);
   // Poucas perguntas usam poucos assuntos: senão, em 10, nenhuma se repetiria.
   const topics = TOPICS.slice(0, Math.max(2, Math.min(TOPICS.length, Math.round(size / 5))));
   while (picked.length < size) {

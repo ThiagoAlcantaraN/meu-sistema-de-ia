@@ -2,6 +2,10 @@ import type { LabOptions } from '../../shared/types/lab';
 
 export const int = (n: number) => Math.round(n).toLocaleString('pt-BR');
 
+export const percent = (share: number) => share.toLocaleString('pt-BR', { style: 'percent', maximumFractionDigits: share < 0.1 ? 1 : 0 });
+
+export const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 4 });
+
 export function duration(ms: number | null): string {
   if (ms === null) return '—';
   if (ms < 1) return '< 1 ms';
@@ -16,4 +20,4 @@ export function duration(ms: number | null): string {
 }
 
 export const optionsLabel = (o: LabOptions) =>
-  `${int(o.size)} perguntas · ${o.useQueue ? 'com fila' : 'sem fila'} · ${o.workers} ${o.workers === 1 ? 'worker' : 'workers'}`;
+  `${int(o.size)} perguntas · ${o.useQueue ? 'com fila' : 'sem fila'} · ${o.useCache ? 'com cache' : 'sem cache'} · ${o.workers} ${o.workers === 1 ? 'worker' : 'workers'}${o.spread ? ' · chegada espalhada' : ''}`;

@@ -4,6 +4,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { LabOptions, LabRun, LabState } from '../../src/shared/types/lab';
+import { AnswerCache } from './answerCache';
 import { labConfig } from './config';
 import { buildQuestions, seededRandom } from './dataset';
 import { MemoryQueue } from './memoryQueue';
@@ -23,25 +24,28 @@ interface Current {
   clock: number;
   status: LabRun['status'];
   totalMs: number | null;
+  cachedAtStart: number;
   service: QuestionService;
   finished: Promise<void>;
 }
 
 let current: Current | null = null;
 let history: LabRun[] = [];
+let cache = new AnswerCache();
 
 const toRun = (c: Current): LabRun => ({
   id: c.id,
   options: c.options,
   status: c.status,
   startedAt: c.startedAt,
+  cachedAtStart: c.cachedAtStart,
   metrics: c.service.metrics(c.totalMs ?? performance.now() - c.clock),
 });
 
 export async function startSimulation(options: LabOptions): Promise<{ id: string; finished: Promise<void> }> {
   if (current?.status === 'rodando') throw new BusyError('Já há uma simulação rodando. Pare a atual ou espere terminar.');
   const id = randomBytes(3).toString('hex');
-  const service = new QuestionService(id, options, new MemoryQueue<string>());
+  const service = new QuestionService(id, options, new MemoryQueue<string>(), cache);
   const run: Current = {
     id,
     options,
@@ -49,6 +53,7 @@ export async function startSimulation(options: LabOptions): Promise<{ id: string
     clock: performance.now(),
     status: 'rodando',
     totalMs: null,
+    cachedAtStart: options.useCache ? cache.state().answers : 0,
     service,
     finished: Promise.resolve(),
   };
@@ -67,8 +72,14 @@ async function drive(run: Current) {
   await service.start();
   const random = seededRandom(options.size + 1);
   const questions = buildQuestions(options.size);
-  for (let i = 0; i < questions.length && run.status === 'rodando'; i += ARRIVAL_BLOCK) {
-    for (const question of questions.slice(i, i + ARRIVAL_BLOCK)) {
+  // Espalhadas, chegam 10 por vez (1 por vez, se forem poucas).
+  const block = options.spread ? Math.min(10, questions.length / 10) : ARRIVAL_BLOCK;
+  for (let i = 0; i < questions.length && run.status === 'rodando'; i += block) {
+    if (options.spread && i > 0) {
+      await new Promise((resolve) => setTimeout(resolve, (labConfig.spreadMs * block) / questions.length));
+      if (run.status !== 'rodando') return;
+    }
+    for (const question of questions.slice(i, i + block)) {
       const accepted = service.receive(question);
       if (options.useQueue) {
         const { id } = await accepted;
@@ -105,12 +116,19 @@ export function simulationState(): LabState {
     questions: current?.service.questions(SHOWN) ?? [],
     deadLetters: current?.service.questions(20, 'dlq') ?? [],
     history,
+    cache: cache.state(),
   };
 }
+
+/** "Documento mudou": devolve quantas respostas saíram do cache. */
+export const documentChanged = (documentId: string) => cache.documentChanged(documentId);
+
+export const clearCache = () => cache.clear();
 
 /** Para os testes começarem do zero. */
 export async function resetLab() {
   await stopSimulation();
   current = null;
   history = [];
+  cache = new AnswerCache();
 }

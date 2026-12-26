@@ -20,6 +20,8 @@ const ROUTES = [
   ['get', '/api/lab/state'],
   ['post', '/api/lab/simulations'],
   ['post', '/api/lab/stop'],
+  ['post', '/api/lab/documents/calendario/changed'],
+  ['post', '/api/lab/cache/clear'],
   ['get', '/api/lab/rota-que-ainda-nao-existe'],
 ] as const;
 
@@ -72,7 +74,17 @@ describe('acesso ao laboratório', () => {
   it('recusa opções fora da lista', async () => {
     const server = await app();
     const mine = token({ exp: exp(), sub: 'conta-de-teste' });
-    for (const body of [{ size: 1_000_000, workers: 1, useQueue: true }, { size: 10, workers: 50, useQueue: true }, { size: 10, workers: 1 }]) {
+    const valid = { size: 10, workers: 1, useQueue: true, useCache: true, spread: false, minSimilarity: 0.6, ttlSeconds: 60 };
+    const invalid = [
+      { size: 1_000_000 },
+      { workers: 50 },
+      { useQueue: undefined },
+      { useCache: 'sim' },
+      { minSimilarity: 0.1 },
+      { minSimilarity: null },
+      { ttlSeconds: 0 },
+    ];
+    for (const body of invalid.map((change) => ({ ...valid, ...change }))) {
       const res = await request(server).post('/api/lab/simulations').set('Authorization', `Bearer ${mine}`).send(body);
       expect(res.status).toBe(400);
     }
