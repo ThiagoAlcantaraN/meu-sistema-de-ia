@@ -1221,7 +1221,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Implementou a tela, encontrou no mesmo documento as linhas deslocadas pela quebra de página e corrigiu a leitura.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/components/pipeline/ChunkWalkthrough.tsx', 'ChunkWalkthrough.tsx')],
+    evidence: [commit('c33878a'), file('src/modules/rag/components/pipeline/ChunkWalkthrough.tsx', 'ChunkWalkthrough.tsx')],
     completedAt: '2026-12-26',
   },
 
