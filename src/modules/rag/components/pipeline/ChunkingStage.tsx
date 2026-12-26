@@ -3,7 +3,7 @@ import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search } from 'lucide-re
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type ChunkEmbedding, type Quota, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
-import { formatSize, MAX_CHUNK_CHARS, MIN_CHUNK_CHARS, toChars, toTokens, type SizeUnit } from '../../engine/chunkSize';
+import { MAX_CHUNK_CHARS, MAX_OVERLAP_CHARS, MIN_CHUNK_CHARS, toChars, toTokens, type SizeUnit } from '../../engine/chunkSize';
 import type { ParseFormat } from '../../engine/documentParser';
 import { FirstCutWalkthrough } from './FirstCutWalkthrough';
 import { StageSection } from './StageSection';
@@ -32,6 +32,18 @@ const UNIT_NOTES: Record<SizeUnit, { title: string; text: string }> = {
     text: 'É melhor quando preciso controlar custo ou chego perto do limite do modelo. O porém é que cada modelo conta de um jeito, e aqui há dois: Cohere e Claude. Por isso uso uma estimativa de 4 caracteres por token.',
   },
 };
+
+const UnitSelect: React.FC<{ label: string; unit: SizeUnit; onChange: (unit: SizeUnit) => void }> = ({ label, unit, onChange }) => (
+  <select
+    aria-label={label}
+    value={unit}
+    onChange={(e) => onChange(e.target.value as SizeUnit)}
+    className="cursor-pointer rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+  >
+    <option value="chars">chars</option>
+    <option value="tokens">tokens</option>
+  </select>
+);
 
 const label = (chunk: { chunk_index: number }) => `#${String(chunk.chunk_index + 1).padStart(2, '0')}`;
 
@@ -155,15 +167,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
               </label>
               <span className="flex items-center gap-1.5 font-mono font-medium tabular-nums text-slate-900">
                 {unit === 'chars' ? chunkSize : `~${toTokens(chunkSize)}`}
-                <select
-                  aria-label="Medida do tamanho do chunk"
-                  value={unit}
-                  onChange={(e) => setUnit(e.target.value as SizeUnit)}
-                  className="cursor-pointer rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-                >
-                  <option value="chars">chars</option>
-                  <option value="tokens">tokens</option>
-                </select>
+                <UnitSelect label="Medida do tamanho do chunk" unit={unit} onChange={setUnit} />
               </span>
             </div>
             <input
@@ -219,18 +223,20 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
           <label htmlFor="chunk-overlap" className="font-medium text-slate-700">
             Overlap
           </label>
-          <span className="font-mono font-medium tabular-nums text-slate-900">
-            {formatSize(chunkOverlap, unit)} · {Math.round((chunkOverlap / chunkSize) * 100)}% do chunk
+          <span className="flex items-center gap-1.5 font-mono font-medium tabular-nums text-slate-900">
+            {unit === 'chars' ? chunkOverlap : `~${toTokens(chunkOverlap)}`}
+            <UnitSelect label="Medida do overlap" unit={unit} onChange={setUnit} />
+            <span>· {Math.round((chunkOverlap / chunkSize) * 100)}% do chunk</span>
           </span>
         </div>
         <input
           id="chunk-overlap"
           type="range"
           min={0}
-          max={250}
-          step={25}
-          value={chunkOverlap}
-          onChange={(e) => setChunkOverlap(Number(e.target.value))}
+          max={unit === 'chars' ? MAX_OVERLAP_CHARS : toTokens(MAX_OVERLAP_CHARS)}
+          step={unit === 'chars' ? 20 : 5}
+          value={unit === 'chars' ? chunkOverlap : toTokens(chunkOverlap)}
+          onChange={(e) => setChunkOverlap(unit === 'chars' ? Number(e.target.value) : toChars(Number(e.target.value)))}
           className="w-full cursor-pointer accent-amber-600"
         />
 

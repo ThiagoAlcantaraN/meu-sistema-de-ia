@@ -1187,6 +1187,7 @@ export const USER_STORIES: UserStory[] = [
       'Trocar a medida converte o valor, sem mudar o tamanho do chunk',
       'Cada medida mostra a explicação dela e o equivalente na outra',
       'A barra chega a 650 tokens, e o servidor aceita esse tamanho',
+      'O overlap tem o mesmo combo, e os dois mudam juntos',
     ],
     status: 'done',
     priority: 'Should',
