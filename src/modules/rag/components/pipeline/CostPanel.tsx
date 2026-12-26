@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, CircleDollarSign, ExternalLink, Info, Loader2, RotateCcw, X } from 'lucide-react';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ragApi, type CostSummary, type UsageOperation, type UsageStage } from '../../api/ragApi';
+import { totalDifference, totalMoney } from '../../engine/costFormat';
 
 /** Cores da comparação (validadas antes nos Evals): com roteamento azul, sem roteamento âmbar. */
 const WITH_COLOR = '#2563eb';
@@ -29,6 +30,7 @@ const shortMoment = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const int = (n: number) => n.toLocaleString('pt-BR');
 
+/** O detalhe de cada linha: com duas casas, quase todas virariam zero. */
 function money(value: number, currency: 'USD' | 'BRL') {
   const digits = value === 0 ? 2 : value >= 1 ? 2 : value >= 0.01 ? 4 : 6;
   return value.toLocaleString('pt-BR', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -111,14 +113,16 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
   const baselineTotal = (data?.byOperation ?? []).reduce((sum, o) => sum + o.baselineUsd, 0);
   const max = Math.max(total, baselineTotal, 1e-12);
   const saving = baselineTotal > 0 ? 1 - total / baselineTotal : 0;
+  const extraBrl = totalDifference(baselineTotal * rate, total * rate);
+  const extraUsd = totalDifference(baselineTotal, total);
 
   const Money: React.FC<{ usd: number; bold?: boolean }> = ({ usd, bold }) => (
     <>
       <td className={`${td} whitespace-nowrap text-right font-mono tabular-nums ${bold ? 'font-semibold text-slate-900' : 'text-slate-800'}`}>
-        {money(usd, 'USD')}
+        {(bold ? totalMoney : money)(usd, 'USD')}
       </td>
       <td className={`${td} whitespace-nowrap text-right font-mono tabular-nums ${bold ? 'font-semibold text-slate-900' : 'text-slate-600'}`}>
-        {money(usd * rate, 'BRL')}
+        {(bold ? totalMoney : money)(usd * rate, 'BRL')}
       </td>
     </>
   );
@@ -144,18 +148,18 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
           {data && (
             <div className="mt-2 inline-grid grid-cols-[auto_auto_auto] items-center gap-x-3 gap-y-1 text-[11px] sm:grid-cols-[auto_auto_auto_auto]">
               {[
-                { label: 'Com roteamento', usd: total, color: WITH_COLOR, note: saving > 0 ? `${Math.round(saving * 100)}% mais barato com roteamento` : '' },
-                { label: 'Sem roteamento', usd: baselineTotal, color: WITHOUT_COLOR, note: '' },
+                { label: 'Com roteamento', usd: total, color: WITH_COLOR, note: saving > 0 ? `${Math.round(saving * 100)}% mais barato com roteamento` : '', noteClass: 'text-emerald-700' },
+                { label: 'Sem roteamento', usd: baselineTotal, color: WITHOUT_COLOR, note: extraBrl > 0 ? `${totalMoney(extraBrl, 'BRL')} mais caro` : '', noteClass: 'text-amber-800' },
               ].map((row) => (
                 <React.Fragment key={row.label}>
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600">
                     <span className="h-2.5 w-2.5 rounded-sm" style={{ background: row.color }} aria-hidden="true" />
                     {row.label}
                   </span>
-                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{money(row.usd, 'USD')}</span>
-                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{money(row.usd * rate, 'BRL')}</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{totalMoney(row.usd, 'USD')}</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{totalMoney(row.usd * rate, 'BRL')}</span>
                   {row.note ? (
-                    <span className="col-span-3 whitespace-nowrap font-medium text-emerald-700 sm:col-span-1">{row.note}</span>
+                    <span className={`col-span-3 whitespace-nowrap font-medium sm:col-span-1 ${row.noteClass}`}>{row.note}</span>
                   ) : (
                     <span className="hidden sm:block" aria-hidden="true" />
                   )}
@@ -351,7 +355,7 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
                       <div className="h-2.5 rounded-full" style={{ width: `${(bar.value / max) * 100}%`, background: bar.color }} />
                     </div>
                     <span className="w-44 text-right font-mono tabular-nums text-slate-900">
-                      {money(bar.value, 'USD')} · {money(bar.value * rate, 'BRL')}
+                      {totalMoney(bar.value, 'USD')} · {totalMoney(bar.value * rate, 'BRL')}
                     </span>
                   </div>
                 ))}
@@ -360,7 +364,7 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
                 {saving > 0 ? (
                   <>
                     O roteamento custa <strong className="font-semibold text-emerald-700">{Math.round(saving * 100)}% menos</strong>
-                    : economia de {money(baselineTotal - total, 'USD')} ({money((baselineTotal - total) * rate, 'BRL')}). A
+                    : economia de {totalMoney(extraUsd, 'USD')} ({totalMoney(extraBrl, 'BRL')}). A
                     diferença cresce com a base: sem roteamento, cada pergunta paga a leitura de todos os documentos.
                   </>
                 ) : (
