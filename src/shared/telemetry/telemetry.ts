@@ -28,8 +28,8 @@ export const telemetryStatus = {
 };
 
 /** Área pessoal, protegida por senha: não é uso de visitante e não vai para a telemetria. */
-const PRIVATE_VIEWS: AppView[] = ['studies', 'observability'];
-const PRIVATE_API = '/api/study';
+const PRIVATE_VIEWS: AppView[] = ['studies', 'observability', 'lab'];
+const PRIVATE_API = ['/api/study', '/api/lab'];
 
 let started = false;
 let firstView = true;
@@ -94,7 +94,7 @@ async function startAppInsights(connectionString: string): Promise<ApplicationIn
   ai.loadAppInsights();
   ai.addTelemetryInitializer((item) => {
     const { name, target } = (item.baseData ?? {}) as { name?: string; target?: string };
-    if (`${name} ${target}`.includes(PRIVATE_API)) return false;
+    if (PRIVATE_API.some((path) => `${name} ${target}`.includes(path))) return false;
   });
   return ai;
 }

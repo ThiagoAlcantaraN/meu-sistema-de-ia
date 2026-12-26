@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Cpu,
   Database,
+  FlaskConical,
   Home,
   Layers,
   Network,
@@ -23,6 +24,8 @@ interface SidebarProps {
   chunkCount: number;
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
+  /** O servidor liberou o laboratório para esta conta. */
+  showLab: boolean;
 }
 
 const NAV_ITEMS: Array<{
@@ -86,6 +89,7 @@ const PRIVATE_NAV_ITEMS: typeof NAV_ITEMS = [
   { id: 'studies', label: 'Estudos', description: 'Score e desempenho', icon: GraduationCap },
   { id: 'observability', label: 'Observabilidade', description: 'Visitas, erros e tempos', icon: Activity },
 ];
+const LAB_NAV_ITEM: (typeof NAV_ITEMS)[number] = { id: 'lab', label: 'Filas e Cache', description: 'Laboratório de carga', icon: FlaskConical };
 
 export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
@@ -94,9 +98,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   chunkCount,
   userProfile,
   onChangeUserProfile,
+  showLab,
 }) => {
   const { unlocked } = useStudy();
-  const items = unlocked ? [...NAV_ITEMS, ...PRIVATE_NAV_ITEMS] : NAV_ITEMS;
+  const items = unlocked ? [...NAV_ITEMS, ...PRIVATE_NAV_ITEMS, ...(showLab ? [LAB_NAV_ITEM] : [])] : NAV_ITEMS;
   return (
     <aside className="w-full lg:w-[264px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-200 bg-white flex flex-col justify-between">
       <div>

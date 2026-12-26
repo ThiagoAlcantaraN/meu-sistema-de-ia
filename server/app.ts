@@ -5,6 +5,7 @@
 import express from 'express';
 import { agentChatRouter } from './routes/agentChat';
 import { healthRouter } from './routes/health';
+import { labRouter } from './routes/lab';
 import { mcpApiRouter, mcpRouter } from './routes/mcp';
 import { observabilityRouter } from './routes/observability';
 import { ragRouter } from './routes/rag';
@@ -22,6 +23,7 @@ export function createApp() {
   app.use('/api', mcpApiRouter);
   app.use('/api', studyRouter);
   app.use('/api', observabilityRouter);
+  app.use('/api', labRouter);
   // O servidor MCP fica em /mcp, fora de /api: é o endereço que outros agentes configuram.
   app.use(mcpRouter);
   return app;

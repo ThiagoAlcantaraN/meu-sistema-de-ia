@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "tsx server/index.ts",
     "dev:local": "tsx scripts/dev-local.ts",
+    "lab": "tsx scripts/lab.ts",
     "build": "vite build && npm run build:server",
     "start": "node server.js",
     "preview": "vite preview",

@@ -21,6 +21,8 @@ import { ragApi } from '../modules/rag/api/ragApi';
 import { useStudy } from '../modules/study/StudyAccess';
 import { StudyToolbar } from '../modules/study/StudyToolbar';
 import { StudiesView } from '../modules/study/StudiesView';
+import { LabView } from '../modules/lab/LabView';
+import { useLabStatus } from '../modules/lab/labApi';
 import { ObservabilityView } from '../modules/observability/ObservabilityView';
 import { trackView } from '../shared/telemetry/telemetry';
 import type {
@@ -51,9 +53,10 @@ const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
 export default function App() {
   const [activeView, setActiveView] = useState<AppView>('home');
   const { unlocked: studyUnlocked } = useStudy();
+  const labStatus = useLabStatus(studyUnlocked);
   // Ao sair da área privada estando em uma tela dela, volta para a Home.
   useEffect(() => {
-    if (!studyUnlocked && (activeView === 'studies' || activeView === 'observability')) setActiveView('home');
+    if (!studyUnlocked && (activeView === 'studies' || activeView === 'observability' || activeView === 'lab')) setActiveView('home');
   }, [studyUnlocked, activeView]);
   const [documents, setDocuments] = useState<DocumentRecord[]>(INITIAL_DOCUMENTS);
   const [activeDocumentId, setActiveDocumentId] = useState<string>(
@@ -618,6 +621,7 @@ export default function App() {
         chunkCount={activeChunks.length}
         userProfile={userProfile}
         onChangeUserProfile={setUserProfile}
+        showLab={labStatus !== null}
       />
 
       <main className="relative flex-1 min-w-0 px-6 pt-24 pb-10 lg:px-8 lg:pt-28 lg:pb-10">
@@ -693,6 +697,7 @@ export default function App() {
 
           {activeView === 'studies' && studyUnlocked && <StudiesView />}
           {activeView === 'observability' && studyUnlocked && <ObservabilityView />}
+          {activeView === 'lab' && labStatus && <LabView status={labStatus} />}
           {activeView === 'profile' && (
             <ProfileView onBackHome={() => setActiveView('home')} onNavigate={setActiveView} />
           )}

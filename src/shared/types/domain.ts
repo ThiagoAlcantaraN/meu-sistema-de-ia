@@ -15,7 +15,8 @@ export type AppView =
   | 'fine-tuning'
   | 'skills'
   | 'studies'
-  | 'observability';
+  | 'observability'
+  | 'lab';
 
 /**
  * Estado visual simples do personagem Agente de IA na tela inicial.
