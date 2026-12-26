@@ -215,7 +215,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
 
       <SetupPanel status={status} error={statusError} />
 
-      {status?.database === 'ok' && <CostPanel refreshKey={costKey} />}
+      {status?.database === 'ok' && <CostPanel refreshKey={costKey} canReset={quota?.owner ?? false} onReset={bumpCost} />}
 
       <PipelineStepper stages={STAGES} activeId={stage} onSelect={setStage} />
 

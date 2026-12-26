@@ -102,6 +102,7 @@ O bloco acima das etapas soma o custo real de cada chamada (`server/rag/usage.ts
 
 - Cohere e Anthropic informam o que cobraram em cada resposta (`meta.billed_units` e `usage`). Um medidor por operação (AsyncLocalStorage) junta essas chamadas e grava uma linha em `rag.usage_operations`.
 - Os preços de tabela ficam em `server/ai/pricing.ts`; a cotação do dólar vem da AwesomeAPI (`server/ai/exchangeRate.ts`), com cache de 10 minutos.
+- **Limpar** (só com o login do dono) zera a soma para uma leva nova de testes. Grava o momento em `rag.cost_resets` e a tela soma dali em diante; as linhas de `rag.usage_operations` e a cota do dia continuam como estavam.
 - **Sem roteamento** é uma estimativa: o Claude Opus faz tudo, sem índice nem reranker, então os documentos inteiros vão para o prompt (≈ 4 caracteres por token). Indexar não custaria nada; cada busca e cada pergunta pagam a leitura da base inteira.
 
 ## Guardrails (etapa 5)

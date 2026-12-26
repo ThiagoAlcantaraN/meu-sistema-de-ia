@@ -122,10 +122,10 @@ export async function takeQuota(kind: QuotaKind, actor: Actor, now = new Date())
   }
 }
 
-/** Mexer no que já está no banco (apagar, tirar da consulta, reindexar) só com o login do dono. */
+/** Mexer no que já está no banco (apagar, tirar da consulta, reindexar, limpar os custos) só com o login do dono. */
 export const requireOwner: RequestHandler = (req, res, next) => {
   if (!actorOf(req).owner) {
-    return res.status(403).json({ error: 'Só o dono do site altera os documentos que já estão no banco. Envie o seu para testar.' });
+    return res.status(403).json({ error: 'Só o dono do site altera o que já está no banco. Envie um documento seu para testar.' });
   }
   next();
 };

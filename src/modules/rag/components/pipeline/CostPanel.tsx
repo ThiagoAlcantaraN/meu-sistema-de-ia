@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ChevronRight, CircleDollarSign, ExternalLink, Info, Loader2, X } from 'lucide-react';
+import { ChevronDown, ChevronRight, CircleDollarSign, ExternalLink, Info, Loader2, RotateCcw, X } from 'lucide-react';
+import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ragApi, type CostSummary, type UsageOperation, type UsageStage } from '../../api/ragApi';
 
 /** Cores da comparação (validadas antes nos Evals): com roteamento azul, sem roteamento âmbar. */
@@ -24,6 +25,8 @@ const OPERATIONS: { id: UsageOperation; label: string; what: string }[] = [
   { id: 'eval', label: 'Casos dos Evals', what: 'Cada caso, como uma busca ou pergunta' },
 ];
 
+const shortMoment = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 const int = (n: number) => n.toLocaleString('pt-BR');
 
 function money(value: number, currency: 'USD' | 'BRL') {
@@ -44,9 +47,12 @@ const td = 'px-2 py-1.5';
 /**
  * Bloco de custos da pipeline: quanto cada modelo custou (com os tokens que as
  * APIs cobraram) e quanto a mesma pipeline custaria sem roteamento, com o
- * Claude Opus fazendo tudo. Atualiza a cada operação (refreshKey).
+ * Claude Opus fazendo tudo. Atualiza a cada operação (refreshKey). Só o dono
+ * (canReset) vê o botão que zera a soma para uma leva nova de testes.
  */
-export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
+export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onReset: () => void }> = ({ refreshKey, canReset, onReset }) => {
+  const confirm = useConfirm();
+  const [resetting, setResetting] = useState(false);
   const [visitStart] = useState(() => new Date().toISOString());
   const [scope, setScope] = useState<'all' | 'visit'>('all');
   const [data, setData] = useState<CostSummary | null>(null);
@@ -74,6 +80,26 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
       active = false;
     };
   }, [scope, refreshKey, visitStart]);
+
+  const reset = async () => {
+    const ok = await confirm({
+      title: 'Limpar os custos?',
+      message:
+        'A soma volta a zero para todo mundo que abre o site e passa a contar só as próximas chamadas. Os documentos, a sua cota do dia e o histórico da Observabilidade não mudam.',
+      confirmLabel: 'Limpar',
+      danger: true,
+    });
+    if (!ok) return;
+    setResetting(true);
+    try {
+      await ragApi.resetCosts();
+      onReset();
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setResetting(false);
+    }
+  };
 
   const rate = data?.exchange.rate ?? 0;
   const rows = [...(data?.byModel ?? [])].sort(
@@ -145,23 +171,35 @@ export const CostPanel: React.FC<{ refreshKey: number }> = ({ refreshKey }) => {
           )}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
-          <div className="flex rounded-md border border-slate-200 p-0.5" role="group" aria-label="Período">
-            {(
-              [
-                ['visit', 'Nesta visita'],
-                ['all', 'Desde o início'],
-              ] as const
-            ).map(([id, label]) => (
+          <div className="flex flex-wrap items-center gap-2">
+            {canReset && (
               <button
-                key={id}
                 type="button"
-                onClick={() => setScope(id)}
-                aria-pressed={scope === id}
-                className={`rounded px-2.5 py-0.5 text-[11px] ${scope === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                onClick={() => void reset()}
+                disabled={resetting}
+                className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2.5 py-1 text-[11px] text-slate-700 hover:bg-slate-100 disabled:opacity-60"
               >
-                {label}
+                {resetting ? <Loader2 className="h-3 w-3 animate-spin" /> : <RotateCcw className="h-3 w-3" aria-hidden="true" />} Limpar
               </button>
-            ))}
+            )}
+            <div className="flex rounded-md border border-slate-200 p-0.5" role="group" aria-label="Período">
+              {(
+                [
+                  ['visit', 'Nesta visita'],
+                  ['all', data?.resetAt ? `Desde ${shortMoment(data.resetAt)}` : 'Desde o início'],
+                ] as const
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setScope(id)}
+                  aria-pressed={scope === id}
+                  className={`rounded px-2.5 py-0.5 text-[11px] ${scope === id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           </div>
           {data && (
             <p className={`text-[10px] ${data.exchange.live ? 'text-slate-500' : 'text-amber-700'}`} title={data.exchange.detail}>

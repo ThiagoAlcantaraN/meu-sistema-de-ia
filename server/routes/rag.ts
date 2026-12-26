@@ -19,6 +19,7 @@
  * GET    /api/rag/metrics                    indicadores das perguntas (latência, custo, qualidade)
  * POST   /api/rag/ask                        pergunta ao agente: busca no banco + resposta do Claude
  * GET    /api/rag/costs                      custo por modelo e comparação sem roteamento
+ * POST   /api/rag/costs/reset                zera a soma a partir de agora, sem apagar o histórico (só o dono)
  * GET    /api/rag/evals/cases                casos de avaliação (golden set)
  * POST   /api/rag/evals/cases                cadastra um caso
  * DELETE /api/rag/evals/cases/:id            remove um caso (os de exemplo ficam)
@@ -43,7 +44,7 @@ import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
 import { cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
 import { askMetrics, saveFeedback } from '../rag/askMetrics';
-import { metered, usageSummary } from '../rag/usage';
+import { lastCostReset, metered, resetCosts, usageSummary } from '../rag/usage';
 import { MAX_PDF_BYTES, PdfError, extractPdfText } from '../rag/pdf';
 import { usdToBrl } from '../ai/exchangeRate';
 import { BASELINE_MODEL, MODEL_PRICES, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
@@ -368,11 +369,15 @@ ragRouter.get('/rag/queries/:id', async (req, res) => {
 
 ragRouter.get('/rag/costs', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
-  const since = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
+  const asked = typeof req.query.since === 'string' && !Number.isNaN(Date.parse(req.query.since)) ? new Date(req.query.since) : null;
   try {
+    // O que veio antes do último "Limpar" não entra em período nenhum.
+    const resetAt = await lastCostReset();
+    const since = asked && resetAt ? (asked > resetAt ? asked : resetAt) : (asked ?? resetAt);
     const [summary, cache, exchange] = await Promise.all([usageSummary(since), cacheStats(since), usdToBrl()]);
     res.json({
       ...summary,
+      resetAt,
       cache,
       exchange,
       prices: PRICE_TABLE,
@@ -382,6 +387,15 @@ ragRouter.get('/rag/costs', async (req, res) => {
     });
   } catch (error) {
     fail(res, error, 'GET /api/rag/costs');
+  }
+});
+
+ragRouter.post('/rag/costs/reset', writeLimit, requireOwner, async (_req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  try {
+    res.json({ resetAt: await resetCosts() });
+  } catch (error) {
+    fail(res, error, 'POST /api/rag/costs/reset');
   }
 });
 

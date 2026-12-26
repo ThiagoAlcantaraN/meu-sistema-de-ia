@@ -131,6 +131,8 @@ export interface CostSummary {
     baselineOutputTokens: number;
     baselineUsd: number;
   }[];
+  /** Quando os custos foram limpos pela última vez; a soma começa aí. */
+  resetAt: string | null;
   /** Cache semântico: quantas perguntas consultou, quantas respondeu e o que evitou. */
   cache: { lookups: number; hits: number; exactHits: number; savedUsd: number; hitMs: number; missMs: number; entries: number };
   exchange: { rate: number; source: string; quotedAt: string | null; live: boolean; detail?: string };
@@ -470,6 +472,7 @@ export const ragApi = {
   search: (params: { query: string; accessProfile: AccessProfile; documentId: string | null; topN: number }) =>
     post<SearchResult>('/search', params),
   costs: (since?: string) => request<CostSummary>(`/costs${since ? `?since=${encodeURIComponent(since)}` : ''}`),
+  resetCosts: () => post<{ resetAt: string }>('/costs/reset', {}),
   queries: () => request<{ queries: QuerySummary[] }>('/queries?limit=15').then((r) => r.queries),
   query: (id: string) => request<SearchResult>(`/queries/${id}`),
   ask: (params: {

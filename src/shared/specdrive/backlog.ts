@@ -1079,6 +1079,31 @@ export const USER_STORIES: UserStory[] = [
     completedAt: '2026-12-21',
   },
 
+  {
+    id: 'US-45',
+    featureId: 'FT-03.5',
+    title: 'Limpar os custos para começar testes do zero',
+    asA: 'dono do site',
+    iWant: 'zerar o bloco de custos da pipeline',
+    soThat: 'uma leva nova de testes comece sem somar o que já foi gasto antes',
+    acceptanceCriteria: [
+      'O botão "Limpar" só aparece com o login do dono, e o servidor recusa sem ele',
+      'Pede confirmação e diz o que muda e o que não muda',
+      'Depois de limpar, a tela soma só as próximas chamadas e mostra desde quando',
+      'As operações antigas continuam no banco, e a cota do dia não volta',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 2,
+    split: {
+      me: 'Pedi o botão de limpar ao ver no bloco de custos valores de testes antigos.',
+      ai: 'Propôs gravar o momento da limpeza em vez de apagar o histórico, implementou no servidor e na tela e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('tests/integration/costs.test.ts', 'costs.test.ts')],
+    completedAt: '2026-12-26',
+  },
+
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
     id: 'US-15',

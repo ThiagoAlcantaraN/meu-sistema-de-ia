@@ -144,6 +144,18 @@ async function saveOperation(
 // Resumo para a tela
 // ---------------------------------------------------------------------------
 
+/** Quando o dono limpou os custos pela última vez, ou null. */
+export async function lastCostReset(): Promise<Date | null> {
+  const { rows } = await pool!.query<{ at: Date | null }>('SELECT max(reset_at) AS at FROM rag.cost_resets');
+  return rows[0].at;
+}
+
+/** Zera a soma da tela a partir de agora. Não apaga operação nenhuma. */
+export async function resetCosts(): Promise<Date> {
+  const { rows } = await pool!.query<{ reset_at: Date }>('INSERT INTO rag.cost_resets DEFAULT VALUES RETURNING reset_at');
+  return rows[0].reset_at;
+}
+
 export async function usageSummary(since: Date | null) {
   const db = pool!;
   const byModel = await db.query(
