@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { extractPdfText } from '../../server/rag/pdf';
+import { MAX_CHUNK_CHARS, toChars, toTokens } from '../../src/modules/rag/engine/chunkSize';
 import { generateChunks, normalizeToMarkdown } from '../../src/modules/rag/engine/chunkingEngine';
 import { parseDocumentToJson } from '../../src/modules/rag/engine/documentParser';
 import { drawTable, drawText, makeDrawnPdf } from '../support/makePdf';
@@ -56,6 +57,17 @@ const markdown = (rows: number) =>
   ['## Taxas', '', '| Faixa | Taxa | Prazo |', '| --- | --- | --- |', ...Array.from({ length: rows }, (_, i) => `| Faixa ${i + 1} | ${i + 1},5% | ${i + 12} meses |`)].join('\n');
 const chunk = (text: string, type: 'md' | 'csv' = 'md') =>
   generateChunks('doc', 'Documento', text, type, '2026-01-01', { chunkSize: 400, chunkOverlap: 80, defaultAccessProfile: 'Público Interno', topK: 4 });
+
+describe('tamanho em tokens', () => {
+  it('650 tokens viram 2.600 caracteres, e o corte respeita esse tamanho', () => {
+    expect(toChars(650)).toBe(MAX_CHUNK_CHARS);
+    expect(toTokens(650)).toBe(163);
+    const text = `## Texto\n${'Uma frase de tamanho normal. '.repeat(400)}`;
+    const sizes = generateChunks('d', 'D', text, 'md', '', { chunkSize: toChars(650), chunkOverlap: 0, defaultAccessProfile: 'Público Interno', topK: 4 }).map((c) => c.sizeChars);
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(2600);
+    expect(Math.max(...sizes)).toBeGreaterThan(2400);
+  });
+});
 
 describe('tabela no chunking', () => {
   it('tabela pequena fica num chunk só, com o título', () => {

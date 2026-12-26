@@ -3,6 +3,7 @@ import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search } from 'lucide-re
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type ChunkEmbedding, type Quota, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
+import { formatSize, MAX_CHUNK_CHARS, MIN_CHUNK_CHARS, toChars, toTokens, type SizeUnit } from '../../engine/chunkSize';
 import type { ParseFormat } from '../../engine/documentParser';
 import { FirstCutWalkthrough } from './FirstCutWalkthrough';
 import { StageSection } from './StageSection';
@@ -20,6 +21,17 @@ interface ChunkingStageProps {
 
 /** Quantos chunks a lista mostra por vez: um documento grande tem mais de mil. */
 const PAGE_SIZE = 50;
+
+const UNIT_NOTES: Record<SizeUnit, { title: string; text: string }> = {
+  chars: {
+    title: 'Caracteres',
+    text: 'É simples, rápido e não depende do modelo. Serve bem quando o chunk está longe do limite, como aqui.',
+  },
+  tokens: {
+    title: 'Tokens',
+    text: 'É melhor quando preciso controlar custo ou chego perto do limite do modelo. O porém é que cada modelo conta de um jeito, e aqui há dois: Cohere e Claude. Por isso uso uma estimativa de 4 caracteres por token.',
+  },
+};
 
 const label = (chunk: { chunk_index: number }) => `#${String(chunk.chunk_index + 1).padStart(2, '0')}`;
 
@@ -46,6 +58,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
   const chunks = useMemo(() => detail?.chunks ?? [], [detail]);
 
   const [chunkSize, setChunkSize] = useState(650);
+  const [unit, setUnit] = useState<SizeUnit>('chars');
   const [chunkOverlap, setChunkOverlap] = useState(100);
   const [defaultProfile, setDefaultProfile] = useState<AccessProfile>('Público Interno');
   useEffect(() => {
@@ -140,18 +153,36 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
               <label htmlFor="chunk-size" className="font-medium text-slate-700">
                 Tamanho do chunk
               </label>
-              <span className="font-mono font-medium tabular-nums text-slate-900">{chunkSize} chars</span>
+              <span className="flex items-center gap-1.5 font-mono font-medium tabular-nums text-slate-900">
+                {unit === 'chars' ? chunkSize : `~${toTokens(chunkSize)}`}
+                <select
+                  aria-label="Medida do tamanho do chunk"
+                  value={unit}
+                  onChange={(e) => setUnit(e.target.value as SizeUnit)}
+                  className="cursor-pointer rounded-md border border-slate-300 bg-white px-1.5 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+                >
+                  <option value="chars">chars</option>
+                  <option value="tokens">tokens</option>
+                </select>
+              </span>
             </div>
             <input
               id="chunk-size"
               type="range"
-              min={300}
-              max={1200}
-              step={50}
-              value={chunkSize}
-              onChange={(e) => setChunkSize(Number(e.target.value))}
+              min={unit === 'chars' ? MIN_CHUNK_CHARS : toTokens(MIN_CHUNK_CHARS)}
+              max={unit === 'chars' ? MAX_CHUNK_CHARS : toTokens(MAX_CHUNK_CHARS)}
+              step={unit === 'chars' ? 50 : 5}
+              value={unit === 'chars' ? chunkSize : toTokens(chunkSize)}
+              onChange={(e) => setChunkSize(unit === 'chars' ? Number(e.target.value) : toChars(Number(e.target.value)))}
+              aria-describedby="chunk-unit-note"
               className="w-full cursor-pointer accent-slate-900"
             />
+            <p id="chunk-unit-note" aria-live="polite" className="mt-2 text-xs leading-relaxed text-slate-600">
+              <strong className="font-semibold text-slate-900">{UNIT_NOTES[unit].title}:</strong> {UNIT_NOTES[unit].text}{' '}
+              <span className="text-slate-500">
+                Este tamanho equivale a {unit === 'chars' ? `cerca de ${toTokens(chunkSize)} tokens` : `${chunkSize} caracteres`}.
+              </span>
+            </p>
           </div>
           <div>
             <label htmlFor="pipeline-default-profile" className="mb-1.5 block text-xs font-medium text-slate-700">
@@ -174,7 +205,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
         <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-700">
           <strong className="font-semibold text-slate-900">Tabela eu corto de outro jeito:</strong> nunca no meio de uma linha, e cada linha leva o
           nome das colunas. Se a tabela não cabe num chunk, separo em grupos de linhas inteiras. Como cada linha já se explica sozinha, não
-          uso overlap entre elas. Explico o motivo na etapa Documento, em 1.3.
+          uso overlap entre elas.
         </p>
       </StageSection>
 
@@ -189,7 +220,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
             Overlap
           </label>
           <span className="font-mono font-medium tabular-nums text-slate-900">
-            {chunkOverlap} chars · {Math.round((chunkOverlap / chunkSize) * 100)}% do chunk
+            {formatSize(chunkOverlap, unit)} · {Math.round((chunkOverlap / chunkSize) * 100)}% do chunk
           </span>
         </div>
         <input

@@ -1176,6 +1176,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('fbceecf'), file('server/rag/pdfTables.ts', 'pdfTables.ts'), file('tests/unit/tables.test.ts', 'tables.test.ts')],
     completedAt: '2026-12-26',
   },
+  {
+    id: 'US-49',
+    featureId: 'FT-03.5',
+    title: 'Escolher se o tamanho do chunk aparece em caracteres ou tokens',
+    asA: 'visitante',
+    iWant: 'trocar a medida do tamanho do chunk',
+    soThat: 'eu entenda a diferença entre as duas e quando usar cada uma',
+    acceptanceCriteria: [
+      'Trocar a medida converte o valor, sem mudar o tamanho do chunk',
+      'Cada medida mostra a explicação dela e o equivalente na outra',
+      'A barra chega a 650 tokens, e o servidor aceita esse tamanho',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 2,
+    split: {
+      me: 'Achei a medida confusa ao testar, questionei a diferença entre caracteres e tokens e desenhei o combo com a explicação de cada opção.',
+      ai: 'Explicou as medidas, implementou a conversão e ampliou o limite do tamanho.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/rag/engine/chunkSize.ts', 'chunkSize.ts')],
+    completedAt: '2026-12-26',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

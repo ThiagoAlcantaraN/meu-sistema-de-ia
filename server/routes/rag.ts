@@ -53,6 +53,7 @@ import { cacheEntries, cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
 import { askMetrics, saveFeedback } from '../rag/askMetrics';
 import { lastCostReset, metered, resetCosts, usageSummary } from '../rag/usage';
+import { MAX_CHUNK_CHARS, MIN_CHUNK_CHARS } from '../../src/modules/rag/engine/chunkSize';
 import { MAX_PDF_BYTES, PdfError, extractPdfText } from '../rag/pdf';
 import { usdToBrl } from '../ai/exchangeRate';
 import { BASELINE_MODEL, MODEL_PRICES, PRICE_TABLE, PRICES_CHECKED_AT } from '../ai/pricing';
@@ -182,7 +183,7 @@ function parseIngestBody(req: Request): IngestInput | string {
     sourceType,
     rawContent,
     defaultProfile: isProfile(body.defaultProfile) ? body.defaultProfile : 'Público Interno',
-    chunkSize: clamp(body.chunkSize, 300, 1200, 650),
+    chunkSize: clamp(body.chunkSize, MIN_CHUNK_CHARS, MAX_CHUNK_CHARS, 650),
     chunkOverlap: clamp(body.chunkOverlap, 0, 250, 100),
   };
 }
@@ -261,7 +262,7 @@ ragRouter.post('/rag/documents/:id/reindex', writeLimit, requireOwner, async (re
     const quota = await takeQuota('document', actorOf(req));
     if (!quota.ok) return res.status(429).json({ error: quota.message });
     const params = {
-      chunkSize: clamp(req.body?.chunkSize, 300, 1200, 650),
+      chunkSize: clamp(req.body?.chunkSize, MIN_CHUNK_CHARS, MAX_CHUNK_CHARS, 650),
       chunkOverlap: clamp(req.body?.chunkOverlap, 0, 250, 100),
       defaultProfile: isProfile(req.body?.defaultProfile) ? req.body.defaultProfile : ('Público Interno' as const),
     };

@@ -4,6 +4,7 @@ import type {
   DocumentSourceType,
   PipelineConfig,
 } from '../../../shared/types/domain';
+import { MAX_CHUNK_CHARS } from './chunkSize';
 import { rowSentence, splitTables, type MarkdownBlock, type MarkdownTable } from './markdownTables';
 
 /**
@@ -369,7 +370,7 @@ export function generateChunks(
   ingestedAt: string,
   config: PipelineConfig
 ): DocumentChunk[] {
-  const safeSize = Math.max(220, Math.min(2000, config.chunkSize));
+  const safeSize = Math.max(220, Math.min(MAX_CHUNK_CHARS, config.chunkSize));
   const safeOverlap = Math.max(0, Math.min(Math.floor(safeSize * 0.45), config.chunkOverlap));
 
   const sections = splitMarkdownIntoSections(markdown, config.defaultAccessProfile);
