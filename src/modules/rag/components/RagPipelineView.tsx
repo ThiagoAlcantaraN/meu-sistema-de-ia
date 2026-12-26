@@ -268,12 +268,19 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Pipeline de RAG</h1>
-        <p className="mt-1 max-w-3xl text-xs leading-relaxed text-slate-500">
-          Montei o caminho que um documento faz até virar contexto para o modelo, rodando de verdade: guardo os dados
-          num PostgreSQL com pgvector e uso a Cohere para os embeddings e o reranking. Cada etapa mostra o que
-          aconteceu nela.
-        </p>
+        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Como venho implementando RAG</h1>
+        <div className="mt-1 max-w-3xl space-y-2 text-xs leading-relaxed text-slate-600">
+          <p>
+            Com o objetivo de mostrar como já implementei RAG ao longo da minha experiência atual, criei este menu no meu
+            sistema de exemplo. Nele, mostro cada etapa do que considero ser a pipeline ideal para a aplicação de RAG em
+            sistemas, seja usando um documento ou uma base de dados.
+          </p>
+          <p>
+            Montei este sistema para ter a oportunidade de mostrar algo que não é de nenhum cliente da empresa em que
+            trabalho nem é sigiloso. Tudo aqui é exemplo e usa dados fictícios.
+          </p>
+          <p>Vamos à explicação da pipeline:</p>
+        </div>
       </div>
 
       <SetupPanel status={status} error={statusError} />
