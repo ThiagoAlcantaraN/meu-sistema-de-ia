@@ -8,7 +8,7 @@ import { createApp } from '../../server/app';
 import { pool } from '../../server/db/pool';
 import { takeQuota } from '../../server/rag/quota';
 import { asOwner } from '../support/owner';
-import { finishedJob } from '../support/queue';
+import { finishedJob, idleQueue } from '../support/queue';
 
 const app = createApp();
 let n = 0;
@@ -19,6 +19,7 @@ const upload = (headers: Record<string, string>) => request(app).post('/api/rag/
 const quotaUses = async () => Number((await pool!.query('SELECT count(*) AS n FROM rag.quota_uses')).rows[0].n);
 
 beforeEach(async () => {
+  await idleQueue(app);
   await pool!.query('TRUNCATE rag.quota_uses');
 });
 

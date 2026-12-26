@@ -12,3 +12,13 @@ export async function finishedJob(app: Express, id: string): Promise<DocumentJob
     await new Promise((resolve) => setTimeout(resolve, 15));
   }
 }
+
+/**
+ * Espera a fila esvaziar. O Postgres embutido dos testes locais atende uma conexão
+ * de cada vez e pode trocar respostas se o worker ainda estiver gravando.
+ */
+export async function idleQueue(app: Express): Promise<void> {
+  while ((await documentJobs(app)).some((j) => j.status === 'waiting' || j.status === 'processing')) {
+    await new Promise((resolve) => setTimeout(resolve, 15));
+  }
+}
