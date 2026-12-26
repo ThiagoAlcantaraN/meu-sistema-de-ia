@@ -1245,7 +1245,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Encontrou que o filtro contava a marcação, e não o que o perfil pode ver, e implementou a tabela e a permissão por seção.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/components/pipeline/StoredChunksSection.tsx', 'StoredChunksSection.tsx'), file('tests/integration/access.test.ts', 'access.test.ts')],
+    evidence: [commit('b640b4d'), file('src/modules/rag/components/pipeline/StoredChunksSection.tsx', 'StoredChunksSection.tsx'), file('tests/integration/access.test.ts', 'access.test.ts')],
     completedAt: '2026-12-26',
   },
 
