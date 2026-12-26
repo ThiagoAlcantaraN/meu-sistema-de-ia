@@ -1173,7 +1173,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Encontrou a causa na leitura do PDF, propôs a solução, implementou a remontagem e o corte por linha e escreveu os testes.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/pdfTables.ts', 'pdfTables.ts'), file('tests/unit/tables.test.ts', 'tables.test.ts')],
+    evidence: [commit('fbceecf'), file('server/rag/pdfTables.ts', 'pdfTables.ts'), file('tests/unit/tables.test.ts', 'tables.test.ts')],
     completedAt: '2026-12-26',
   },
 
