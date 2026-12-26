@@ -62,13 +62,22 @@ describe('acesso ao laboratório', () => {
     expect((await call(server, ROUTES[0], token({ exp: exp(), sub: '' }))).status).toBe(403);
   });
 
-  it('desligado por padrão, e sempre em produção', async () => {
+  it('desligado por padrão, também em produção', async () => {
     const mine = token({ exp: exp(), sub: 'conta-de-teste' });
-    const environments: Record<string, string>[] = [{ LAB_ENABLED: '' }, { LAB_ENABLED: 'true', NODE_ENV: 'production' }];
+    const environments: Record<string, string>[] = [{ LAB_ENABLED: '' }, { LAB_ENABLED: '', NODE_ENV: 'production' }];
     for (const env of environments) {
       const server = await app(env);
       for (const route of ROUTES) expect((await call(server, route, mine)).status).toBe(404);
     }
+  });
+
+  it('ligado em produção, continua só para a minha conta', async () => {
+    const server = await app({ NODE_ENV: 'production' });
+    for (const route of ROUTES) {
+      expect((await call(server, route)).status).toBe(401);
+      expect((await call(server, route, token({ exp: exp(), sub: 'outra-conta' }))).status).toBe(403);
+    }
+    expect((await call(server, ROUTES[0], token({ exp: exp(), sub: 'conta-de-teste' }))).status).toBe(200);
   });
 
   it('recusa opções fora da lista', async () => {

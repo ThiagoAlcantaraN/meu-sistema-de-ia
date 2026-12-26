@@ -2,7 +2,7 @@
  * Quem entra no laboratório: só a conta de LAB_ALLOWED_ACCOUNT, lida do token
  * assinado no login. Vale para todas as rotas /api/lab.
  *
- * - desligado (o padrão, e sempre em produção): 404;
+ * - desligado (o padrão, sem LAB_ENABLED=true): 404;
  * - sem login ou login vencido: 401;
  * - login de outra conta, ou sem conta identificada: 403.
  */

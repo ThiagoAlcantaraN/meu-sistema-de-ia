@@ -153,7 +153,7 @@ export const LabView: React.FC<{ status: LabStatus }> = ({ status }) => {
         <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Laboratório de Filas e Cache</h1>
         <p className="mt-1 max-w-3xl text-sm text-slate-600">
           O que acontece quando muitas perguntas chegam ao mesmo tempo. A LLM é simulada ({settings.llmMinMs / 1000} a {settings.llmMaxMs / 1000} s por
-          resposta): nenhuma API é chamada, nada é cobrado e nada vai para o banco. Só roda neste computador.
+          resposta): nenhuma API é chamada, nada é cobrado e nada vai para o banco.
         </p>
       </header>
 

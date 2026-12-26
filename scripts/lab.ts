@@ -13,7 +13,7 @@ Object.assign(process.env, {
   COHERE_API_KEY: '',
   APPLICATIONINSIGHTS_CONNECTION_STRING: '',
   APPINSIGHTS_APP_ID: '',
-  // Não pode herdar "production": o laboratório não liga em produção.
+  // Não pode herdar "production": aí o servidor entregaria o dist/ em vez do código atual.
   NODE_ENV: 'development',
   LAB_ENABLED: 'true',
 });

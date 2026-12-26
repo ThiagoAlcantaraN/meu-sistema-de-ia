@@ -25,7 +25,7 @@ export const config = {
   studyPassword: process.env.STUDY_PASSWORD ?? '',
   // Quem é o dono da senha acima. Vai assinado no token; vazio, o token sai como sempre saiu.
   studyAccountId: process.env.STUDY_ACCOUNT_ID?.trim() || '',
-  // Laboratório de Filas e Cache: só com LAB_ENABLED=true e nunca em produção (npm run lab).
-  labEnabled: process.env.LAB_ENABLED === 'true' && !isProduction,
+  // Laboratório de Filas e Cache: só com LAB_ENABLED=true, e só para a conta de LAB_ALLOWED_ACCOUNT.
+  labEnabled: process.env.LAB_ENABLED === 'true',
   labAllowedAccount: process.env.LAB_ALLOWED_ACCOUNT?.trim() || '',
 } as const;

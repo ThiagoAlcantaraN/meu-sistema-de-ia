@@ -1,6 +1,6 @@
 /**
- * API do Laboratório de Filas e Cache (server/lab). Só existe com LAB_ENABLED,
- * fora de produção, e só responde à conta de LAB_ALLOWED_ACCOUNT:
+ * API do Laboratório de Filas e Cache (server/lab). Só existe com LAB_ENABLED
+ * e só responde à conta de LAB_ALLOWED_ACCOUNT:
  *
  * GET  /api/lab/status       ligado, e com que ajustes
  * POST /api/lab/simulations  LabOptions → 202 e o id; 409 se já houver uma rodando
