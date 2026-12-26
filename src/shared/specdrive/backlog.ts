@@ -1149,7 +1149,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Mostrou o conflito entre transmitir e conferir, implementou no servidor e nas telas e escreveu os testes.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/http/eventStream.ts', 'eventStream.ts'), file('tests/integration/askStream.test.ts', 'askStream.test.ts')],
+    evidence: [commit('fc870d5'), file('server/http/eventStream.ts', 'eventStream.ts'), file('tests/integration/askStream.test.ts', 'askStream.test.ts')],
     completedAt: '2026-12-26',
   },
 
