@@ -5,6 +5,7 @@ import { createApp } from '../../server/app';
 import { fake, json } from '../support/fakeApis';
 import { makePdf } from '../support/makePdf';
 import { asOwner } from '../support/owner';
+import { finishedJob } from '../support/queue';
 
 const app = createApp();
 // Este arquivo envia vários documentos: entra como o dono. A cota dos visitantes está em quota.test.ts.
@@ -24,8 +25,8 @@ describe('envio de um PDF', () => {
     expect(extracted.body.pages).toBe(4);
 
     const created = await upload({ title: 'Compras', fileName: 'compras.pdf', sourceType: 'pdf', rawContent: extracted.body.text });
-    expect(created.status).toBe(201);
-    expect(created.body.stats).toMatchObject({ sections: 4, chunks: 4 });
+    expect(created.status).toBe(202);
+    expect(await finishedJob(app, created.body.jobId)).toMatchObject({ status: 'done', result: { created: true, chunks: 4 } });
 
     const { body } = await request(app).post('/api/rag/search').send({ query: 'prazo para entregar mercadoria', accessProfile: 'Público Interno' });
     expect(body.hits[0].sectionHeading).toBe('CAPÍTULO II · DOS PRAZOS');
@@ -52,7 +53,8 @@ describe('o que é recusado', () => {
   it('se a Cohere falha no meio, nada fica gravado pela metade', async () => {
     const before = await documents();
     fake.cohere = () => json({ message: 'indisponível' }, 500);
-    expect((await upload({ title: 'Falha', fileName: 'falha.txt', rawContent: 'Texto qualquer.' })).status).toBe(502);
+    const sent = await upload({ title: 'Falha', fileName: 'falha.txt', rawContent: 'Texto qualquer.' });
+    expect((await finishedJob(app, sent.body.jobId)).status).toBe('dead');
     expect(await documents()).toEqual(before);
   });
 });
@@ -60,7 +62,8 @@ describe('o que é recusado', () => {
 describe('remover um documento', () => {
   it('some da lista e da busca', async () => {
     const created = await upload({ title: 'Temporário', fileName: 'temp.txt', rawContent: 'O código do cofre é azul.' });
-    expect((await asOwner(request(app).delete(`/api/rag/documents/${created.body.id}`))).status).toBe(204);
+    const { documentId } = await finishedJob(app, created.body.jobId);
+    expect((await asOwner(request(app).delete(`/api/rag/documents/${documentId}`))).status).toBe(204);
     expect((await documents()).some((d) => d.file_name === 'temp.txt')).toBe(false);
     const { body } = await request(app).post('/api/rag/search').send({ query: 'código do cofre', accessProfile: 'Público Interno' });
     expect(JSON.stringify(body.hits)).not.toContain('cofre');
@@ -69,7 +72,8 @@ describe('remover um documento', () => {
 
 describe('avaliação (evals)', () => {
   it('mede a busca com os exemplos e não acha vazamento', async () => {
-    await asOwner(request(app).post('/api/rag/samples')).expect(200);
+    const samples = await asOwner(request(app).post('/api/rag/samples')).expect(202);
+    for (const id of samples.body.jobIds) await finishedJob(app, id);
     const started = await asOwner(request(app).post('/api/rag/evals/runs')).send({ label: 'teste', measureAnswers: true });
     expect(started.status).toBeLessThan(300);
 

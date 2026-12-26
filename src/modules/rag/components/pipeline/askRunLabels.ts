@@ -16,6 +16,7 @@ export const NODE_LABEL: Record<GraphNode, string> = {
   analisar: 'Analisar',
   esclarecer: 'Esclarecer',
   cache: 'Cache',
+  fila: 'Fila',
   buscar: 'Buscar',
   responder: 'Responder',
   verificar: 'Verificar',

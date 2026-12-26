@@ -47,7 +47,7 @@ describe('resposta aprovada', () => {
     expect(body.answer).toBe('O prazo é de 30 dias [Fonte 1].');
     expect(body.guardrails.verdict).toBe('passed');
     expect(body.sources[0].content).toContain('30 dias');
-    expect(body.route.path).toEqual(['entrada', 'analisar', 'cache', 'buscar', 'responder', 'verificar']);
+    expect(body.route.path).toEqual(['entrada', 'analisar', 'cache', 'fila', 'buscar', 'responder', 'verificar']);
   });
 
   it('grava o rastro da pergunta, com o custo', async () => {

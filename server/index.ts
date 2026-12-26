@@ -13,12 +13,15 @@ import { createApp } from './app';
 import { config } from './config';
 import { runMigrations } from './db/migrate';
 import { flushTraces } from './observability/tracing';
+import { startDocumentWorker } from './rag/documentQueue';
 
 async function startServer() {
   // Aplica as migrações pendentes do banco antes de aceitar requisições.
   if (config.databaseUrl) {
     try {
       await runMigrations();
+      // Documentos que ficaram na fila quando o servidor parou.
+      startDocumentWorker();
     } catch (error) {
       console.error('Falha ao migrar o banco:', (error as Error).message);
     }

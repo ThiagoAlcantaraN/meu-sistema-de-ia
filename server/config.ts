@@ -27,5 +27,7 @@ export const config = {
   studyAccountId: process.env.STUDY_ACCOUNT_ID?.trim() || '',
   // Laboratório de Filas e Cache: só com LAB_ENABLED=true, e só para a conta de LAB_ALLOWED_ACCOUNT.
   labEnabled: process.env.LAB_ENABLED === 'true',
+  // Espera antes da 2ª tentativa de um documento na fila; a 3ª espera quatro vezes mais.
+  queueRetryMs: Number(process.env.QUEUE_RETRY_MS) || 2000,
   labAllowedAccount: process.env.LAB_ALLOWED_ACCOUNT?.trim() || '',
 } as const;

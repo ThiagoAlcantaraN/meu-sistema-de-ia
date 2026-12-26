@@ -14,7 +14,6 @@ import {
   type StoredAskRun,
 } from '../../api/ragApi';
 import { AnswerFeedback } from '../AnswerFeedback';
-import { AnswerCachePanel } from './AnswerCachePanel';
 import { NODE_LABEL, VERDICT_TEXT, dateTime, shortModel } from './askRunLabels';
 import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
@@ -139,11 +138,12 @@ const BOXES: Record<GraphNode, Box> = {
   analisar: { x: 148, y: 98, sub: 'Haiku' },
   esclarecer: { x: 288, y: 12, sub: 'pergunta de volta' },
   cache: { x: 288, y: 98, sub: 'já respondida?' },
-  buscar: { x: 428, y: 98, sub: 'híbrida + rerank' },
-  responder: { x: 568, y: 98, sub: 'Haiku ou Opus' },
-  verificar: { x: 708, y: 98, sub: 'Haiku' },
+  fila: { x: 428, y: 98, sub: 'espera a vez' },
+  buscar: { x: 568, y: 98, sub: 'híbrida + rerank' },
+  responder: { x: 708, y: 98, sub: 'Haiku ou Opus' },
+  verificar: { x: 848, y: 98, sub: 'Haiku' },
 };
-const END_X = 852;
+const END_X = 992;
 const MID = 98 + H / 2;
 
 /** Cada aresta do grafo: o caminho em SVG e onde fica o rótulo. */
@@ -152,15 +152,16 @@ const EDGES: { key: string; d: string; /** Caminho até o fim, quando percorrido
   { key: 'analisar>cache', d: `M${148 + W} ${MID} H288`, label: 'clara', lx: 254, ly: MID - 6 },
   { key: 'analisar>esclarecer', d: `M200 98 V${12 + H / 2} H288`, label: 'ambígua', lx: 206, ly: 52 },
   { key: 'esclarecer>fim', d: `M${288 + W} ${12 + H / 2} H${END_X + 18} V${MID - 14}` },
-  { key: 'cache>buscar', d: `M${288 + W} ${MID} H428`, label: 'nova', lx: 395, ly: MID - 6 },
-  { key: 'buscar>responder', d: `M${428 + W} ${MID} H568` },
-  { key: 'responder>verificar', d: `M${568 + W} ${MID} H708` },
-  { key: 'verificar>fim', d: `M${708 + W} ${MID} H${END_X + 4}` },
+  { key: 'cache>fila', d: `M${288 + W} ${MID} H428`, label: 'nova', lx: 395, ly: MID - 6 },
+  { key: 'fila>buscar', d: `M${428 + W} ${MID} H568` },
+  { key: 'buscar>responder', d: `M${568 + W} ${MID} H708` },
+  { key: 'responder>verificar', d: `M${708 + W} ${MID} H848` },
+  { key: 'verificar>fim', d: `M${848 + W} ${MID} H${END_X + 4}` },
   {
     key: 'verificar>responder',
-    d: `M760 ${98 + H} V176 H620 V${98 + H}`,
+    d: `M900 ${98 + H} V176 H760 V${98 + H}`,
     label: 'reprovou no Haiku: tenta no Opus',
-    lx: 626,
+    lx: 766,
     ly: 192,
   },
   { key: 'entrada>fim', d: `M60 ${98 + H} V212 H${END_X + 18} V${MID + 14}`, label: 'bloqueada', lx: 66, ly: 206 },
@@ -174,10 +175,10 @@ const EDGES: { key: string; d: string; /** Caminho até o fim, quando percorrido
   },
   {
     key: 'buscar>fim',
-    d: `M480 ${98 + H} V212`,
-    dOn: `M480 ${98 + H} V212 H${END_X + 18} V${MID + 14}`,
+    d: `M620 ${98 + H} V212`,
+    dOn: `M620 ${98 + H} V212 H${END_X + 18} V${MID + 14}`,
     label: 'sem trechos',
-    lx: 486,
+    lx: 626,
     ly: 170,
   },
 ];
@@ -187,7 +188,7 @@ const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
   const visitedNodes = new Set(run?.steps.map((s) => s.node) ?? []);
   const reachedEnd = run?.steps.some((s) => s.next === 'fim') ?? false;
   return (
-    <svg viewBox="0 0 900 224" className="h-auto w-full min-w-[640px]" role="img" aria-label="Grafo da pergunta no LangGraph">
+    <svg viewBox="0 0 1040 224" className="h-auto w-full min-w-[720px]" role="img" aria-label="Grafo da pergunta no LangGraph">
       <defs>
         <marker id="arr-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8" />
@@ -260,6 +261,7 @@ const GRAPH_CODE = `const askGraph = new StateGraph(AskState)
   .addNode('analisar', analisar)     // Haiku: ambígua? reescreve, classifica a complexidade
   .addNode('esclarecer', esclarecer) // devolve uma pergunta em vez de buscar
   .addNode('consultarCache', cache)  // já respondida? entrega a resposta verificada
+  .addNode('fila', fila)             // espera uma vaga: só algumas por vez daqui em diante
   .addNode('buscar', buscar)         // busca híbrida + rerank com a pergunta reescrita
   .addNode('responder', responder)   // simples → Haiku · complexa ou 2ª tentativa → Opus
   .addNode('verificar', verificar)   // citações + fidelidade (segundo Claude)
@@ -267,7 +269,8 @@ const GRAPH_CODE = `const askGraph = new StateGraph(AskState)
   .addConditionalEdges('entrada', stopIfDone('analisar'), ['analisar', END])
   .addConditionalEdges('analisar', (s) => (s.analysis?.ambiguous ? 'esclarecer' : 'consultarCache'))
   .addEdge('esclarecer', END)
-  .addConditionalEdges('consultarCache', stopIfDone('buscar'), ['buscar', END])
+  .addConditionalEdges('consultarCache', stopIfDone('fila'), ['fila', END])
+  .addEdge('fila', 'buscar')
   .addConditionalEdges('buscar', stopIfDone('responder'), ['responder', END])
   .addEdge('responder', 'verificar')
   // reprovou com o modelo menor? volta para responder, agora com o maior
@@ -578,11 +581,9 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         )}
       </StageSection>
 
-      <AnswerCachePanel ready={ready} refreshKey={runs} />
-
-      {/* 3.4 Rastro */}
+      {/* 3.3 Rastro */}
       <StageSection
-        step="3.4"
+        step="3.3"
         title="Últimas perguntas no grafo"
         description="Gravo o caminho de cada pergunta (desta tela, do chat ou da TAI) em rag.ask_runs. Clique para ver o caminho no desenho acima."
         aside={
@@ -643,9 +644,9 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         </details>
       </StageSection>
 
-      {/* 3.5 Como foi orquestrado */}
+      {/* 3.4 Como foi orquestrado */}
       <StageSection
-        step="3.5"
+        step="3.4"
         title="Como implementei a orquestração com o LangGraph"
         description={
           <>

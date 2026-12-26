@@ -23,7 +23,7 @@ const ERROR_TEXT: Record<ErrorKind, string> = {
   outro: 'erro interno',
 };
 
-const NODES: GraphNode[] = ['entrada', 'analisar', 'esclarecer', 'cache', 'buscar', 'responder', 'verificar'];
+const NODES: GraphNode[] = ['entrada', 'analisar', 'esclarecer', 'cache', 'fila', 'buscar', 'responder', 'verificar'];
 
 const TRACE_SQL = `SELECT r.question, r.verdict, r.total_ms, r.trace_id,
        s.name, s."startMs", s.ms, s.model, s."costUsd"

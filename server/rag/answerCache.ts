@@ -22,6 +22,7 @@ import { createHash } from 'node:crypto';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { RBAC_PERMISSIONS } from '../../src/shared/rbac/accessControl';
 import type { AccessProfile } from '../../src/shared/types/domain';
+import type { CacheEntry } from '../../src/shared/types/pipelineQueue';
 import { claudeClient } from '../ai/claudeClient';
 import { embedTexts } from '../ai/cohere';
 import { config } from '../config';
@@ -295,6 +296,26 @@ export async function purgeAnswers() {
          OR EXISTS (SELECT 1 FROM unnest(a.chunk_ids) AS cited(id)
                      WHERE NOT EXISTS (SELECT 1 FROM rag.chunks c WHERE c.id = cited.id))`
   );
+}
+
+/** O que está guardado agora, sem as respostas: só as perguntas e quanto cada uma já serviu. */
+export async function cacheEntries(): Promise<CacheEntry[]> {
+  const { rows } = await pool!.query(
+    `SELECT id, question, access_profile, hits, created_at, last_hit_at, expires_at, base_fingerprint = $1 AS valid
+       FROM rag.answer_cache WHERE expires_at > now()
+      ORDER BY coalesce(last_hit_at, created_at) DESC LIMIT 20`,
+    [await baseFingerprint()]
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    question: r.question,
+    accessProfile: r.access_profile,
+    hits: r.hits,
+    createdAt: r.created_at,
+    lastHitAt: r.last_hit_at,
+    expiresAt: r.expires_at,
+    valid: r.valid,
+  }));
 }
 
 /** Números para a tela: quantas perguntas o cache viu, quantas ele respondeu e o que isso evitou. */

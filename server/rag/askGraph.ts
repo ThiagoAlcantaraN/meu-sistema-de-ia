@@ -3,15 +3,16 @@
  *
  *   entrada → analisar ─┬─ ambígua → esclarecer → fim
  *                       └─ clara   → cache ─┬─ já respondida → fim
- *                                           └─ nova → buscar ─┬─ sem trechos → fim
- *                                                             └─ responder → verificar ─┬─ aprovada → fim (e guarda no cache)
- *                                                                                       ├─ reprovada com o modelo menor → responder (com o maior)
- *                                                                                       └─ reprovada com o maior → fim (bloqueada)
+ *                                           └─ nova → fila → buscar ─┬─ sem trechos → fim
+ *                                                                    └─ responder → verificar ─┬─ aprovada → fim (e guarda no cache)
+ *                                                                                              ├─ reprovada com o modelo menor → responder (com o maior)
+ *                                                                                              └─ reprovada com o maior → fim (bloqueada)
  *
  * - analisar: um modelo pequeno (Haiku) lê a pergunta com o histórico, diz se ela é
  *   ambígua, reescreve a pergunta para ficar completa sozinha e classifica a complexidade.
  * - cache: se a mesma pergunta já foi respondida para este perfil e esta base, entrega
  *   a resposta pronta e verificada (server/rag/answerCache.ts).
+ * - fila: espera a vez de usar a busca e os modelos (server/rag/questionQueue.ts).
  * - responder: pergunta simples vai para o modelo menor; complexa, para o maior.
  * - verificar: citações + fidelidade. Se o modelo menor errou, o grafo volta e
  *   tenta de novo com o maior antes de desistir.
@@ -44,6 +45,7 @@ import {
   type GuardrailCheck,
   type GuardrailVerdict,
 } from './guardrails';
+import { QuestionTurn } from './questionQueue';
 import { hybridSearch, type QuerySource } from './search';
 import { generationCost, operationCost, recordClaudeUsage } from './usage';
 
@@ -53,7 +55,7 @@ export const SMALL_MODEL = 'claude-haiku-5-5';
 export const LARGE_MODEL = config.claudeModel;
 
 export type AskVerdict = GuardrailVerdict;
-export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'cache' | 'buscar' | 'responder' | 'verificar';
+export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'cache' | 'fila' | 'buscar' | 'responder' | 'verificar';
 
 export interface GraphStep {
   node: GraphNode;
@@ -63,6 +65,8 @@ export interface GraphStep {
   detail: string;
   /** Para onde o grafo foi depois deste nó. */
   next: GraphNode | 'fim';
+  /** Quando o nó começou (ausente nas perguntas gravadas antes da fila). */
+  startedAt?: string;
 }
 
 export interface QuestionAnalysis {
@@ -95,6 +99,7 @@ const AskState = Annotation.Root({
   history: Annotation<ChatTurn[]>,
   source: Annotation<QuerySource>,
   useCache: Annotation<boolean>,
+  turn: Annotation<QuestionTurn>,
 
   question: Annotation<string>,
   analysis: Annotation<QuestionAnalysis | null>,
@@ -274,7 +279,7 @@ async function cache(state: State): Promise<Partial<State>> {
   if (!state.useCache) {
     return {
       cache: { status: 'off' },
-      steps: [{ node: 'cache', ms: 0, detail: 'Cache ignorado a pedido: a pergunta roda inteira.', next: 'buscar' }],
+      steps: [{ node: 'cache', ms: 0, detail: 'Cache ignorado a pedido: a pergunta roda inteira.', next: 'fila' }],
     };
   }
   try {
@@ -321,7 +326,7 @@ async function cache(state: State): Promise<Partial<State>> {
             : info.similarity !== undefined
               ? `Nenhuma parecida o bastante (a mais próxima tem ${percent(info.similarity)}).`
               : 'Nenhuma pergunta respondida ainda para este perfil e esta versão dos documentos.',
-          next: 'buscar',
+          next: 'fila',
         },
       ],
     };
@@ -329,9 +334,21 @@ async function cache(state: State): Promise<Partial<State>> {
     console.error('Cache indisponível:', (error as Error).message);
     return {
       cache: { status: 'off' },
-      steps: [{ node: 'cache', ms: since(t), detail: 'Cache indisponível: a pergunta segue para a busca.', next: 'buscar' }],
+      steps: [{ node: 'cache', ms: since(t), detail: 'Cache indisponível: a pergunta segue para a busca.', next: 'fila' }],
     };
   }
+}
+
+/** Daqui para a frente é lento e pago: só algumas perguntas passam ao mesmo tempo. */
+async function fila(state: State): Promise<Partial<State>> {
+  const t = performance.now();
+  const ahead = await state.turn.wait();
+  const ms = since(t);
+  const detail =
+    ms < 5
+      ? 'Havia vaga: passou direto.'
+      : `Esperou ${(ms / 1000).toFixed(1).replace('.', ',')} s por uma vaga, com ${ahead} pergunta(s) na frente.`;
+  return { steps: [{ node: 'fila', ms, detail, next: 'buscar' }] };
 }
 
 /** Busca híbrida + rerank com a pergunta reescrita, com o filtro de acesso no SQL. */
@@ -509,14 +526,24 @@ async function verificar(state: State): Promise<Partial<State>> {
 
 const stopIfDone = (next: GraphNode) => (state: State) => (state.verdict ? END : next);
 
+/** Marca quando o nó começou: a tela da fila mostra a pergunta andando. */
+const timed =
+  (name: GraphNode, node: (state: State) => Promise<Partial<State>>) =>
+  async (state: State): Promise<Partial<State>> => {
+    const startedAt = state.turn.start(name);
+    const update = await node(state);
+    return { ...update, steps: update.steps?.map((s) => ({ ...s, startedAt })) };
+  };
+
 export const askGraph = new StateGraph(AskState)
-  .addNode('entrada', traceNode('entrada', entrada))
-  .addNode('analisar', traceNode('analisar', analisar))
-  .addNode('esclarecer', traceNode('esclarecer', esclarecer))
-  .addNode('consultarCache', traceNode('cache', cache))
-  .addNode('buscar', traceNode('buscar', buscar))
-  .addNode('responder', traceNode('responder', responder))
-  .addNode('verificar', traceNode('verificar', verificar))
+  .addNode('entrada', traceNode('entrada', timed('entrada', entrada)))
+  .addNode('analisar', traceNode('analisar', timed('analisar', analisar)))
+  .addNode('esclarecer', traceNode('esclarecer', timed('esclarecer', esclarecer)))
+  .addNode('consultarCache', traceNode('cache', timed('cache', cache)))
+  .addNode('fila', traceNode('fila', timed('fila', fila)))
+  .addNode('buscar', traceNode('buscar', timed('buscar', buscar)))
+  .addNode('responder', traceNode('responder', timed('responder', responder)))
+  .addNode('verificar', traceNode('verificar', timed('verificar', verificar)))
   .addEdge(START, 'entrada')
   .addConditionalEdges('entrada', stopIfDone('analisar'), ['analisar', END])
   .addConditionalEdges('analisar', (s: State) => (s.analysis?.ambiguous ? 'esclarecer' : 'consultarCache'), [
@@ -524,7 +551,8 @@ export const askGraph = new StateGraph(AskState)
     'consultarCache',
   ])
   .addEdge('esclarecer', END)
-  .addConditionalEdges('consultarCache', stopIfDone('buscar'), ['buscar', END])
+  .addConditionalEdges('consultarCache', stopIfDone('fila'), ['fila', END])
+  .addEdge('fila', 'buscar')
   .addConditionalEdges('buscar', stopIfDone('responder'), ['responder', END])
   .addEdge('responder', 'verificar')
   .addConditionalEdges('verificar', stopIfDone('responder'), ['responder', END])
@@ -569,13 +597,16 @@ interface AskInput {
 export function runAskGraph(input: AskInput): Promise<AskRunResult> {
   return traceQuestion({ 'rag.source': input.source, 'rag.access_profile': input.accessProfile }, async (question) => {
     const started = performance.now();
+    const turn = new QuestionTurn(input.question, input.accessProfile);
     try {
-      return await execute(input, question);
+      return await execute(input, question, turn);
     } catch (error) {
       const kind = errorKind(error);
       question.set({ 'rag.verdict': 'error', 'rag.error_kind': kind, 'rag.cost_usd': operationCost() });
       await saveFailure(input, question, kind, since(started)).catch((e) => console.error('Falha não gravada no rastro:', e.message));
       throw error;
+    } finally {
+      turn.finish();
     }
   });
 }
@@ -590,7 +621,7 @@ function errorKind(error: unknown): ErrorKind {
   return 'code' in error || /connection|timeout/i.test(error.message) ? 'banco' : 'outro';
 }
 
-async function execute(input: AskInput, question: QuestionTrace): Promise<AskRunResult> {
+async function execute(input: AskInput, question: QuestionTrace, turn: QuestionTurn): Promise<AskRunResult> {
   const started = performance.now();
   const state = await askGraph.invoke({
     rawQuestion: input.question,
@@ -598,6 +629,7 @@ async function execute(input: AskInput, question: QuestionTrace): Promise<AskRun
     history: input.history,
     source: input.source,
     useCache: input.useCache,
+    turn,
     question: input.question,
     analysis: null,
     cache: null,
@@ -691,7 +723,9 @@ async function remember(state: State): Promise<boolean> {
 async function saveFailure(input: AskInput, question: QuestionTrace, kind: ErrorKind, totalMs: number) {
   const spans = question.spans();
   const nodes = spans.filter((s) => s.type === 'node');
+  const endedAt = Date.now();
   const steps = nodes.map((s, i) => ({
+    startedAt: new Date(endedAt - totalMs + s.startMs).toISOString(),
     node: s.name,
     ms: s.ms,
     detail: s.error ? 'Falhou aqui.' : '',

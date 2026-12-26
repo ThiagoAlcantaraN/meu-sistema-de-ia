@@ -11,7 +11,11 @@
 | `components/pipeline/IngestStage.tsx` | Etapa 1: upload ou texto colado, parse para Markdown ou JSON e gravação em `rag.documents`. |
 | `components/pipeline/ChunkingStage.tsx` | Etapa 2: chunks, overlap e o embedding de 1024 posições lido do banco, com os vizinhos calculados pelo pgvector. |
 | `components/pipeline/UnderstandingStage.tsx` | Etapa 3: o grafo do LangGraph desenhado com o caminho de cada pergunta, a análise (pergunta reescrita, complexidade e o porquê), o modelo que respondeu e as últimas execuções de `rag.ask_runs`. |
-| `components/pipeline/AnswerCachePanel.tsx` | Etapa 3: o cache semântico, com os números de uso, a calibragem e o que protege a resposta guardada. |
+| `components/pipeline/DocumentQueueStage.tsx` | Entre as etapas 1 e 2: a fila de documentos a indexar. |
+| `components/pipeline/CacheStage.tsx` | Depois da etapa 3: os três degraus que a pergunta sobe até sair do cache ou ir para a fila, e o que está guardado. |
+| `components/pipeline/QuestionQueueStage.tsx` | Entre o cache e a etapa 4: as perguntas que esperam uma vaga. |
+| `components/pipeline/QueueEngine.tsx` | O desenho das duas filas: ao vivo e, depois, o replay de cada rodada. As contas ficam em `engine/queueRounds.ts`. |
+| `components/pipeline/AnswerCachePanel.tsx` | O cache semântico por dentro, com os números de uso, a calibragem e o que protege a resposta guardada. |
 | `components/pipeline/HybridSearchStage.tsx` | Etapa 4: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
 | `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
 | `components/pipeline/AnswerStage.tsx` | Etapa 6: a resposta com os guardrails de entrada e de saída. |
@@ -61,7 +65,8 @@ Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mes
 |---|---|---|
 | Entendimento | `rag.ask_runs` | Pergunta (mascarada), pergunta reescrita, ambígua, complexidade e motivo, modelo que respondeu, tentativas, caminho, cada passo do grafo e o que o cache decidiu |
 | Observar | `rag.ask_runs` | Na mesma linha: `trace_id`, `spans`, custo, fidelidade, categoria da falha e voto |
-| Entendimento | `rag.answer_cache` | Respostas guardadas: pergunta, embedding, perfil, impressão digital da base, fontes, custo evitado por acerto e validade |
+| Fila de documentos | `rag.jobs` | Um documento por linha: situação, tentativas, prazo do worker e `events`, a hora de cada passo |
+| Cache | `rag.answer_cache` | Respostas guardadas: pergunta, embedding, perfil, impressão digital da base, fontes, custo evitado por acerto e validade |
 | Chunking | `rag.chunks` | Texto de cada chunk, posições (`char_start`, `char_end`), `token_estimate`, `overlap_chars` e o embedding |
 | Busca híbrida | `rag.queries` | Uma linha por pergunta: `created_at`, `access_profile`, `source` (pipeline, chat ou guardrails) e as listas `lexical`, `semantic` e `fused` |
 | Reranking | `rag.queries.reranked` | Os 10 candidatos reavaliados, com `previousRank` (posição na fusão), `rank` (depois do rerank) e a nota |
@@ -79,6 +84,20 @@ Os Evals medem a qualidade com perguntas conhecidas; a etapa **Observar** mostra
 - **Ciclo fechado:** voto negativo, falha, reprovação e pergunta sem trecho caem em "Para revisar", de onde viram caso dos Evals.
 
 Os alvos (p95 até 15 s, fidelidade de 85%, falhas até 2%) só são julgados com 20 perguntas ou mais no período.
+
+## As duas filas
+
+| | Documentos (`server/rag/documentQueue.ts`) | Perguntas (`server/rag/questionQueue.ts`) |
+|---|---|---|
+| Onde fica | Tabela `rag.jobs` | Memória do servidor |
+| Por quê | Quem enviou já recebeu a resposta (202); o trabalho precisa sobreviver a um reinício | Quem perguntou está com a conexão aberta; se o servidor cair, não há a quem responder |
+| Quem entra | Todo envio, exemplo e reindexação | Só a pergunta que o cache não respondeu |
+| Ritmo | Um worker, um documento por vez | 2 perguntas por vez; até 30 esperando, por no máximo 90 segundos |
+| Falha | 3 tentativas com espera crescente; depois, DLQ (`status = 'dead'`) | Devolve o erro a quem perguntou e libera a vaga |
+
+- **Entrega pelo menos uma vez:** se o servidor cair no meio, o prazo do trabalho vence e ele é refeito. O hash do conteúdo impede o documento duplicado.
+- **`FOR UPDATE SKIP LOCKED`:** dois servidores nunca pegam o mesmo trabalho.
+- **Por que não um broker:** o volume é baixo e o Postgres já existe. Com muito volume ou vários sistemas consumindo, a escolha muda.
 
 ## Cache semântico
 

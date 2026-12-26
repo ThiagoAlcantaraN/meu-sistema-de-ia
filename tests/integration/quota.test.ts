@@ -8,6 +8,7 @@ import { createApp } from '../../server/app';
 import { pool } from '../../server/db/pool';
 import { takeQuota } from '../../server/rag/quota';
 import { asOwner } from '../support/owner';
+import { finishedJob } from '../support/queue';
 
 const app = createApp();
 let n = 0;
@@ -23,14 +24,14 @@ beforeEach(async () => {
 
 describe('visitante, sem login', () => {
   it('analisa um documento uma única vez, mesmo trocando a porta', async () => {
-    expect((await upload(visitor('10.0.0.1', 50001))).status).toBe(201);
+    expect((await upload(visitor('10.0.0.1', 50001))).status).toBe(202);
     const second = await upload(visitor('10.0.0.1', 50002));
     expect(second.status).toBe(429);
     expect(second.body.error).toContain('já fez a sua análise');
   });
 
   it('o site inteiro para em 7 por dia', async () => {
-    for (let i = 1; i <= 7; i++) expect((await upload(visitor(`10.0.1.${i}`))).status).toBe(201);
+    for (let i = 1; i <= 7; i++) expect((await upload(visitor(`10.0.1.${i}`))).status).toBe(202);
     const eighth = await upload(visitor('10.0.1.8'));
     expect(eighth.status).toBe(429);
     expect(eighth.body.error).toContain('7 análises de documento de hoje');
@@ -57,18 +58,19 @@ describe('visitante, sem login', () => {
   it('pedido recusado antes de gastar não conta', async () => {
     const empty = await request(app).post('/api/rag/documents').set(visitor('10.0.3.1')).send({ title: 'Vazio', rawContent: ' ' });
     expect(empty.status).toBe(400);
-    expect((await upload(visitor('10.0.3.1'))).status).toBe(201);
+    expect((await upload(visitor('10.0.3.1'))).status).toBe(202);
   });
 
   it('não apaga, não tira da consulta e não reindexa o que já está no banco', async () => {
-    const { body } = await upload(visitor('10.0.4.1'));
+    const sent = await upload(visitor('10.0.4.1'));
+    const { documentId } = await finishedJob(app, sent.body.jobId);
     const who = visitor('10.0.4.2');
-    expect((await request(app).delete(`/api/rag/documents/${body.id}`).set(who)).status).toBe(403);
-    expect((await request(app).patch(`/api/rag/documents/${body.id}`).set(who).send({ active: false })).status).toBe(403);
-    expect((await request(app).post(`/api/rag/documents/${body.id}/reindex`).set(who).send({})).status).toBe(403);
+    expect((await request(app).delete(`/api/rag/documents/${documentId}`).set(who)).status).toBe(403);
+    expect((await request(app).patch(`/api/rag/documents/${documentId}`).set(who).send({ active: false })).status).toBe(403);
+    expect((await request(app).post(`/api/rag/documents/${documentId}/reindex`).set(who).send({})).status).toBe(403);
     // Um token falso vale o mesmo que nenhum.
     const forged = { ...who, Authorization: 'Bearer eyJleHAiOjk5OTk5OTk5OTk5OTl9.falso' };
-    expect((await request(app).delete(`/api/rag/documents/${body.id}`).set(forged)).status).toBe(403);
+    expect((await request(app).delete(`/api/rag/documents/${documentId}`).set(forged)).status).toBe(403);
   });
 
   it('a tela sabe quanto resta', async () => {
@@ -84,7 +86,7 @@ describe('visitante, sem login', () => {
 describe('dono, com login', () => {
   it('faz até 5 por dia, e os visitantes não gastam a cota dele', async () => {
     for (let i = 1; i <= 7; i++) await upload(visitor(`10.0.6.${i}`));
-    for (let i = 1; i <= 5; i++) expect((await asOwner(upload(visitor('10.0.7.1')))).status).toBe(201);
+    for (let i = 1; i <= 5; i++) expect((await asOwner(upload(visitor('10.0.7.1')))).status).toBe(202);
     const sixth = await asOwner(upload(visitor('10.0.7.1')));
     expect(sixth.status).toBe(429);
     expect(sixth.body.error).toContain('5 análises de documento de hoje');

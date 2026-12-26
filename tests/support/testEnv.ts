@@ -19,6 +19,7 @@ export function setTestEnv(databaseUrl: string) {
     STUDY_ACCOUNT_ID: 'conta-de-teste',
     LAB_ENABLED: 'true',
     LAB_ALLOWED_ACCOUNT: 'conta-de-teste',
+    QUEUE_RETRY_MS: '10',
     // Laboratório em ritmo de teste: milissegundos no lugar de segundos.
     LAB_LLM_MIN_MS: '2',
     LAB_LLM_MAX_MS: '6',

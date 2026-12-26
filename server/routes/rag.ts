@@ -4,10 +4,14 @@
  * GET    /api/rag/status                     o que está configurado (banco, Cohere, Claude)
  * GET    /api/rag/documents                  documentos indexados
  * POST   /api/rag/extract-pdf                extrai o texto de um PDF (unpdf) para a ingestão
- * POST   /api/rag/documents                  ingere um documento (parse → chunks → embeddings)
- * POST   /api/rag/samples                    indexa os documentos de exemplo
+ * POST   /api/rag/documents                  põe um documento na fila de indexação (202)
+ * POST   /api/rag/samples                    põe os documentos de exemplo na fila
+ * GET    /api/rag/queue/documents            a fila de documentos: quem espera, quem está no worker e os últimos
+ * GET    /api/rag/queue/questions            a fila de perguntas: em andamento e as últimas
+ * GET    /api/rag/cache                      as perguntas com resposta guardada
+ * POST   /api/rag/reindex                    põe na fila os documentos marcados, para refazer (só o dono)
  * GET    /api/rag/documents/:id              documento, parse e chunks
- * POST   /api/rag/documents/:id/reindex      refaz chunks e embeddings com novos parâmetros (só o dono)
+ * POST   /api/rag/documents/:id/reindex      põe na fila para refazer com novos parâmetros (só o dono)
  * PATCH  /api/rag/documents/:id              marca ou desmarca o documento para consulta (só o dono)
  * DELETE /api/rag/documents/:id              remove o documento e os chunks, em cascata (só o dono)
  * GET    /api/rag/quota                      quantas análises e avaliações quem está vendo ainda pode fazer
@@ -39,9 +43,11 @@ import { fromVector, pool } from '../db/pool';
 import { rateLimit } from '../http/rateLimit';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
-import { ingestDocument, ingestSamples, reindexDocument, type IngestInput } from '../rag/ingest';
+import { documentQueueState, enqueueDocuments, pendingDocuments } from '../rag/documentQueue';
+import { sampleInputs, type IngestInput } from '../rag/ingest';
+import { questionQueueState } from '../rag/questionQueue';
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
-import { cacheStats, purgeAnswers } from '../rag/answerCache';
+import { cacheEntries, cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
 import { askMetrics, saveFeedback } from '../rag/askMetrics';
 import { lastCostReset, metered, resetCosts, usageSummary } from '../rag/usage';
@@ -205,16 +211,15 @@ ragRouter.post('/rag/documents', writeLimit, async (req, res) => {
   if (typeof input === 'string') return res.status(400).json({ error: input });
   try {
     const { rows } = await pool!.query<{ n: string }>('SELECT count(*) AS n FROM rag.documents WHERE NOT is_sample');
-    if (Number(rows[0].n) >= MAX_UPLOADED_DOCUMENTS) {
+    if (Number(rows[0].n) + (await pendingDocuments()) >= MAX_UPLOADED_DOCUMENTS) {
       return res.status(409).json({ error: 'Limite de documentos enviados atingido. Remova algum para enviar outro.' });
     }
     const quota = await takeQuota('document', actorOf(req));
     if (!quota.ok) return res.status(429).json({ error: quota.message });
     try {
-      const result = await metered({ operation: 'ingest', source: 'pipeline' }, () => ingestDocument(input));
-      // Conteúdo repetido não gera embedding: não conta.
-      if (!result.created) await quota.release();
-      res.status(result.created ? 201 : 200).json(result);
+      // A partir daqui é o worker: se falhar de vez ou o conteúdo for repetido, ele devolve a cota.
+      const [jobId] = await enqueueDocuments([{ kind: 'index', title: input.title, input }], quota.id);
+      res.status(202).json({ jobId });
     } catch (error) {
       await quota.release();
       throw error;
@@ -229,40 +234,80 @@ ragRouter.post('/rag/samples', writeLimit, async (req, res) => {
   try {
     const quota = await takeQuota('document', actorOf(req));
     if (!quota.ok) return res.status(429).json({ error: quota.message });
-    const ids = await ingestSamples().catch(async (error) => {
+    const jobs = sampleInputs().map((input) => ({ kind: 'index' as const, title: input.title, input }));
+    const jobIds = await enqueueDocuments(jobs, quota.id).catch(async (error) => {
       await quota.release();
       throw error;
     });
     // Os exemplos vêm com o conjunto de avaliação deles.
     await seedSampleEvalCases();
-    res.json({ ids });
+    res.status(202).json({ jobIds });
   } catch (error) {
     fail(res, error, 'POST /api/rag/samples');
   }
 });
 
+/** Mais do que isso de uma vez não ajuda a ver a fila, só gasta. */
+const MAX_REINDEX = 6;
+
 ragRouter.post('/rag/documents/:id/reindex', writeLimit, requireOwner, async (req, res) => {
   if (!requireReady(res)) return;
   if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
   try {
+    const { rows } = await pool!.query<{ title: string }>('SELECT title FROM rag.documents WHERE id = $1', [req.params.id]);
+    if (!rows[0]) return res.status(404).json({ error: 'Documento não encontrado.' });
     const quota = await takeQuota('document', actorOf(req));
     if (!quota.ok) return res.status(429).json({ error: quota.message });
-    const found = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
-      reindexDocument(req.params.id, {
-        chunkSize: clamp(req.body?.chunkSize, 300, 1200, 650),
-        chunkOverlap: clamp(req.body?.chunkOverlap, 0, 250, 100),
-        defaultProfile: isProfile(req.body?.defaultProfile) ? req.body.defaultProfile : 'Público Interno',
-      })
-    );
-    if (!found) {
-      await quota.release();
-      return res.status(404).json({ error: 'Documento não encontrado.' });
-    }
-    res.json({ id: req.params.id });
+    const params = {
+      chunkSize: clamp(req.body?.chunkSize, 300, 1200, 650),
+      chunkOverlap: clamp(req.body?.chunkOverlap, 0, 250, 100),
+      defaultProfile: isProfile(req.body?.defaultProfile) ? req.body.defaultProfile : ('Público Interno' as const),
+    };
+    const [jobId] = await enqueueDocuments([{ kind: 'reindex', title: rows[0].title, documentId: req.params.id, params }], quota.id);
+    res.status(202).json({ jobId });
   } catch (error) {
     fail(res, error, 'POST /api/rag/documents/:id/reindex');
   }
 });
+
+/** Refaz os documentos marcados, com os parâmetros que cada um já tem: é como ver a fila encher sem criar documento novo. */
+ragRouter.post('/rag/reindex', writeLimit, requireOwner, async (req, res) => {
+  if (!requireReady(res)) return;
+  try {
+    const { rows } = await pool!.query<{ id: string; title: string; chunk_size: number; chunk_overlap: number; profile: AccessProfile }>(
+      `SELECT id, title, chunk_size, chunk_overlap, default_access_profile AS profile
+         FROM rag.documents WHERE active ORDER BY size_bytes LIMIT ${MAX_REINDEX}`
+    );
+    if (rows.length === 0) return res.status(409).json({ error: 'Nenhum documento marcado para consulta.' });
+    const quota = await takeQuota('document', actorOf(req));
+    if (!quota.ok) return res.status(429).json({ error: quota.message });
+    const jobIds = await enqueueDocuments(
+      rows.map((d) => ({
+        kind: 'reindex' as const,
+        title: d.title,
+        documentId: d.id,
+        params: { chunkSize: d.chunk_size, chunkOverlap: d.chunk_overlap, defaultProfile: d.profile },
+      })),
+      quota.id
+    );
+    res.status(202).json({ jobIds });
+  } catch (error) {
+    fail(res, error, 'POST /api/rag/reindex');
+  }
+});
+
+const stateRoute = (path: string, load: () => Promise<unknown>) =>
+  ragRouter.get(path, async (_req, res) => {
+    if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+    try {
+      res.json(await load());
+    } catch (error) {
+      fail(res, error, `GET /api${path}`);
+    }
+  });
+stateRoute('/rag/queue/documents', documentQueueState);
+stateRoute('/rag/queue/questions', questionQueueState);
+stateRoute('/rag/cache', async () => ({ entries: await cacheEntries() }));
 
 ragRouter.patch('/rag/documents/:id', searchLimit, requireOwner, async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
@@ -287,6 +332,8 @@ ragRouter.delete('/rag/documents/:id', writeLimit, requireOwner, async (req, res
     // Os exemplos também podem ser removidos: o botão "Indexar os documentos de exemplo" os traz de volta.
     const { rowCount } = await pool.query('DELETE FROM rag.documents WHERE id = $1', [req.params.id]);
     if (!rowCount) return res.status(404).json({ error: 'Documento não encontrado.' });
+    // O nome dele também sai do histórico da fila.
+    await pool.query('DELETE FROM rag.jobs WHERE document_id = $1', [req.params.id]);
     // As respostas guardadas que citam o documento saem junto com ele.
     await purgeAnswers();
     res.status(204).end();

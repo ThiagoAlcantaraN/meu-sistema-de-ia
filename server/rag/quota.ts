@@ -88,7 +88,12 @@ export async function quotaStatus(actor: Actor, now = new Date()): Promise<Recor
   return { document, evals };
 }
 
-export type QuotaTicket = { ok: true; release: () => Promise<void> } | { ok: false; message: string };
+export type QuotaTicket = { ok: true; id: string; release: () => Promise<void> } | { ok: false; message: string };
+
+/** Devolve um uso reservado: a chamada falhou ou não gastou nada. */
+export async function releaseQuota(id: string | null) {
+  if (id) await pool!.query('DELETE FROM rag.quota_uses WHERE id = $1', [id]);
+}
 
 /**
  * Reserva um uso antes da chamada paga. Uma trava no banco impede que dois
@@ -113,7 +118,7 @@ export async function takeQuota(kind: QuotaKind, actor: Actor, now = new Date())
     );
     await client.query('COMMIT');
     const id = rows[0].id;
-    return { ok: true, release: async () => void (await pool!.query('DELETE FROM rag.quota_uses WHERE id = $1', [id])) };
+    return { ok: true, id, release: () => releaseQuota(id) };
   } catch (error) {
     await client.query('ROLLBACK').catch(() => undefined);
     throw error;

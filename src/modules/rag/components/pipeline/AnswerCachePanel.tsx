@@ -35,7 +35,7 @@ const CACHE_SQL = `SELECT question, access_profile, hits, answer_model,
  ORDER BY hits DESC, created_at DESC
  LIMIT 15;`;
 
-/** O cache semântico da etapa Entendimento: como decide, o que o protege e quanto já evitou. */
+/** O cache semântico da estação Cache: como decide, o que o protege e quanto já evitou. */
 export const AnswerCachePanel: React.FC<{ ready: boolean; refreshKey: unknown }> = ({ ready, refreshKey }) => {
   const [stats, setStats] = useState<CostSummary['cache'] | null>(null);
 
@@ -70,7 +70,7 @@ export const AnswerCachePanel: React.FC<{ ready: boolean; refreshKey: unknown }>
 
   return (
     <StageSection
-      step="3.3"
+      step="Como funciona"
       title="Cache semântico: a mesma pergunta não paga duas vezes"
       description="Depois da análise, o servidor procura se alguém com o mesmo perfil já fez essa pergunta, mesmo com outras palavras. Se sim, entrega a resposta pronta e pula busca, geração e verificação. Guardei no pgvector, que o projeto já usa, em vez de manter um Redis só para isso."
       aside={

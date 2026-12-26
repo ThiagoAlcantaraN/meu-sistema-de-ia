@@ -22,7 +22,8 @@ interface IngestStageProps {
   parseFormat: ParseFormat;
   onChangeParseFormat: (format: ParseFormat) => void;
   onSelectDocument: (docId: string) => void;
-  onUpload: (payload: UploadPayload) => void;
+  /** Vários de uma vez entram na fila na ordem recebida. */
+  onUpload: (payloads: UploadPayload[]) => void;
   onIndexSamples: () => void;
   onRemove: (id: string) => void;
   onToggleActive: (id: string, active: boolean) => void;
@@ -144,40 +145,48 @@ export const IngestStage: React.FC<IngestStageProps> = ({
     return map;
   }, [documents]);
 
-  const send = (payload: Omit<UploadPayload, 'defaultProfile' | 'chunkSize' | 'chunkOverlap'>) =>
-    onUpload({ ...payload, defaultProfile: uploadProfile, chunkSize: DEFAULT_CHUNK_SIZE, chunkOverlap: DEFAULT_CHUNK_OVERLAP });
+  const send = (payloads: Omit<UploadPayload, 'defaultProfile' | 'chunkSize' | 'chunkOverlap'>[]) =>
+    onUpload(payloads.map((p) => ({ ...p, defaultProfile: uploadProfile, chunkSize: DEFAULT_CHUNK_SIZE, chunkOverlap: DEFAULT_CHUNK_OVERLAP })));
+
+  /** O texto do arquivo; o PDF é extraído no servidor. */
+  const readFile = async (file: File): Promise<string> => {
+    if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name)) {
+      return readText(file).catch(() => {
+        throw new Error('não foi possível ler o arquivo como texto.');
+      });
+    }
+    setExtractingPdf(file.name);
+    try {
+      return (await ragApi.extractPdf(file)).text;
+    } finally {
+      setExtractingPdf(null);
+    }
+  };
 
   const handleFilePick = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
+    const files = [...(event.target.files ?? [])];
     event.target.value = '';
-    if (!file) return;
-    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
-    try {
-      let text: string;
-      if (isPdf) {
-        setExtractingPdf(file.name);
-        try {
-          text = (await ragApi.extractPdf(file)).text;
-        } finally {
-          setExtractingPdf(null);
-        }
-      } else {
-        text = await readText(file);
-      }
-      if (!text.trim()) {
-        setError('O arquivo está vazio.');
-        return;
-      }
-      send({
-        title: file.name.replace(/\.[^.]+$/, ''),
-        fileName: file.name,
-        sourceType: formatFromFileName(file.name),
-        rawContent: text,
-      });
-      setError(null);
-    } catch (err) {
-      setError(isPdf && err instanceof Error ? err.message : 'Não foi possível ler o arquivo como texto.');
+    if (files.length === 0) return;
+    setError(null);
+    const left = quota?.document.left ?? 0;
+    if (files.length > left) {
+      setError(`Você escolheu ${files.length} arquivos e ainda pode enviar ${left}.`);
+      return;
     }
+    const ready: Parameters<typeof send>[0] = [];
+    const problems: string[] = [];
+    for (const file of files) {
+      try {
+        const rawContent = await readFile(file);
+        if (!rawContent.trim()) throw new Error('o arquivo está vazio.');
+        ready.push({ title: file.name.replace(/\.[^.]+$/, ''), fileName: file.name, sourceType: formatFromFileName(file.name), rawContent });
+      } catch (err) {
+        problems.push(`${file.name}: ${(err as Error).message}`);
+      }
+    }
+    // Com problema em algum, a tela fica aqui para mostrar qual; nenhum é enviado pela metade.
+    if (problems.length > 0) setError(problems.join(' '));
+    else send(ready);
   };
 
   const handlePasteSubmit = (event: React.FormEvent) => {
@@ -188,12 +197,12 @@ export const IngestStage: React.FC<IngestStageProps> = ({
     }
     const title = pasteTitle.trim() || 'Documento colado';
     const ext = pasteFormat;
-    send({
+    send([{
       title,
       fileName: `${title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'documento'}.${ext}`,
       sourceType: pasteFormat,
       rawContent: pasteContent,
-    });
+    }]);
     setShowPaste(false);
     setPasteTitle('');
     setPasteContent('');
@@ -210,7 +219,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <h2 className="text-sm font-semibold text-slate-900">Receber o documento</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
               O ponto de partida da pipeline. Envie um arquivo (.pdf, .md, .txt, .csv, .json) ou cole um texto: no servidor, faço
-              o parse, divido em chunks, gero os embeddings e gravo tudo no Postgres. Usei marcações como{' '}
+              o parse, divido em chunks, gero os embeddings e gravo tudo no Postgres. Se enviar vários, cada um espera a vez na
+              fila. Usei marcações como{' '}
               <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> para definir quem
               pode ler cada trecho.
             </p>
@@ -223,7 +233,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
               className="inline-flex items-center gap-1.5 rounded-md bg-slate-900 disabled:opacity-40 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800"
             >
               <FileUp className="h-3.5 w-3.5" />
-              Enviar arquivo
+              Enviar arquivos
             </button>
             <button
               type="button"
@@ -238,6 +248,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
             <input
               ref={fileInputRef}
               type="file"
+              multiple
               accept=".txt,.md,.markdown,.csv,.json,.pdf,application/pdf"
               onChange={handleFilePick}
               className="hidden"

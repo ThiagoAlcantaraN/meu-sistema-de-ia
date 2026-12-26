@@ -53,15 +53,22 @@ function buildChunks(documentId: string, title: string, markdown: string, source
   return generateChunks(documentId, title, markdown, sourceType, new Date().toISOString(), pipelineConfig);
 }
 
-/** Gera os chunks e embeddings e grava, substituindo os chunks atuais do documento. */
+/** Avisa em que etapa a ingestão está; a fila grava e a tela mostra. */
+export type OnStage = (stage: 'parse' | 'chunking' | 'embedding' | 'gravacao', note?: string) => Promise<void>;
+const silent: OnStage = async () => undefined;
+
+/** Gera os chunks e os embeddings. */
 async function writeChunks(
   documentId: string,
   title: string,
   markdown: string,
   sourceType: DocumentSourceType,
-  params: ChunkingParams
+  params: ChunkingParams,
+  onStage: OnStage
 ) {
+  await onStage('chunking');
   const chunks = buildChunks(documentId, title, markdown, sourceType, params);
+  await onStage('embedding', `${chunks.length} chunk(s) para a Cohere.`);
   const embeddings = await embedTexts(
     chunks.map((c) => embeddingInput(title, c.metadata.sectionHeading, c.content)),
     'search_document'
@@ -120,7 +127,7 @@ export interface IngestStats {
   storeMs: number;
 }
 
-export async function ingestDocument(input: IngestInput): Promise<IngestResult> {
+export async function ingestDocument(input: IngestInput, onStage: OnStage = silent): Promise<IngestResult> {
   if (!pool) throw new Error('Banco não configurado.');
   const contentHash = crypto.createHash('sha256').update(input.rawContent).digest('hex');
 
@@ -131,6 +138,7 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
   if (existing.rows[0]) return { id: existing.rows[0].id, created: false, version: existing.rows[0].version, replaced: 0 };
 
   const id = crypto.randomUUID();
+  await onStage('parse');
   let t = performance.now();
   const markdown = normalizeToMarkdown(input.rawContent, input.title, input.sourceType);
   const sizeBytes = Buffer.byteLength(input.rawContent);
@@ -149,9 +157,10 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
   // As chamadas à Cohere acontecem antes de abrir a transação, para não segurar conexão.
   const parseMs = since(t);
   t = performance.now();
-  const generated = await writeChunks(id, input.title, markdown, input.sourceType, input);
+  const generated = await writeChunks(id, input.title, markdown, input.sourceType, input, onStage);
   const embeddingMs = since(t);
 
+  await onStage('gravacao');
   t = performance.now();
   const client = await pool.connect();
   try {
@@ -208,38 +217,40 @@ export async function ingestDocument(input: IngestInput): Promise<IngestResult> 
   }
 }
 
-/** Indexa os documentos de exemplo. Os que já estão na base ficam como estão. */
+export const sampleInputs = (): IngestInput[] =>
+  SAMPLE_DOCUMENTS.map((sample) => ({
+    title: sample.title,
+    fileName: sample.fileName,
+    sourceType: sample.sourceType === 'pdf-simulado' ? 'txt' : sample.sourceType,
+    rawContent: sample.rawContent,
+    defaultProfile: 'Público Interno',
+    chunkSize: 650,
+    chunkOverlap: 100,
+    isSample: true,
+  }));
+
+/** Indexa os documentos de exemplo sem passar pela fila (evals do CI). Os que já estão na base ficam como estão. */
 export async function ingestSamples(): Promise<string[]> {
   const ids: string[] = [];
-  for (const sample of SAMPLE_DOCUMENTS) {
-    const result = await metered({ operation: 'ingest', source: 'pipeline' }, () =>
-      ingestDocument({
-        title: sample.title,
-        fileName: sample.fileName,
-        sourceType: sample.sourceType === 'pdf-simulado' ? 'txt' : sample.sourceType,
-        rawContent: sample.rawContent,
-        defaultProfile: 'Público Interno',
-        chunkSize: 650,
-        chunkOverlap: 100,
-        isSample: true,
-      })
-    );
+  for (const input of sampleInputs()) {
+    const result = await metered({ operation: 'ingest', source: 'pipeline' }, () => ingestDocument(input));
     ids.push(result.id);
   }
   return ids;
 }
 
-/** Refaz o chunking e os embeddings de um documento com novos parâmetros. */
-export async function reindexDocument(documentId: string, params: ChunkingParams): Promise<boolean> {
+/** Refaz o chunking e os embeddings de um documento. Devolve quantos chunks ficaram, ou null se ele não existe mais. */
+export async function reindexDocument(documentId: string, params: ChunkingParams, onStage: OnStage = silent): Promise<number | null> {
   if (!pool) throw new Error('Banco não configurado.');
   const { rows } = await pool.query<{ title: string; parsed_markdown: string; source_type: DocumentSourceType }>(
     'SELECT title, parsed_markdown, source_type FROM rag.documents WHERE id = $1',
     [documentId]
   );
   const doc = rows[0];
-  if (!doc) return false;
+  if (!doc) return null;
 
-  const generated = await writeChunks(documentId, doc.title, doc.parsed_markdown, doc.source_type, params);
+  const generated = await writeChunks(documentId, doc.title, doc.parsed_markdown, doc.source_type, params, onStage);
+  await onStage('gravacao');
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -252,7 +263,7 @@ export async function reindexDocument(documentId: string, params: ChunkingParams
       [documentId, params.chunkSize, params.chunkOverlap, params.defaultProfile, config.cohereEmbedModel]
     );
     await client.query('COMMIT');
-    return true;
+    return generated.chunks.length;
   } catch (error) {
     await client.query('ROLLBACK');
     throw error;

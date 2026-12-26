@@ -1,6 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuota } from './pipeline/useQuota';
-import { Activity, ArrowLeft, ArrowRight, ClipboardCheck, FileInput, GitBranch, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, ClipboardCheck, DatabaseZap, FileInput, GitBranch, Layers, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
 import type { AccessProfile } from '../../../shared/types/domain';
 import {
   ragApi,
@@ -14,28 +14,56 @@ import {
 } from '../api/ragApi';
 import type { ParseFormat } from '../engine/documentParser';
 import { AnswerStage } from './pipeline/AnswerStage';
+import { CacheStage } from './pipeline/CacheStage';
 import { ChunkingStage } from './pipeline/ChunkingStage';
 import { CostPanel } from './pipeline/CostPanel';
+import { DocumentQueueStage } from './pipeline/DocumentQueueStage';
 import { EvalsStage } from './pipeline/EvalsStage';
 import { HybridSearchStage } from './pipeline/HybridSearchStage';
 import { IngestStage } from './pipeline/IngestStage';
 import { ObserveStage } from './pipeline/ObserveStage';
-import { PipelineStepper, type PipelineStage } from './pipeline/PipelineStepper';
+import { QuestionQueueStage } from './pipeline/QuestionQueueStage';
+import { PipelineStepper, type PipelineStage, type PipelineStation } from './pipeline/PipelineStepper';
 import { RerankingStage } from './pipeline/RerankingStage';
 import { SetupPanel } from './pipeline/SetupPanel';
 import { UnderstandingStage } from './pipeline/UnderstandingStage';
+import { useQueueState } from './pipeline/useQueueState';
 
-type StageId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'answer' | 'evals' | 'observe';
+type StepId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'answer' | 'evals' | 'observe';
+type StationId = 'document-queue' | 'cache' | 'question-queue';
+type StageId = StepId | StationId;
 
 const STAGES: PipelineStage<StageId>[] = [
   { id: 'ingest', label: 'Documento', caption: 'Upload e parse para Markdown ou JSON', Icon: FileInput },
   { id: 'chunking', label: 'Chunking', caption: 'Divisão, overlap e embedding', Icon: Scissors },
-  { id: 'understand', label: 'Entendimento', caption: 'Desambiguação, cache e roteamento com LangGraph', Icon: GitBranch },
+  { id: 'understand', label: 'Entendimento', caption: 'Desambiguação e roteamento com LangGraph', Icon: GitBranch },
   { id: 'search', label: 'Busca híbrida', caption: 'Lexical + embeddings no Postgres', Icon: SearchCode },
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
   { id: 'answer', label: 'Guardrails', caption: 'Resposta verificada antes de sair', Icon: ShieldCheck },
   { id: 'evals', label: 'Evals', caption: 'Qualidade medida a cada rodada', Icon: ClipboardCheck },
   { id: 'observe', label: 'Observar', caption: 'Rastro, custo e qualidade das perguntas reais', Icon: Activity },
+];
+
+/** As paradas entre as etapas, desenhadas embaixo da trilha no ponto em que entram. */
+const STATIONS: PipelineStation<StageId>[] = [
+  { id: 'document-queue', label: 'Fila', caption: 'documentos a indexar', Icon: Layers, tone: 'queue', center: 0.6, arrow: { at: 0.5, direction: 'down', fromLine: true } },
+  { id: 'cache', label: 'Cache', caption: 'já tem resposta?', Icon: DatabaseZap, tone: 'cache', center: 2, arrow: { at: 2, direction: 'down' }, next: true },
+  { id: 'question-queue', label: 'Fila', caption: 'perguntas sem cache', Icon: Layers, tone: 'queue', center: 3.5, arrow: { at: 3, direction: 'up' } },
+];
+
+/** A ordem de quem segue pelos botões de avançar. `step` é a última etapa numerada já percorrida. */
+const ORDER: { id: StageId; name: string; step: number }[] = [
+  { id: 'ingest', name: 'Documento', step: 0 },
+  { id: 'document-queue', name: 'Fila de documentos', step: 0 },
+  { id: 'chunking', name: 'Chunking', step: 1 },
+  { id: 'understand', name: 'Entendimento', step: 2 },
+  { id: 'cache', name: 'Cache', step: 2 },
+  { id: 'question-queue', name: 'Fila de perguntas', step: 2 },
+  { id: 'search', name: 'Busca híbrida', step: 3 },
+  { id: 'rerank', name: 'Reranking', step: 4 },
+  { id: 'answer', name: 'Guardrails', step: 5 },
+  { id: 'evals', name: 'Evals', step: 6 },
+  { id: 'observe', name: 'Observar', step: 7 },
 ];
 
 interface RagPipelineViewProps {
@@ -58,6 +86,8 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
   const [statusError, setStatusError] = useState<string | null>(null);
   const [documents, setDocuments] = useState<DocumentSummary[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
+  /** Muda quando um documento é refeito, para a tela reler os chunks. */
+  const [detailVersion, setDetailVersion] = useState(0);
   const [detail, setDetail] = useState<{ document: DocumentDetail; chunks: StoredChunk[] } | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +131,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     return () => {
       active = false;
     };
-  }, [activeId]);
+  }, [activeId, detailVersion]);
 
   /** Executa uma ação no servidor mostrando o que está acontecendo e o erro, se houver. */
   // Cada operação que chama a Cohere ou o Claude atualiza o bloco de custos.
@@ -123,23 +153,47 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     }
   };
 
-  const handleUpload = (payload: UploadPayload) =>
-    run('Fazendo o parse, gerando os chunks e os embeddings…', async () => {
-      const result = await ragApi.upload(payload);
-      await refreshDocuments(result.id);
-      setStatus(await ragApi.status());
-      const s = result.stats;
-      const seconds = (ms: number) => `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
-      const numbers = s
-        ? ` ${s.sections.toLocaleString('pt-BR')} seções viraram ${s.chunks.toLocaleString('pt-BR')} chunks: parse em ${seconds(s.parseMs)}, chunks e embeddings em ${seconds(s.embeddingMs)}, gravação em ${seconds(s.storeMs)}.`
-        : '';
-      setNotice(
-        !result.created
-          ? `Esse conteúdo já estava no banco (${payload.fileName}, v${result.version}). Nada foi reindexado.`
-          : result.version > 1
-            ? `${payload.fileName} entrou como v${result.version}. A versão anterior saiu da consulta e continua no banco.${numbers}`
-            : `${payload.fileName} indexado e marcado para consulta.${numbers}`
-      );
+  // -------------------------------------------------------------------------
+  // A fila de documentos: enviar só põe nela; quem termina o trabalho é o worker.
+  // -------------------------------------------------------------------------
+  const queue = useQueueState(ragApi.documentQueue, {
+    enabled: Boolean(ready),
+    open: stage === 'document-queue',
+    busy: (s) => s.jobs.some((j) => j.status === 'waiting' || j.status === 'processing'),
+  });
+  const pending = useRef(new Set<string>());
+  useEffect(() => {
+    const finished = (queue.state?.jobs ?? []).filter((job) => {
+      if (job.status === 'waiting' || job.status === 'processing') pending.current.add(job.id);
+      else return pending.current.delete(job.id);
+      return false;
+    });
+    if (finished.length === 0) return;
+    const indexed = finished.find((j) => j.kind === 'index' && j.documentId);
+    void refreshDocuments(indexed?.documentId ?? undefined).catch(() => undefined);
+    setDetailVersion((v) => v + 1);
+    setSearchResult(null);
+    ragApi.status().then(setStatus).catch(() => undefined);
+    bumpCost();
+    refreshQuota();
+  }, [queue.state, refreshDocuments, bumpCost, refreshQuota]);
+
+  /** Depois de pôr na fila, abre a tela dela: é onde dá para ver o documento andando. */
+  const watchQueue = async () => {
+    await queue.refresh();
+    setStage('document-queue');
+  };
+
+  const handleUpload = (payloads: UploadPayload[]) =>
+    run('Pondo na fila…', async () => {
+      try {
+        // Um depois do outro, para a fila respeitar a ordem escolhida.
+        for (const payload of payloads) await ragApi.upload(payload);
+      } finally {
+        // Se um for recusado, os anteriores já estão na fila.
+        await queue.refresh();
+      }
+      await watchQueue();
     });
 
   const handleToggleActive = (id: string, active: boolean) =>
@@ -150,9 +204,15 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     });
 
   const handleIndexSamples = () =>
-    run('Indexando os documentos de exemplo…', async () => {
-      const { ids } = await ragApi.indexSamples();
-      await refreshDocuments(ids[0]);
+    run('Pondo os exemplos na fila…', async () => {
+      await ragApi.indexSamples();
+      await watchQueue();
+    });
+
+  const handleReindexAll = () =>
+    run('Pondo os documentos na fila…', async () => {
+      await ragApi.reindexAll();
+      await watchQueue();
     });
 
   const handleRemove = (id: string) =>
@@ -163,12 +223,11 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     });
 
   const handleReindex = (params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) =>
-    run('Refazendo os chunks e os embeddings…', async () => {
+    run('Pondo na fila…', async () => {
       if (!activeId) return;
       await ragApi.reindex(activeId, params);
-      setDetail(await ragApi.getDocument(activeId));
-      await refreshDocuments(activeId);
-      setSearchResult(null);
+      await queue.refresh();
+      setNotice('O documento entrou na fila. Os chunks daqui se atualizam quando o worker terminar.');
     });
 
   const [queryHistory, setQueryHistory] = useState<QuerySummary[]>([]);
@@ -198,9 +257,10 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       setStage('rerank');
     });
 
-  const index = STAGES.findIndex((s) => s.id === stage);
-  const previous = STAGES[index - 1];
-  const next = STAGES[index + 1];
+  const index = ORDER.findIndex((s) => s.id === stage);
+  const previous = ORDER[index - 1];
+  const next = ORDER[index + 1];
+  const inQueue = queue.state?.jobs.filter((j) => j.status === 'waiting' || j.status === 'processing').length ?? 0;
 
   return (
     <div className="space-y-5">
@@ -217,7 +277,13 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
 
       {status?.database === 'ok' && <CostPanel refreshKey={costKey} canReset={quota?.owner ?? false} onReset={bumpCost} />}
 
-      <PipelineStepper stages={STAGES} activeId={stage} onSelect={setStage} />
+      <PipelineStepper
+        stages={STAGES}
+        stations={STATIONS.map((s) => (s.id === 'document-queue' ? { ...s, count: inQueue } : s))}
+        activeId={stage}
+        progress={ORDER[index].step}
+        onSelect={setStage}
+      />
 
       {(busy || error || notice) && (
         <div
@@ -230,7 +296,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
         </div>
       )}
 
-      <div role="region" aria-label={`Etapa ${index + 1}: ${STAGES[index].label}`}>
+      <div role="region" aria-label={`Etapa: ${ORDER[index].name}`}>
         {stage === 'ingest' ? (
           <IngestStage
             ready={Boolean(ready)}
@@ -247,6 +313,26 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onToggleActive={handleToggleActive}
             quota={quota}
           />
+        ) : stage === 'document-queue' ? (
+          <DocumentQueueStage
+            state={queue.state}
+            offset={queue.offset}
+            busy={Boolean(busy) || !ready}
+            activeDocuments={documents.filter((d) => d.active).length}
+            quota={quota}
+            onReindexAll={handleReindexAll}
+          />
+        ) : stage === 'cache' ? (
+          <CacheStage
+            ready={Boolean(ready)}
+            claudeReady={Boolean(status?.claude)}
+            userProfile={userProfile}
+            onChangeUserProfile={onChangeUserProfile}
+            onUsage={bumpCost}
+            onOpenQueue={() => setStage('question-queue')}
+          />
+        ) : stage === 'question-queue' ? (
+          <QuestionQueueStage ready={Boolean(ready)} quota={quota} onUsage={bumpCost} />
         ) : stage === 'chunking' ? (
           <ChunkingStage
             busy={Boolean(busy)}
@@ -314,7 +400,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-100"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Voltar: {previous.label}
+            Voltar: {previous.name}
           </button>
         ) : (
           <span />
@@ -328,7 +414,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             }}
             className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800"
           >
-            Próxima etapa: {next.label}
+            Próxima etapa: {next.name}
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
         )}

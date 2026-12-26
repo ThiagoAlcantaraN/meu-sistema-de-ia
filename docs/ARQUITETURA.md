@@ -35,7 +35,7 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
   - `config.ts`: variáveis de ambiente (`DATABASE_URL`, `COHERE_API_KEY` e `ANTHROPIC_API_KEY` só existem aqui).
   - `routes/health.ts` e `routes/agentChat.ts`: endpoints `/api/health` e `/api/agent/chat`.
   - `ai/claudeClient.ts`, `ai/cohere.ts` e `ai/ragPrompt.ts`: cliente `@anthropic-ai/sdk`, embeddings e rerank da Cohere e o prompt fundamentado com citações.
-  - `db/` e `rag/`: conexão e migrações do Postgres (pgvector); ingestão, busca híbrida em SQL, evals e indicadores das perguntas.
+  - `db/` e `rag/`: conexão e migrações do Postgres (pgvector); ingestão, busca híbrida em SQL, fila de documentos no banco (`rag.jobs`), fila de perguntas em memória, evals e indicadores das perguntas.
   - `observability/tracing.ts`: OpenTelemetry; um trace por pergunta, gravado no Postgres e enviado ao Application Insights.
 - `src/app/`: `App.tsx` (estado global e navegação entre módulos) e `layout/Sidebar.tsx`.
 - `src/shared/`: código usado por vários módulos.

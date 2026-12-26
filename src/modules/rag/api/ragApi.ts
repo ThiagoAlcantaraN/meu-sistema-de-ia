@@ -3,6 +3,7 @@
  * Tudo o que a tela mostra vem do banco (Postgres + pgvector) e da Cohere.
  */
 import type { AccessProfile } from '../../../shared/types/domain';
+import type { CacheEntry, DocumentQueueState, QuestionQueueState } from '../../../shared/types/pipelineQueue';
 import { studyToken } from '../../study/studyApi';
 
 export interface RagStatus {
@@ -244,15 +245,6 @@ export interface EvalCase {
 }
 
 /** Os números da ingestão de um documento novo. */
-export interface IngestStats {
-  characters: number;
-  sections: number;
-  chunks: number;
-  parseMs: number;
-  embeddingMs: number;
-  storeMs: number;
-}
-
 export interface UploadPayload {
   title: string;
   fileName: string;
@@ -315,7 +307,7 @@ export interface AskSource {
   score: number;
 }
 
-export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'cache' | 'buscar' | 'responder' | 'verificar';
+export type GraphNode = 'entrada' | 'analisar' | 'esclarecer' | 'cache' | 'fila' | 'buscar' | 'responder' | 'verificar';
 
 /** Um passo do grafo do LangGraph: o que o nó decidiu e para onde foi. */
 export interface GraphStep {
@@ -460,13 +452,17 @@ export const ragApi = {
       body: file,
       headers: { 'Content-Type': 'application/pdf' },
     }),
-  upload: (payload: UploadPayload) =>
-    post<{ id: string; created: boolean; version: number; replaced: number; stats?: IngestStats }>('/documents', payload),
+  /** Entra na fila e volta na hora; o andamento vem de documentQueue. */
+  upload: (payload: UploadPayload) => post<{ jobId: string }>('/documents', payload),
+  documentQueue: () => request<DocumentQueueState>('/queue/documents'),
+  questionQueue: () => request<QuestionQueueState>('/queue/questions'),
+  cacheEntries: () => request<{ entries: CacheEntry[] }>('/cache').then((r) => r.entries),
   setActive: (id: string, active: boolean) =>
     request<{ id: string; active: boolean }>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) }),
-  indexSamples: () => post<{ ids: string[] }>('/samples', {}),
+  indexSamples: () => post<{ jobIds: string[] }>('/samples', {}),
+  reindexAll: () => post<{ jobIds: string[] }>('/reindex', {}),
   reindex: (id: string, params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) =>
-    post<{ id: string }>(`/documents/${id}/reindex`, params),
+    post<{ jobId: string }>(`/documents/${id}/reindex`, params),
   remove: (id: string) => request<void>(`/documents/${id}`, { method: 'DELETE' }),
   chunkEmbedding: (id: string) => request<ChunkEmbedding>(`/chunks/${id}/embedding`),
   search: (params: { query: string; accessProfile: AccessProfile; documentId: string | null; topN: number }) =>

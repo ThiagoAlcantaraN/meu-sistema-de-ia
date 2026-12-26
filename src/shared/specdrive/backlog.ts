@@ -1103,6 +1103,31 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('8cd40f9'), file('tests/integration/costs.test.ts', 'costs.test.ts')],
     completedAt: '2026-12-26',
   },
+  {
+    id: 'US-46',
+    featureId: 'FT-03.5',
+    title: 'Ver as filas e o cache funcionando na pipeline',
+    asA: 'recrutador técnico',
+    iWant: 'ver cada documento e cada pergunta passando pela fila e pelo cache',
+    soThat: 'eu entenda o que acontece quando chega mais trabalho do que o sistema atende na hora',
+    acceptanceCriteria: [
+      'A trilha mostra a fila de documentos, o cache e a fila de perguntas nos pontos em que entram',
+      'Os cartões andam ao vivo e dá para rever cada rodada, pausar e voltar no tempo',
+      'O documento que falha volta para a fila, e na terceira falha sai para a DLQ',
+      'A pergunta respondida pelo cache não entra na fila',
+      'Um reinício do servidor não perde documento nem grava duplicado',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Desenhei onde as filas e o cache entram na pipeline e defini que a tela mostrasse o motor funcionando: o que entrou, o que esperou e o que saiu.',
+      ai: 'Propôs a fila de documentos no Postgres e a de perguntas em memória, implementou as duas com o replay e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/documentQueue.ts', 'documentQueue.ts'), file('tests/integration/queue.test.ts', 'queue.test.ts')],
+    completedAt: '2026-12-26',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
