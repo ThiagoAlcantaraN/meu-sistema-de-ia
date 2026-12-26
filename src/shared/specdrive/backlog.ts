@@ -1196,7 +1196,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Explicou as medidas, implementou a conversão e ampliou o limite do tamanho.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/engine/chunkSize.ts', 'chunkSize.ts')],
+    evidence: [commit('0f938e2'), file('src/modules/rag/engine/chunkSize.ts', 'chunkSize.ts')],
     completedAt: '2026-12-26',
   },
 
