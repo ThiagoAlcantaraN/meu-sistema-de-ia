@@ -47,6 +47,28 @@ describe('tabela no PDF', () => {
     expect(text).not.toContain('Página');
   });
 
+  it('célula mesclada cortada pela quebra de página: a linha deslocada volta para as colunas certas', async () => {
+    const text = await read(
+      drawTable(780, WIDTHS, [HEADER, ['R1', 'Regra 1', '1%', '10'], [null, 'Regra 2', '2%', '20'], ['R2', 'Regra 1', '3%', '30']]),
+      // O PDF desenha a linha sem a célula de R2: tudo uma coluna à esquerda, e sem a última.
+      `${drawTable(780, WIDTHS, [HEADER])}\n${drawTable(740, WIDTHS.slice(0, 3), [['Regra 2', '4%', '40']])}\n${drawTable(700, WIDTHS, [['R3', 'Regra 1', '5%', '50']])}`
+    );
+    expect(text).toContain('| R2 | Regra 2 | 4% | 40 |\n| R3 | Regra 1 | 5% | 50 |');
+  });
+
+  it('uma célula vazia no fim, com borda, não é linha deslocada', async () => {
+    const text = await read(
+      drawTable(780, WIDTHS, [HEADER, ['R1', 'Regra 1', '1%', '10'], [null, 'Regra 2', '2%', '20']]),
+      drawTable(780, WIDTHS, [HEADER, ['R2', 'Regra 1', '3%', '']])
+    );
+    expect(text).toContain('| R2 | Regra 1 | 3% |  |');
+  });
+
+  it('palavra partida por falta de espaço na célula volta a ser uma só', async () => {
+    const text = await read(drawTable(780, [42, 100, 60], [['Tipo', 'Garantia exigida', 'Taxa'], [['Garanti', 'a única'], ['Regra', 'dois'], '2%']]));
+    expect(text).toContain('| Garantia única | Regra dois | 2% |');
+  });
+
   it('um quadro com borda em volta de um parágrafo não vira tabela', async () => {
     const text = await read(`50 700 400 60 re S\n${drawText('Atenção: isto é só um aviso.', 60, 740)}\n${drawText('Segunda linha do aviso.', 60, 720)}`);
     expect(text).toBe('Atenção: isto é só um aviso.\nSegunda linha do aviso.');

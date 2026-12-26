@@ -321,7 +321,9 @@ function slideText(text: string, offset: number, safeSize: number, safeOverlap: 
 function chunkWithTables(blocks: MarkdownBlock[], length: number, safeSize: number, safeOverlap: number, push: PushChunk) {
   const sentences = ({ columns, rows }: MarkdownTable) => rows.map((row) => `- ${rowSentence(columns, row)}`);
   const label = (from: number, to: number, total: number) =>
-    from === 1 && to === total ? `Tabela (${total} ${total === 1 ? 'linha' : 'linhas'}):` : `Tabela (linhas ${from} a ${to} de ${total}):`;
+    from === 1 && to === total
+      ? `Tabela (${total} ${total === 1 ? 'linha' : 'linhas'}):`
+      : `Tabela (${from === to ? `linha ${from}` : `linhas ${from} a ${to}`} de ${total}):`;
 
   const whole = blocks
     .map((block) =>

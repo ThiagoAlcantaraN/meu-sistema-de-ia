@@ -5,7 +5,7 @@ import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type ChunkEmbedding, type Quota, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
 import { MAX_CHUNK_CHARS, MAX_OVERLAP_CHARS, MIN_CHUNK_CHARS, toChars, toTokens, type SizeUnit } from '../../engine/chunkSize';
 import type { ParseFormat } from '../../engine/documentParser';
-import { FirstCutWalkthrough } from './FirstCutWalkthrough';
+import { ChunkWalkthrough } from './ChunkWalkthrough';
 import { StageSection } from './StageSection';
 
 interface ChunkingStageProps {
@@ -216,7 +216,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
       {/* 2.2 Overlap */}
       <StageSection
         step="2.2"
-        title="Overlap (sobreposição) e o primeiro recorte"
+        title="Overlap (sobreposição) e o recorte de cada chunk"
         description="Fiz cada chunk começar repetindo o fim do anterior: uma frase ou cláusula cortada na fronteira aparece inteira em pelo menos um dos dois, e a busca não perde a ideia no meio. O custo é armazenar e processar um pouco de texto repetido; por isso fico na faixa usual, entre 10% e 20% do tamanho do chunk."
       >
         <div className="mb-1.5 flex items-center justify-between text-xs">
@@ -240,7 +240,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
           className="w-full cursor-pointer accent-amber-600"
         />
 
-        <FirstCutWalkthrough documentId={doc.id} chunks={chunks} chunkSize={doc.chunk_size} />
+        <ChunkWalkthrough documentId={doc.id} chunks={chunks} chunkSize={doc.chunk_size} chunkOverlap={doc.chunk_overlap} />
       </StageSection>
 
       {changed && (

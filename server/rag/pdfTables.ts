@@ -27,6 +27,10 @@ export interface TableRow {
   cells: string[];
   /** Uma célula só, de ponta a ponta: título ou nome de um grupo de linhas. */
   full: boolean;
+  /** Quantas colunas do começo são células mescladas com a linha de cima ou de baixo. */
+  merged: number;
+  /** Quantas colunas do fim nem foram desenhadas: a linha acaba antes da borda da tabela. */
+  missing: number;
 }
 
 export interface PdfTable {
@@ -99,16 +103,33 @@ function runs(line: TextItem[], gap = COLUMN_GAP): { x0: number; x1: number }[] 
 /** A página tem pelo menos duas linhas com jeito de coluna? Se não, nem vale ler os traços dela. */
 export const mayHaveTable = (items: TextItem[]) => textLines(items).filter((line) => runs(line).length > 1).length >= 2;
 
-/** O texto de uma célula: as linhas dela numa só, com a palavra hifenizada refeita. */
-function cellText(items: TextItem[]): string {
+/** Vem depois de uma palavra completa: "Comitê" / "de Risco". */
+const LINKING_WORD = /^(d[eao]s?|em|com|por|para|ou|n[ao]s?)(\s|$)/;
+
+/**
+ * A palavra não coube na célula e foi partida no meio ("Garanti" / "a"): a linha
+ * é um pedaço só, sem espaço, e nem mais uma letra caberia nela.
+ */
+function isBrokenWord(line: TextItem[], next: TextItem[], width: number): boolean {
+  const [text, rest] = [line, next].map((items) => items.map((i) => i.text).join('').trim());
+  const sameWord = (/[a-zà-ÿ]$/i.test(text) && /^[a-zà-ÿ)]/.test(rest)) || (/\d$/.test(text) && /^[\d.,%]/.test(rest));
+  if (LINKING_WORD.test(rest)) return false;
+  const letter = (next[0].x1 - next[0].x0) / Math.max(1, next[0].text.length);
+  return sameWord && !/\s/.test(text) && line.at(-1)!.x1 - line[0].x0 + letter > width;
+}
+
+/** O texto de uma célula: as linhas dela numa só, com a palavra partida refeita. */
+function cellText(items: TextItem[], width: number): string {
   let text = '';
-  for (const line of textLines(items)) {
+  const lines = textLines(items);
+  for (const [n, line] of lines.entries()) {
     let part = '';
     line.forEach((item, i) => {
       part += (i > 0 && item.x0 - line[i - 1].x1 > item.size * 0.12 ? ' ' : '') + item.text;
     });
     part = part.trim();
-    text = /[a-zà-ÿ]-$/.test(text) && /^[a-zà-ÿ]/.test(part) ? text.slice(0, -1) + part : `${text} ${part}`;
+    if (/[a-zà-ÿ]-$/.test(text) && /^[a-zà-ÿ]/.test(part)) text = text.slice(0, -1) + part;
+    else text += (n > 0 && isBrokenWord(lines[n - 1], line, width) ? '' : ' ') + part;
   }
   return text.replace(/\s+/g, ' ').replace(/\|/g, '/').trim();
 }
@@ -300,7 +321,18 @@ function buildTable(grid: Grid, items: TextItem[]): PdfTable | null {
 
   const content = new Map<number, TextItem[]>();
   base.forEach((list, i) => content.set(root(i), [...(content.get(root(i)) ?? []), ...list]));
-  const text = new Map([...content].map(([k, list]) => [k, cellText(list)]));
+  // A largura útil de cada célula: a dela menos a margem interna, que é a menor distância entre um texto e a borda.
+  const columnsOf = new Map<number, [number, number]>();
+  base.forEach((_, i) => {
+    const [from, to] = columnsOf.get(root(i)) ?? [C, -1];
+    columnsOf.set(root(i), [Math.min(from, i % C), Math.max(to, i % C)]);
+  });
+  const sides = (k: number) => columnsOf.get(k)!.map((c, end) => xs[c + end]);
+  const padding = Math.max(
+    0,
+    Math.min(...[...content].flatMap(([k, list]) => list.flatMap((item) => [item.x0 - sides(k)[0], sides(k)[1] - item.x1])))
+  );
+  const text = new Map([...content].map(([k, list]) => [k, cellText(list, sides(k)[1] - sides(k)[0] - padding * 2)]));
   // A célula mesclada vale para todas as linhas e colunas que cobre: o texto se repete em cada uma.
   const value = (r: number, c: number) => text.get(root(at(r, c)))!;
   const columns = xs.slice(1).map((_, c) => c);
@@ -312,7 +344,17 @@ function buildTable(grid: Grid, items: TextItem[]): PdfTable | null {
 
   const isFull = (r: number) =>
     columns.every((c) => root(at(r, c)) === root(at(r, 0))) || (openRow[r] && Boolean(value(r, 0)) && columns.slice(1).every((c) => !value(r, c)));
-  const rows = keptRows.map((r) => ({ cells: keptColumns.map((c) => value(r, c)), full: isFull(r) }));
+  const count = (list: number[], test: (c: number) => boolean) => (list.findIndex((c) => !test(c)) + list.length + 1) % (list.length + 1);
+  const rows = keptRows.map((r) => {
+    const y = (ys[r] + ys[r + 1]) / 2;
+    const reachesEnd = v.length === 0 || v.some((line) => Math.abs(line.at - x1) <= SNAP && line.from <= y && line.to >= y);
+    return {
+      cells: keptColumns.map((c) => value(r, c)),
+      full: isFull(r),
+      merged: count(keptColumns, (c) => [r - 1, r + 1].some((n) => n >= 0 && n < R && root(at(n, c)) === root(at(r, c)))),
+      missing: reachesEnd ? 0 : count([...keptColumns].reverse(), (c) => !value(r, c)),
+    };
+  });
   const filled = rows.flatMap((row) => row.cells).filter(Boolean).length;
   if (filled < rows.length * keptColumns.length * 0.4) return null;
 
@@ -363,7 +405,16 @@ export function continueTable(table: PdfTable, next: PdfTable): PdfTable | null 
   const top = table.rows.findIndex((row) => !row.full) + table.headerRows;
   let repeated = 0;
   while (repeated < top && next.rows[repeated]?.cells.join('|') === table.rows[repeated].cells.join('|')) repeated++;
-  return { ...table, rows: [...table.rows, ...next.rows.slice(repeated)] };
+  const rows = next.rows.slice(repeated);
+
+  // A quebra de página caiu no meio de uma célula mesclada e o PDF não a desenhou de novo: as linhas
+  // seguintes vêm empurradas para a esquerda. Só desfaço se faltam no fim exatamente as colunas mescladas.
+  const merged = Math.max(...table.rows.slice(top).map((row) => row.merged));
+  const last = table.rows.at(-1)!;
+  for (let i = 0; i < rows.length && merged > 0 && !last.full && rows[i].missing === merged; i++) {
+    rows[i] = { ...rows[i], missing: 0, cells: [...last.cells.slice(0, merged), ...rows[i].cells.slice(0, -merged)] };
+  }
+  return { ...table, rows: [...table.rows, ...rows] };
 }
 
 /** Texto longo de ponta a ponta é uma observação, não o nome de um grupo. */
