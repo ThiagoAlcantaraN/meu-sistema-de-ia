@@ -51,6 +51,7 @@ Para quem quer ir direto ao ponto:
 | A chamada real ao modelo (Claude) | [`server/routes/agentChat.ts`](server/routes/agentChat.ts) |
 | A busca híbrida em uma consulta SQL (pgvector + full-text + RRF) | [`server/rag/search.ts`](server/rag/search.ts) |
 | As filas de documentos e de perguntas | [`server/rag/documentQueue.ts`](server/rag/documentQueue.ts) e [`questionQueue.ts`](server/rag/questionQueue.ts) |
+| As tabelas de um PDF remontadas célula a célula | [`server/rag/pdfTables.ts`](server/rag/pdfTables.ts) |
 | A resposta transmitida enquanto é escrita | [`server/http/eventStream.ts`](server/http/eventStream.ts) e [`liveAsk.ts`](src/modules/rag/engine/liveAsk.ts) |
 | O esquema do banco vetorial | [`db/migrations/`](db/migrations) |
 | Como a chave da API fica protegida | [`server/config.ts`](server/config.ts) e [`server/ai/claudeClient.ts`](server/ai/claudeClient.ts) |

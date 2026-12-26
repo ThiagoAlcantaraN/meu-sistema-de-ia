@@ -171,6 +171,11 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
             </select>
           </div>
         </div>
+        <p className="mt-4 max-w-3xl text-xs leading-relaxed text-slate-700">
+          <strong className="font-semibold text-slate-900">Tabela eu corto de outro jeito:</strong> nunca no meio de uma linha, e cada linha leva o
+          nome das colunas. Se a tabela não cabe num chunk, separo em grupos de linhas inteiras. Como cada linha já se explica sozinha, não
+          uso overlap entre elas. Explico o motivo na etapa Documento, em 1.3.
+        </p>
       </StageSection>
 
       {/* 2.2 Overlap */}

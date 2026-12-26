@@ -4,6 +4,7 @@ import type {
   DocumentSourceType,
   PipelineConfig,
 } from '../../../shared/types/domain';
+import { rowSentence, splitTables, type MarkdownBlock, type MarkdownTable } from './markdownTables';
 
 /**
  * Converte formatos heterogêneos (CSV, JSON, texto bruto, Markdown)
@@ -44,6 +45,7 @@ const isUpperCase = (line: string) => /[A-ZÀ-Ý]{4}/.test(line) && line === lin
 
 /** Reconhece uma linha que parece título em texto puro: normas, contratos e manuais. */
 function headingOf(line: string): HeadingKind | null {
+  if (line.startsWith('|')) return null;
   // Título é curto e não termina como frase; "1. Abra o app." é item de lista.
   if (line.length >= 90 || /[.,;:]$/.test(line)) return null;
   // CAPÍTULO II · TÍTULO I · ANEXO A (e, um nível abaixo, SEÇÃO III)
@@ -75,7 +77,7 @@ function promoteHeadings(lines: string[]): string[] {
     const { line, i } = filled[n];
     const next = filled[n + 1];
     // "CAPÍTULO II" costuma trazer o nome na linha de baixo: os dois formam um título só.
-    if (kind.bare && next && (kinds[n + 1]?.kind === 'maiúsculas' || (!kinds[n + 1] && next.line.length < 60 && !/[.,;:]$/.test(next.line)))) {
+    if (kind.bare && next && !next.line.startsWith('|') && (kinds[n + 1]?.kind === 'maiúsculas' || (!kinds[n + 1] && next.line.length < 60 && !/[.,;:]$/.test(next.line)))) {
       out[i] = `${'#'.repeat(kind.level)} ${line} · ${next.line}`;
       out[next.i] = '';
       n++;
@@ -105,29 +107,19 @@ function convertCsvToMarkdown(csvText: string, title: string): string {
   const headers = splitRow(rows[0]);
   const bodyRows = rows.slice(1).map(splitRow);
 
-  const mdLines: string[] = [
-    `# ${title}`,
-    '',
-    '<!-- rbac: Público Interno -->',
-    '## Tabela Estruturada (Convertida de CSV)',
-    '',
-    `| ${headers.join(' | ')} |`,
-    `| ${headers.map(() => '---').join(' | ')} |`,
-  ];
-
-  for (const cols of bodyRows) {
-    const padded = headers.map((_, idx) => cols[idx] ?? '');
-    mdLines.push(`| ${padded.join(' | ')} |`);
+  const perfilIdx = headers.findIndex((h) => /perfil|rbac|acesso/i.test(h));
+  const mdLines: string[] = [`# ${title}`, ''];
+  if (perfilIdx < 0) {
+    mdLines.push('## Tabela Estruturada (Convertida de CSV)', '', `| ${headers.join(' | ')} |`, `| ${headers.map(() => '---').join(' | ')} |`);
+    for (const cols of bodyRows) mdLines.push(`| ${headers.map((_, idx) => (cols[idx] ?? '').replace(/\|/g, '/')).join(' | ')} |`);
+    return mdLines.join('\n');
   }
 
-  // Também gera blocos semânticos por linha para melhorar precisão do chunking e RBAC por linha
-  mdLines.push('', `## ${ROWS_HEADING}`);
+  // Cada linha tem o seu perfil de acesso: vira uma seção própria, para nenhuma aparecer a quem não pode ver.
+  mdLines.push(`## ${ROWS_HEADING}`);
   for (const cols of bodyRows) {
-    const perfilIdx = headers.findIndex((h) => /perfil|rbac|acesso/i.test(h));
-    const perfil = perfilIdx >= 0 ? normalizeProfileTag(cols[perfilIdx]) : null;
-    if (perfil) {
-      mdLines.push('', `<!-- rbac: ${perfil} -->`);
-    }
+    // Perfil que não reconheço fica com o mais restrito.
+    mdLines.push('', `<!-- rbac: ${normalizeProfileTag(cols[perfilIdx]) ?? 'Diretoria & Segurança'} -->`);
     const itemTitle = cols[0] || 'Registro';
     mdLines.push(`### ${itemTitle}`);
     headers.forEach((h, idx) => {
@@ -265,10 +257,108 @@ export function splitMarkdownIntoSections(
   return sections;
 }
 
+type PushChunk = (content: string, overlapPrefix: string, start: number, end: number) => void;
+
+/** Texto corrido: janelas que terminam num limite natural e repetem o fim da anterior. */
+function slideText(text: string, offset: number, safeSize: number, safeOverlap: number, push: PushChunk) {
+  let localStart = 0;
+  let previousTail = '';
+
+  while (localStart < text.length) {
+    const rawEnd = Math.min(text.length, localStart + safeSize);
+    let adjustedEnd = rawEnd;
+
+    // Ajusta o corte para o último limite natural de parágrafo, ponto final ou espaço
+    if (rawEnd < text.length) {
+      const windowSlice = text.slice(localStart, rawEnd);
+      const minBreak = Math.floor(safeSize * 0.6);
+      const newlineBreak = windowSlice.lastIndexOf('\n');
+      const periodBreak = windowSlice.lastIndexOf('. ');
+      const spaceBreak = windowSlice.lastIndexOf(' ');
+
+      if (newlineBreak >= minBreak) {
+        adjustedEnd = localStart + newlineBreak + 1;
+      } else if (periodBreak >= minBreak) {
+        adjustedEnd = localStart + periodBreak + 1;
+      } else if (spaceBreak >= minBreak) {
+        adjustedEnd = localStart + spaceBreak;
+      }
+    }
+
+    const coreSegment = text.slice(localStart, adjustedEnd).trim();
+    if (!coreSegment) {
+      localStart = adjustedEnd + 1;
+      continue;
+    }
+
+    // Constrói overlap real apenas a partir do 2º chunk da seção para não duplicar cabeçalhos vazios
+    push(previousTail ? `${previousTail}\n${coreSegment}` : coreSegment, previousTail, offset + localStart, offset + adjustedEnd);
+    if (adjustedEnd >= text.length) break;
+
+    // Calcula cauda do chunk atual para servir de overlap do próximo chunk
+    if (safeOverlap > 0) {
+      const tailCandidate = coreSegment.slice(-safeOverlap);
+      const firstSpace = tailCandidate.indexOf(' ');
+      previousTail =
+        firstSpace > 0 && firstSpace < tailCandidate.length - 12
+          ? tailCandidate.slice(firstSpace + 1).trim()
+          : tailCandidate.trim();
+    } else {
+      previousTail = '';
+    }
+
+    localStart = adjustedEnd;
+  }
+}
+
+/**
+ * Seção com tabela. Cada linha é escrita com o nome das colunas e nunca é
+ * cortada: um valor não se separa da regra a que pertence. Se tudo couber num
+ * chunk só, fica junto; senão, as linhas são agrupadas até o tamanho do chunk.
+ * Não há overlap entre linhas, porque cada uma já se explica sozinha.
+ */
+function chunkWithTables(blocks: MarkdownBlock[], length: number, safeSize: number, safeOverlap: number, push: PushChunk) {
+  const sentences = ({ columns, rows }: MarkdownTable) => rows.map((row) => `- ${rowSentence(columns, row)}`);
+  const label = (from: number, to: number, total: number) =>
+    from === 1 && to === total ? `Tabela (${total} ${total === 1 ? 'linha' : 'linhas'}):` : `Tabela (linhas ${from} a ${to} de ${total}):`;
+
+  const whole = blocks
+    .map((block) =>
+      block.kind === 'text' ? block.text.trim() : [label(1, block.table.rows.length, block.table.rows.length), ...sentences(block.table)].join('\n')
+    )
+    .join('\n');
+  if (whole.length <= safeSize) return push(whole, '', 0, length);
+
+  /** Um título sem corpo não vira chunk: vai no começo da tabela logo abaixo. */
+  let heading = '';
+  let headingStart = 0;
+  for (const block of blocks) {
+    if (block.kind === 'text') {
+      const onlyHeading = block.text.split('\n').every((line) => !line.trim() || /^#{1,3}\s/.test(line));
+      if (onlyHeading) [heading, headingStart] = [block.text.trim(), block.start];
+      else slideText(block.text, block.start, safeSize, safeOverlap, push);
+      continue;
+    }
+    const rows = sentences(block.table);
+    const span = (block.end - block.start) / Math.max(1, rows.length);
+    for (let from = 0; from < rows.length; ) {
+      const prefix = from === 0 && heading ? `${heading}\n` : '';
+      let to = from + 1;
+      let size = prefix.length + 40 + rows[from].length;
+      while (to < rows.length && size + rows[to].length + 1 <= safeSize) size += rows[to++].length + 1;
+      const start = from === 0 && heading ? headingStart : Math.round(block.start + span * from);
+      push(`${prefix}${label(from + 1, to, rows.length)}\n${rows.slice(from, to).join('\n')}`, '', start, Math.round(block.start + span * to));
+      from = to;
+    }
+    heading = '';
+  }
+}
+
 /**
  * Executa o chunking deslizante sobre as seções em Markdown, preservando:
  * - Quebra natural próxima a limites de sentença/espaço
  * - Overlap real extraído do chunk anterior dentro da mesma seção (ou fronteira contínua)
+ * - Tabelas: cada linha inteira, com o nome das colunas (chunkWithTables)
  * - Cálculo exato de posições (charStart, charEnd) e tokens estimados
  */
 export function generateChunks(
@@ -287,87 +377,36 @@ export function generateChunks(
   let globalCursor = 0;
 
   for (const section of sections) {
-    const text = section.body;
-    let localStart = 0;
-    let previousTail = '';
-
-    while (localStart < text.length) {
-      const rawEnd = Math.min(text.length, localStart + safeSize);
-      let adjustedEnd = rawEnd;
-
-      // Ajusta o corte para o último limite natural de parágrafo, ponto final ou espaço
-      if (rawEnd < text.length) {
-        const windowSlice = text.slice(localStart, rawEnd);
-        const minBreak = Math.floor(safeSize * 0.6);
-        const newlineBreak = windowSlice.lastIndexOf('\n');
-        const periodBreak = windowSlice.lastIndexOf('. ');
-        const spaceBreak = windowSlice.lastIndexOf(' ');
-
-        if (newlineBreak >= minBreak) {
-          adjustedEnd = localStart + newlineBreak + 1;
-        } else if (periodBreak >= minBreak) {
-          adjustedEnd = localStart + periodBreak + 1;
-        } else if (spaceBreak >= minBreak) {
-          adjustedEnd = localStart + spaceBreak;
-        }
-      }
-
-      const coreSegment = text.slice(localStart, adjustedEnd).trim();
-      if (!coreSegment) {
-        localStart = adjustedEnd + 1;
-        continue;
-      }
-
-      // Constrói overlap real apenas a partir do 2º chunk da seção para não duplicar cabeçalhos vazios
-      const overlapPrefix = previousTail;
-      const fullContent = overlapPrefix
-        ? `${overlapPrefix}\n${coreSegment}`
-        : coreSegment;
-
+    const push = (content: string, overlapPrefix: string, start: number, end: number) => {
       const chunkIndex = chunks.length;
-      const charStart = globalCursor + localStart;
-      const charEnd = globalCursor + adjustedEnd;
-
       chunks.push({
         id: `${documentId}-chunk-${String(chunkIndex + 1).padStart(2, '0')}`,
         index: chunkIndex,
-        content: fullContent,
+        content,
         overlapPrefix,
-        sizeChars: fullContent.length,
+        sizeChars: content.length,
         metadata: {
           documentId,
           documentTitle,
           sectionHeading: section.heading,
           accessProfile: section.accessProfile,
-          charStart,
-          charEnd,
-          estimatedTokens: Math.max(1, Math.ceil(fullContent.length / 4)),
+          charStart: globalCursor + start,
+          charEnd: globalCursor + end,
+          estimatedTokens: Math.max(1, Math.ceil(content.length / 4)),
           overlapChars: overlapPrefix.length,
           sourceFormat,
           ingestedAt,
         },
       });
+    };
 
-      if (adjustedEnd >= text.length) {
-        break;
-      }
-
-      // Calcula cauda do chunk atual para servir de overlap do próximo chunk
-      if (safeOverlap > 0) {
-        const tailCandidate = coreSegment.slice(-safeOverlap);
-        const firstSpace = tailCandidate.indexOf(' ');
-        previousTail =
-          firstSpace > 0 && firstSpace < tailCandidate.length - 12
-            ? tailCandidate.slice(firstSpace + 1).trim()
-            : tailCandidate.trim();
-      } else {
-        previousTail = '';
-      }
-
-      localStart = adjustedEnd;
+    const blocks = splitTables(section.body);
+    if (!blocks.some((block) => block.kind === 'table')) {
+      slideText(section.body, 0, safeSize, safeOverlap, push);
+    } else {
+      chunkWithTables(blocks, section.body.length, safeSize, safeOverlap, push);
     }
-
-    globalCursor += text.length + 2;
+    globalCursor += section.body.length + 2;
   }
 
   return chunks;

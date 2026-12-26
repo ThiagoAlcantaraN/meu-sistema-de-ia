@@ -1152,6 +1152,30 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('fc870d5'), file('server/http/eventStream.ts', 'eventStream.ts'), file('tests/integration/askStream.test.ts', 'askStream.test.ts')],
     completedAt: '2026-12-26',
   },
+  {
+    id: 'US-48',
+    featureId: 'FT-03.5',
+    title: 'Consultar tabelas de um PDF sem misturar as colunas',
+    asA: 'visitante',
+    iWant: 'perguntar sobre um valor que está numa tabela do documento',
+    soThat: 'a resposta traga o valor da linha certa',
+    acceptanceCriteria: [
+      'A tabela do PDF é remontada com linhas e colunas, inclusive com célula quebrada ou mesclada',
+      'A tabela que continua na página seguinte vira uma só, sem repetir o cabeçalho',
+      'Nenhuma linha é cortada entre dois chunks, e cada uma leva o nome das colunas',
+      'A etapa Documento explica o problema, a solução e o limite dela',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 8,
+    split: {
+      me: 'Percebi no resultado do parse que a tabela de taxas tinha perdido as colunas, questionei o efeito disso no chunking e defini que a explicação fosse para a pipeline.',
+      ai: 'Encontrou a causa na leitura do PDF, propôs a solução, implementou a remontagem e o corte por linha e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/rag/pdfTables.ts', 'pdfTables.ts'), file('tests/unit/tables.test.ts', 'tables.test.ts')],
+    completedAt: '2026-12-26',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

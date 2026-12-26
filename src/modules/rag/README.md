@@ -20,6 +20,8 @@
 | `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
 | `components/pipeline/StreamingStage.tsx` | Etapa 6: a resposta aparecendo enquanto é escrita, e quanto a espera diminuiu. |
 | `components/LiveAnswer.tsx` | O texto ao vivo, com o passo atual e o aviso de rascunho, igual no chat, na TAI e nas etapas. |
+| `components/pipeline/TableParseSection.tsx` | Dentro da etapa 1: o que faço quando o documento tem tabela. |
+| `engine/markdownTables.ts` | Separa as tabelas do texto e escreve cada linha com o nome das colunas (usado também pelo servidor). |
 | `engine/liveAsk.ts` | Lê a transmissão do servidor e monta o que a tela mostra. |
 | `components/pipeline/AnswerStage.tsx` | Etapa 7: a resposta com os guardrails de entrada e de saída. |
 | `components/pipeline/EvalsStage.tsx` | Etapa 8: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
@@ -44,6 +46,8 @@ O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`
 - Sem documento marcado, `POST /api/rag/ask` responde que não há documentos para consultar, sem chamar a Cohere nem o Claude.
 
 - **Limites:** texto de até 1 MB e PDF de até 15 MB. PDF escaneado é recusado, porque não há OCR.
+- **Tabela em PDF:** `server/rag/pdfTables.ts` cruza a posição dos textos com as linhas e os fundos desenhados na página e remonta a grade, com célula mesclada, cabeçalho de dois níveis, faixa de título e continuação na página seguinte. No chunking, cada linha é escrita com o nome das colunas e nunca é cortada (`engine/markdownTables.ts`). Tabela sem nenhum traço continua como texto corrido. O banco guarda só o resultado da leitura: documento enviado antes desta versão precisa ser enviado de novo.
+- **CSV com perfil por linha:** cada linha vira uma seção com o seu perfil de acesso; a tabela inteira não é indexada, para uma linha restrita não aparecer num chunk aberto.
 - **Documento longo:** no PDF, cabeçalho e rodapé repetidos, número de página e linhas de sumário saem, e as linhas quebradas pela margem voltam a ser um parágrafo (`server/rag/pdf.ts`). Capítulos, seções e anexos viram o título de cada chunk. Um regulamento de teste de 84 páginas virou 421 chunks em cerca de 7 segundos.
 
 ## Quem pode gastar

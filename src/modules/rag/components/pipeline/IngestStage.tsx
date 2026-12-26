@@ -8,6 +8,7 @@ import { QuotaNote } from './useQuota';
 import { ragApi, type Quota, type DocumentDetail, type DocumentSummary, type SourceType, type StoredChunk, type UploadPayload } from '../../api/ragApi';
 import { stripRbacCommentsForDisplay } from '../../engine/chunkingEngine';
 import type { ParseFormat } from '../../engine/documentParser';
+import { TableParseSection } from './TableParseSection';
 
 /** Parâmetros de chunking usados na primeira indexação (ajustáveis depois, no Chunking). */
 const DEFAULT_CHUNK_SIZE = 650;
@@ -614,6 +615,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           </div>
         </div>
       </section>
+
+      <TableParseSection document={doc} />
     </div>
   );
 };
