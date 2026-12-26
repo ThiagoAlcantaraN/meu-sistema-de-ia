@@ -1100,7 +1100,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Propôs gravar o momento da limpeza em vez de apagar o histórico, implementou no servidor e na tela e escreveu os testes.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('tests/integration/costs.test.ts', 'costs.test.ts')],
+    evidence: [commit('8cd40f9'), file('tests/integration/costs.test.ts', 'costs.test.ts')],
     completedAt: '2026-12-26',
   },
 
