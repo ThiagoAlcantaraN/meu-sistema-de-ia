@@ -68,7 +68,8 @@ describe('retry e DLQ', () => {
       ['a']
     );
     expect(at).toHaveLength(3);
-    expect(at[2] - at[1]).toBeGreaterThan(at[1] - at[0]);
+    // Cada espera dura pelo menos o configurado (com 1 ms de folga do relógio); com o computador ocupado, pode durar mais.
+    options.retryDelaysMs.forEach((delay, i) => expect(at[i + 1] - at[i]).toBeGreaterThanOrEqual(delay - 1));
     expect((await queue.stats()).dead).toBe(0);
   });
 

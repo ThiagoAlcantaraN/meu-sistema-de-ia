@@ -63,7 +63,8 @@ describe('fila de documentos', () => {
     expect(types(dead).at(-1)).toBe('dlq');
     expect(JSON.stringify(dead)).not.toContain('segredo interno');
     expect((await finishedJob(app, good)).status).toBe('done');
-    expect(await quotaUses()).toBe(0);
+    // A cota volta logo depois de o trabalho ser encerrado.
+    await vi.waitFor(async () => expect(await quotaUses()).toBe(0));
   });
 
   it('o servidor caiu no meio: o trabalho é retomado, sem duplicar o documento', async () => {
