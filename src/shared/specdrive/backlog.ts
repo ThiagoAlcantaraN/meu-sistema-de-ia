@@ -1125,7 +1125,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Propôs a fila de documentos no Postgres e a de perguntas em memória, implementou as duas com o replay e escreveu os testes.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('server/rag/documentQueue.ts', 'documentQueue.ts'), file('tests/integration/queue.test.ts', 'queue.test.ts')],
+    evidence: [commit('db218ce'), file('server/rag/documentQueue.ts', 'documentQueue.ts'), file('tests/integration/queue.test.ts', 'queue.test.ts')],
     completedAt: '2026-12-26',
   },
 
