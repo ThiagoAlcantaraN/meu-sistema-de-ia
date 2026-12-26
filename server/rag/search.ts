@@ -84,7 +84,7 @@ export interface RerankedHit {
   score: number;
 }
 
-export type QuerySource = 'pipeline' | 'chat' | 'guardrails' | 'entendimento';
+export type QuerySource = 'pipeline' | 'chat' | 'guardrails' | 'entendimento' | 'respostas';
 
 export interface SearchResponse {
   queryId: string;

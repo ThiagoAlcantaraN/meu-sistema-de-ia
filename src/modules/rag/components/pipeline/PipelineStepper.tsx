@@ -52,7 +52,7 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
   return (
     <nav
       aria-label="Etapas da pipeline de RAG"
-      className="@container rounded-xl border border-slate-200 bg-white px-4 py-5 [--w:2.25rem] sm:px-6 sm:[--w:5rem] xl:[--w:7rem]"
+      className="@container rounded-xl border border-slate-200 bg-white px-4 py-5 [--w:1.75rem] sm:px-6 sm:[--w:5rem] xl:[--w:7rem]"
     >
       <div className="relative">
         {stations
@@ -74,7 +74,7 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
                   className="group relative z-10 flex w-(--w) shrink-0 flex-col items-center text-center focus:outline-none"
                 >
                   <span
-                    className={`relative flex h-9 w-9 items-center sm:h-14 sm:w-14 justify-center rounded-full border-2 transition-all group-focus-visible:ring-4 group-focus-visible:ring-blue-200 ${
+                    className={`relative flex h-7 w-7 items-center sm:h-14 sm:w-14 justify-center rounded-full border-2 transition-all group-focus-visible:ring-4 group-focus-visible:ring-blue-200 ${
                       isActive
                         ? 'border-blue-600 bg-blue-600 text-white shadow-lg shadow-blue-600/25 ring-4 ring-blue-100'
                         : isPast
@@ -82,9 +82,9 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
                           : 'border-slate-300 bg-white text-slate-400 group-hover:border-slate-400 group-hover:text-slate-600'
                     }`}
                   >
-                    <stage.Icon className="h-5 w-5 sm:h-6 sm:w-6" aria-hidden="true" />
+                    <stage.Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" />
                     <span
-                      className={`absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full font-mono text-[10px] font-semibold ring-2 ring-white ${
+                      className={`absolute -right-1 -top-1.5 flex h-4 w-4 items-center sm:-top-1 sm:h-5 sm:w-5 justify-center rounded-full font-mono text-[10px] font-semibold ring-2 ring-white ${
                         isActive || isPast ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-600'
                       }`}
                     >
@@ -106,7 +106,7 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
                 {!isLast && (
                   <span
                     aria-hidden="true"
-                    className={`-mx-px mt-[17px] h-0.5 flex-1 rounded-full sm:-mx-[13px] sm:mt-7 xl:-mx-[29px] transition-colors ${index < progress ? 'bg-blue-600' : 'bg-slate-200'}`}
+                    className={`-mx-px mt-[13px] h-0.5 flex-1 rounded-full sm:-mx-[13px] sm:mt-7 xl:-mx-[29px] transition-colors ${index < progress ? 'bg-blue-600' : 'bg-slate-200'}`}
                   />
                 )}
               </li>

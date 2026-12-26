@@ -166,7 +166,7 @@ const VerdictPill: React.FC<{ run: StoredAskRun }> = ({ run }) => (
   </span>
 );
 
-/** Etapa 8: o que aconteceu com as perguntas de verdade, do indicador ao rastro de uma só. */
+/** Etapa 9: o que aconteceu com as perguntas de verdade, do indicador ao rastro de uma só. */
 export const ObserveStage: React.FC<{ ready: boolean }> = ({ ready }) => {
   const [days, setDays] = useState<(typeof PERIODS)[number]>(30);
   const [metrics, setMetrics] = useState<AskMetrics | null>(null);
@@ -204,7 +204,7 @@ export const ObserveStage: React.FC<{ ready: boolean }> = ({ ready }) => {
   return (
     <div className="space-y-5">
       <StageSection
-        step="8.1"
+        step="9.1"
         title="Como a pipeline se sai com perguntas reais"
         description="Os Evals medem a qualidade com perguntas que eu já conheço. Aqui acompanho o que acontece depois de publicar: cada pergunta do chat, da TAI ou destas telas entra na conta, inclusive as que falharam."
         aside={
@@ -264,7 +264,7 @@ export const ObserveStage: React.FC<{ ready: boolean }> = ({ ready }) => {
 
       {stages.length > 0 && (
         <StageSection
-          step="8.2"
+          step="9.2"
           title="Onde o tempo vai"
           description="O tempo de cada nó do grafo. Metade das execuções termina dentro da parte escura (p50), e 95% até o fim da clara (p95)."
         >
@@ -290,7 +290,7 @@ export const ObserveStage: React.FC<{ ready: boolean }> = ({ ready }) => {
 
       <div id="rastro" className="scroll-mt-4">
         <StageSection
-          step="8.3"
+          step="9.3"
           title="O rastro de uma pergunta"
           description="Quando um indicador piora, abro uma pergunta e vejo cada nó e cada chamada externa: a ordem, o tempo, os tokens, o custo e onde parou."
         >
@@ -342,7 +342,7 @@ export const ObserveStage: React.FC<{ ready: boolean }> = ({ ready }) => {
       </div>
 
       <StageSection
-        step="8.4"
+        step="9.4"
         title="Para revisar"
         description="Voto negativo, falha, resposta reprovada ou pergunta sem trecho. Depois de entender o que houve, transformo a pergunta em um caso dos Evals, e a próxima rodada mostra se o problema voltou."
       >
@@ -380,7 +380,7 @@ export const ObserveStage: React.FC<{ ready: boolean }> = ({ ready }) => {
       </StageSection>
 
       <StageSection
-        step="8.5"
+        step="9.5"
         title="Como implementei"
         description="Usei o OpenTelemetry, o padrão aberto de rastreamento, com os nomes que ele define para IA generativa. Se eu trocar de ferramenta, troco o destino, não a instrumentação."
         aside={

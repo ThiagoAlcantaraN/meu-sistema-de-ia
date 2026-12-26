@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -15,7 +15,9 @@ import type {
   DocumentChunk,
   DocumentRecord,
 } from '../../../shared/types/domain';
+import type { LiveAsk } from '../engine/liveAsk';
 import { AnswerFeedback } from './AnswerFeedback';
+import { LiveAnswer, VerifiedBadge } from './LiveAnswer';
 import { MarkdownRenderer } from '../../../shared/components/MarkdownRenderer';
 
 interface AgentChatViewProps {
@@ -30,6 +32,8 @@ interface AgentChatViewProps {
   ragDatabaseReady: boolean;
   messages: ChatMessage[];
   isLoading: boolean;
+  /** A resposta sendo escrita agora. */
+  live: LiveAsk | null;
   onSendMessage: (question: string) => Promise<void>;
   onClearChat: () => void;
 }
@@ -45,12 +49,20 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
   ragDatabaseReady,
   messages,
   isLoading,
+  live,
   onSendMessage,
   onClearChat,
 }) => {
   const [input, setInput] = useState('');
   const [expandedSourceKey, setExpandedSourceKey] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+
+  // Acompanha o texto que cresce, a menos que a pessoa tenha rolado para reler algo.
+  useEffect(() => {
+    const list = listRef.current;
+    if (live && list && list.scrollHeight - list.scrollTop - list.clientHeight < 160) list.scrollTop = list.scrollHeight;
+  }, [live]);
 
   const authorizedCount = useMemo(
     () =>
@@ -179,7 +191,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
       </div>
 
       {/* Área de mensagens */}
-      <div className="mt-4 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 space-y-5">
+      <div ref={listRef} className="mt-4 flex-1 overflow-y-auto rounded-lg border border-slate-200 bg-white p-5 space-y-5">
         {messages.length === 0 ? (
           <div className="h-full flex flex-col items-center justify-center text-center max-w-xl mx-auto py-8 space-y-5">
             <div className="space-y-1.5">
@@ -259,6 +271,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                   ) : (
                     <div className="text-sm text-slate-800">
                       <MarkdownRenderer markdown={msg.content} />
+                      {msg.verified && <VerifiedBadge />}
                       {msg.runId && <AnswerFeedback runId={msg.runId} />}
                     </div>
                   )}
@@ -342,9 +355,15 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
 
         {isLoading && (
           <div className="flex justify-start">
-            <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-              Recuperando chunks autorizados e sintetizando resposta...
-            </div>
+            {live ? (
+              <div className="w-full max-w-3xl rounded-lg border border-slate-200 bg-slate-50/40 p-4 text-sm text-slate-800">
+                <LiveAnswer live={live} />
+              </div>
+            ) : (
+              <div className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                Recuperando chunks autorizados e sintetizando resposta...
+              </div>
+            )}
           </div>
         )}
         <div ref={messagesEndRef} />

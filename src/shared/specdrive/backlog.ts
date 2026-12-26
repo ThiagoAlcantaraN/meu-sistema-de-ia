@@ -1128,6 +1128,30 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('db218ce'), file('server/rag/documentQueue.ts', 'documentQueue.ts'), file('tests/integration/queue.test.ts', 'queue.test.ts')],
     completedAt: '2026-12-26',
   },
+  {
+    id: 'US-47',
+    featureId: 'FT-03.5',
+    title: 'Ler a resposta enquanto ela é escrita',
+    asA: 'visitante',
+    iWant: 'ver o texto aparecer à medida que o modelo escreve',
+    soThat: 'eu comece a ler antes, sem esperar numa tela parada',
+    acceptanceCriteria: [
+      'O texto aparece aos poucos no chat, na TAI e nas etapas da pipeline que respondem',
+      'Enquanto não é conferido, o texto tem o aviso de rascunho',
+      'Se a conferência reprovar, o rascunho sai da tela',
+      'A etapa Respostas explica o streaming e mostra a espera pela primeira palavra das últimas perguntas',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi o streaming, decidi mostrar o texto antes da conferência com o aviso de rascunho e defini uma etapa própria, Respostas, logo depois do Reranking.',
+      ai: 'Mostrou o conflito entre transmitir e conferir, implementou no servidor e nas telas e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('server/http/eventStream.ts', 'eventStream.ts'), file('tests/integration/askStream.test.ts', 'askStream.test.ts')],
+    completedAt: '2026-12-26',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

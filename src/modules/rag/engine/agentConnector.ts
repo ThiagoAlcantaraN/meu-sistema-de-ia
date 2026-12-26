@@ -1,4 +1,6 @@
 import type { AccessProfile, ConnectorMode, DocumentSourceType, RetrievedSource } from '../../../shared/types/domain';
+import { isVerified, ragApi } from '../api/ragApi';
+import type { LiveAsk } from './liveAsk';
 
 export interface AgentQueryInput {
   question: string;
@@ -10,12 +12,16 @@ export interface AgentQueryInput {
   connectorMode: ConnectorMode;
   /** true quando o servidor tem banco + Cohere: a busca acontece no servidor (/api/rag/ask). */
   useDatabase?: boolean;
+  /** Recebe os passos e o texto enquanto a resposta é escrita (só com a busca no servidor). */
+  onLive?: (live: LiveAsk) => void;
 }
 
 export interface AgentQueryResponse {
   answer: string;
   /** A pergunta gravada em rag.ask_runs, para o voto. Só existe quando a resposta veio do banco. */
   runId?: string;
+  /** A conferência das fontes aprovou a resposta. */
+  verified?: boolean;
   modelLabel: string;
   connectorUsed: ConnectorMode;
   /** Trechos que a busca no banco devolveu (substituem os do motor local). */
@@ -61,18 +67,6 @@ export async function queryAgentConnector(
   return executeLocalGroundedConnector(params);
 }
 
-interface AskSource {
-  chunkId: string;
-  documentId: string;
-  documentTitle: string;
-  fileName: string;
-  chunkIndex: number;
-  sectionHeading: string;
-  accessProfile: AccessProfile;
-  content: string;
-  score: number;
-}
-
 const sourceTypeOf = (fileName: string): DocumentSourceType => {
   const ext = fileName.split('.').pop()?.toLowerCase();
   return ext === 'md' || ext === 'csv' || ext === 'json' ? ext : 'txt';
@@ -107,23 +101,12 @@ function guardrailLabel(
  * (com o filtro de acesso no SQL), reordena com a Cohere e responde com o Claude.
  */
 async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<AgentQueryResponse> {
-  const response = await fetch('/api/rag/ask', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ question: params.question, accessProfile: params.userProfile, history: params.history }),
-  });
-  const payload = (await response.json().catch(() => ({}))) as {
-    answer?: string;
-    model?: string | null;
-    error?: string;
-    sources?: AskSource[];
-    blockedByAccess?: number;
-    guardrails?: { verdict: string; claims: { supported: boolean }[] };
-    route?: { runId: string | null; cache: { status: string } | null };
-  };
-  if (!response.ok) throw new Error(payload.error || `Erro HTTP ${response.status} ao consultar /api/rag/ask.`);
+  const payload = await ragApi.ask(
+    { question: params.question, accessProfile: params.userProfile, history: params.history, source: 'chat' },
+    params.onLive ?? (() => undefined)
+  );
 
-  const sources: RetrievedSource[] = (payload.sources ?? []).map((s) => ({
+  const sources: RetrievedSource[] = payload.sources.map((s) => ({
     score: s.score,
     matchedTerms: [],
     chunk: {
@@ -150,10 +133,11 @@ async function executeDatabaseRagConnector(params: AgentQueryInput): Promise<Age
   return {
     answer: payload.answer || 'Resposta vazia retornada pelo modelo.',
     runId: payload.route?.runId ?? undefined,
-    modelLabel: guardrailLabel(payload.model ?? null, payload.guardrails, payload.route?.cache?.status === 'hit'),
+    verified: isVerified(payload),
+    modelLabel: guardrailLabel(payload.model, payload.guardrails, payload.route?.cache?.status === 'hit'),
     connectorUsed: 'claude-api',
     sources,
-    blockedByRbacCount: payload.blockedByAccess ?? 0,
+    blockedByRbacCount: payload.blockedByAccess,
   };
 }
 

@@ -4,6 +4,8 @@ import type { CacheEntry } from '../../../../shared/types/pipelineQueue';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type CacheInfo, type StoredAskRun } from '../../api/ragApi';
+import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
+import { LiveAnswer } from '../LiveAnswer';
 import { AnswerCachePanel } from './AnswerCachePanel';
 import { dateTime } from './askRunLabels';
 import { StageSection } from './StageSection';
@@ -52,7 +54,8 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
   const [entries, setEntries] = useState<CacheEntry[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [question, setQuestion] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<LiveAsk | null>(null);
+  const busy = live !== null;
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -67,16 +70,16 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
   const ask = async (text: string) => {
     if (!text.trim()) return;
     setQuestion(text);
-    setBusy(true);
+    setLive(LIVE_START);
     setError(null);
     try {
-      const result = await ragApi.ask({ question: text, accessProfile: userProfile, source: 'entendimento' });
+      const result = await ragApi.ask({ question: text, accessProfile: userProfile, source: 'entendimento' }, setLive);
       await load();
       setSelectedId(result.route?.runId ?? null);
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setLive(null);
       onUsage();
     }
   };
@@ -147,6 +150,12 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
           <p role="alert" className="mt-2 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
             {error}
           </p>
+        )}
+
+        {live && (
+          <div className="mt-3 rounded-lg border border-slate-200 p-3 text-xs text-slate-800">
+            <LiveAnswer live={live} />
+          </div>
         )}
 
         {run && cache ? (

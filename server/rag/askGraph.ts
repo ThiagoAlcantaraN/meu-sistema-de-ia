@@ -17,6 +17,9 @@
  * - verificar: citações + fidelidade. Se o modelo menor errou, o grafo volta e
  *   tenta de novo com o maior antes de desistir.
  *
+ * O texto é transmitido enquanto o modelo escreve (onProgress), antes de `verificar`:
+ * é um rascunho. Reprovado, um `reset` o apaga da tela e o resultado final traz o aviso.
+ *
  * Cada nó grava um passo (o que decidiu, quanto tempo levou, qual modelo usou) e
  * a execução inteira vai para rag.ask_runs, que a etapa "Entendimento" mostra.
  * A pergunta também é um trace do OpenTelemetry (server/observability/tracing.ts):
@@ -25,6 +28,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
+import type { AskProgress } from '../../src/shared/types/askStream';
 import type { AccessProfile } from '../../src/shared/types/domain';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { claudeClient } from '../ai/claudeClient';
@@ -67,6 +71,8 @@ export interface GraphStep {
   next: GraphNode | 'fim';
   /** Quando o nó começou (ausente nas perguntas gravadas antes da fila). */
   startedAt?: string;
+  /** Só em `responder`: quanto quem perguntou esperou, desde o envio, pela primeira palavra. */
+  firstTextMs?: number;
 }
 
 export interface QuestionAnalysis {
@@ -100,6 +106,7 @@ const AskState = Annotation.Root({
   source: Annotation<QuerySource>,
   useCache: Annotation<boolean>,
   turn: Annotation<QuestionTurn>,
+  onProgress: Annotation<(event: AskProgress) => void>,
 
   question: Annotation<string>,
   analysis: Annotation<QuestionAnalysis | null>,
@@ -430,8 +437,14 @@ async function responder(state: State): Promise<Partial<State>> {
   const t = performance.now();
   const attempt = state.attempts + 1;
   const model = attempt > 1 || state.analysis?.complexity !== 'simples' ? LARGE_MODEL : SMALL_MODEL;
+  if (attempt > 1) state.onProgress({ type: 'reset' });
+  let firstTextMs: number | undefined;
   const { answer, model: usedModel } = await generateGroundedAnswer({
     model,
+    onText: (text) => {
+      firstTextMs ??= Date.now() - Date.parse(state.steps[0].startedAt!);
+      state.onProgress({ type: 'text', text });
+    },
     question: state.analysis?.standaloneQuestion ?? state.question,
     documentTitle: `${state.documentCount} documento(s) marcado(s) para consulta`,
     userProfile: state.accessProfile,
@@ -456,6 +469,7 @@ async function responder(state: State): Promise<Partial<State>> {
         node: 'responder',
         ms: since(t),
         model: usedModel,
+        firstTextMs,
         detail:
           attempt > 1
             ? 'Segunda tentativa, com o modelo maior, depois da reprovação.'
@@ -512,7 +526,7 @@ async function verificar(state: State): Promise<Partial<State>> {
         ms: since(t),
         model: verification.model,
         detail: failed
-          ? 'Reprovada com o modelo maior: a resposta não é entregue.'
+          ? 'Reprovada com o modelo maior: o texto é retirado e entra um aviso.'
           : `Aprovada: citações válidas e ${verification.claims.filter((c) => c.supported).length} de ${verification.claims.length} afirmação(ões) apoiadas.`,
         next: 'fim',
       },
@@ -526,13 +540,16 @@ async function verificar(state: State): Promise<Partial<State>> {
 
 const stopIfDone = (next: GraphNode) => (state: State) => (state.verdict ? END : next);
 
-/** Marca quando o nó começou: a tela da fila mostra a pergunta andando. */
+/** Marca quando o nó começou e avisa quem acompanha: a tela mostra a pergunta andando. */
 const timed =
   (name: GraphNode, node: (state: State) => Promise<Partial<State>>) =>
   async (state: State): Promise<Partial<State>> => {
     const startedAt = state.turn.start(name);
+    state.onProgress({ type: 'node', node: name });
     const update = await node(state);
-    return { ...update, steps: update.steps?.map((s) => ({ ...s, startedAt })) };
+    const steps = update.steps?.map((s) => ({ ...s, startedAt }));
+    for (const step of steps ?? []) state.onProgress({ type: 'step', step });
+    return { ...update, steps };
   };
 
 export const askGraph = new StateGraph(AskState)
@@ -591,6 +608,8 @@ interface AskInput {
   history: ChatTurn[];
   source: QuerySource;
   useCache: boolean;
+  /** Acompanha a execução: os nós, os passos e o texto ainda não conferido. */
+  onProgress?: (event: AskProgress) => void;
 }
 
 /** Roda o grafo e grava a execução, também quando ela falha. Falha ao gravar o rastro nunca derruba a resposta. */
@@ -630,6 +649,7 @@ async function execute(input: AskInput, question: QuestionTrace, turn: QuestionT
     source: input.source,
     useCache: input.useCache,
     turn,
+    onProgress: input.onProgress ?? (() => undefined),
     question: input.question,
     analysis: null,
     cache: null,

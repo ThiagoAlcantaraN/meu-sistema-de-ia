@@ -11,6 +11,8 @@ import type {
 } from '../../shared/types/domain';
 import { MarkdownRenderer } from '../../shared/components/MarkdownRenderer';
 import { AnswerFeedback } from '../rag/components/AnswerFeedback';
+import { LiveAnswer, VerifiedBadge } from '../rag/components/LiveAnswer';
+import type { LiveAsk } from '../rag/engine/liveAsk';
 import { CorujaTai } from './CorujaTai';
 
 /** Nome do agente, exibido na pílula abaixo da coruja e no cabeçalho da conversa. */
@@ -33,6 +35,8 @@ interface OwlAssistantProps {
   isOpen: boolean;
   onToggleOpen: () => void;
   agentState: AgentVisualState;
+  /** A resposta sendo escrita agora. */
+  live: LiveAsk | null;
   activeDocument: DocumentRecord;
   chunkCount: number;
   userProfile: AccessProfile;
@@ -133,6 +137,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
   isOpen,
   onToggleOpen,
   agentState,
+  live,
   activeDocument,
   chunkCount,
   userProfile,
@@ -173,7 +178,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
   // Rola para a última mensagem.
   useEffect(() => {
     if (isOpen) endOfList.current?.scrollIntoView({ block: 'end' });
-  }, [items, isBusy, isOpen]);
+  }, [items, isBusy, isOpen, live]);
 
   // Arrastar: segurando a coruja ou o topo da conversa. Moveu mais que 4 px = arraste (não abre/fecha).
   const startDrag = (e: React.PointerEvent) => {
@@ -358,6 +363,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
                 <div key={item.id} className="flex justify-start">
                   <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-coruja-muted px-3 py-1.5 text-xs leading-snug text-slate-900">
                     {item.error ? <span className="text-red-700">{item.error}</span> : <MarkdownRenderer markdown={item.content} />}
+                    {item.verified && <VerifiedBadge />}
                     <SourceList item={item} />
                     {item.runId && <AnswerFeedback runId={item.runId} />}
                     {item.shortcuts?.map((sc) => (
@@ -393,7 +399,13 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
 
             {isBusy && (
               <div className="flex justify-start">
-                <p className="rounded-2xl rounded-bl-sm bg-coruja-muted px-3 py-1.5 text-xs text-slate-500">Pensando…</p>
+                {live ? (
+                  <div className="max-w-[85%] rounded-2xl rounded-bl-sm bg-coruja-muted px-3 py-1.5 text-xs leading-snug text-slate-900">
+                    <LiveAnswer live={live} />
+                  </div>
+                ) : (
+                  <p className="rounded-2xl rounded-bl-sm bg-coruja-muted px-3 py-1.5 text-xs text-slate-500">Pensando…</p>
+                )}
               </div>
             )}
             <div ref={endOfList} />

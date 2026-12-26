@@ -101,6 +101,8 @@ export interface ChatMessage {
   modelLabel?: string;
   /** A pergunta gravada no servidor, para o voto. */
   runId?: string;
+  /** A conferência das fontes aprovou a resposta. */
+  verified?: boolean;
   sources?: RetrievedSource[];
   blockedByRbacCount?: number;
   error?: string;
@@ -129,6 +131,8 @@ export interface HomeConversationItem {
   userProfile: AccessProfile;
   /** A pergunta gravada no servidor, para o voto. */
   runId?: string;
+  /** A conferência das fontes aprovou a resposta. */
+  verified?: boolean;
   sources?: RetrievedSource[];
   blockedByRbacCount?: number;
   shortcuts?: HomeActionShortcut[];

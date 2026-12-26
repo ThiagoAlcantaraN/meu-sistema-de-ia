@@ -35,6 +35,7 @@
  */
 import express, { Router, type Request, type Response } from 'express';
 import { ACCESS_PROFILES } from '../../src/shared/rbac/accessControl';
+import type { AskStreamEvent } from '../../src/shared/types/askStream';
 import type { AccessProfile } from '../../src/shared/types/domain';
 import { cohereConfigured } from '../ai/cohere';
 import { claudeClient } from '../ai/claudeClient';
@@ -46,6 +47,7 @@ import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../
 import { documentQueueState, enqueueDocuments, pendingDocuments } from '../rag/documentQueue';
 import { sampleInputs, type IngestInput } from '../rag/ingest';
 import { questionQueueState } from '../rag/questionQueue';
+import { openEventStream, wantsEventStream } from '../http/eventStream';
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
 import { cacheEntries, cacheStats, purgeAnswers } from '../rag/answerCache';
 import { LARGE_MODEL, SMALL_MODEL, askGraphMermaid, listAskRuns, runAskGraph } from '../rag/askGraph';
@@ -551,7 +553,7 @@ ragRouter.get('/rag/evals/runs/:id', async (req, res) => {
   }
 });
 
-const ASK_SOURCES = ['chat', 'guardrails', 'entendimento'] as const;
+const ASK_SOURCES = ['chat', 'guardrails', 'entendimento', 'respostas'] as const;
 const askSource = (value: unknown): QuerySource =>
   ASK_SOURCES.includes(value as (typeof ASK_SOURCES)[number]) ? (value as QuerySource) : 'chat';
 
@@ -562,6 +564,9 @@ const askSource = (value: unknown): QuerySource =>
  * + rerank → resposta com o modelo escolhido → guardrails de saída, com uma
  * segunda tentativa no modelo maior se o menor for reprovado. Só os trechos que
  * voltam da busca vão para o Claude; a tela não escolhe nem envia os trechos.
+ *
+ * Com Accept: text/event-stream, transmite os passos e o texto enquanto saem
+ * (src/shared/types/askStream.ts); sem ele, responde o JSON inteiro no fim.
  */
 ragRouter.post('/rag/ask', searchLimit, (req, res) =>
   metered(
@@ -588,6 +593,8 @@ async function askHandler(req: Request, res: Response) {
     .slice(-6)
     .map((t: { role: 'user' | 'assistant'; text: string }) => ({ role: t.role, text: t.text.slice(0, 2000) }));
 
+  // Os erros de cima ainda saem como JSON com o status certo; daqui em diante a transmissão já começou.
+  const stream = wantsEventStream(req) ? openEventStream<AskStreamEvent<unknown>>(res) : null;
   try {
     const run = await runAskGraph({
       question: rawQuestion,
@@ -595,6 +602,7 @@ async function askHandler(req: Request, res: Response) {
       history,
       source: askSource(req.body?.source),
       useCache: req.body?.useCache !== false,
+      onProgress: stream?.send,
     });
     const guardrails: GuardrailReport = {
       verdict: run.verdict,
@@ -603,7 +611,7 @@ async function askHandler(req: Request, res: Response) {
       draftAnswer: run.draft,
       faithfulness: run.faithfulness,
     };
-    res.json({
+    const result = {
       answer: run.answer,
       model: run.answerModel,
       sources: run.sources,
@@ -629,8 +637,17 @@ async function askHandler(req: Request, res: Response) {
         verification: run.timings.verification ?? 0,
         total: run.totalMs,
       },
-    });
+    };
+    if (!stream) return res.json(result);
+    stream.send({ type: 'done', result });
+    stream.close();
   } catch (error) {
+    if (stream) {
+      // A mensagem de um erro inesperado pode ter detalhes do servidor: fica no log.
+      if (!(error instanceof AnswerError)) console.error('POST /api/rag/ask:', error);
+      stream.send({ type: 'error', error: error instanceof AnswerError ? error.message : 'Não foi possível responder agora. Tente de novo em instantes.' });
+      return stream.close();
+    }
     if (error instanceof AnswerError) return res.status(error.status).json({ error: error.message });
     fail(res, error, 'POST /api/rag/ask');
   }

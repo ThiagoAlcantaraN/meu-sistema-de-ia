@@ -11,6 +11,7 @@ import type {
 } from '../../shared/types/domain';
 import { AgentChatView } from './components/AgentChatView';
 import { RagPipelineView } from './components/RagPipelineView';
+import type { LiveAsk } from './engine/liveAsk';
 
 interface RagModuleViewProps {
   documents: DocumentRecord[];
@@ -23,6 +24,7 @@ interface RagModuleViewProps {
   ragDatabaseReady: boolean;
   messages: ChatMessage[];
   isChatLoading: boolean;
+  chatLive: LiveAsk | null;
   onBackHome: () => void;
   onSelectDocument: (docId: string) => void;
   onUpdateConfig: (next: PipelineConfig) => void;
@@ -54,6 +56,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
   ragDatabaseReady,
   messages,
   isChatLoading,
+  chatLive,
   onBackHome,
   onSelectDocument,
   onUpdateConfig,
@@ -122,6 +125,7 @@ export const RagModuleView: React.FC<RagModuleViewProps> = ({
           ragDatabaseReady={ragDatabaseReady}
           messages={messages}
           isLoading={isChatLoading}
+          live={chatLive}
           onSendMessage={onSendMessage}
           onClearChat={onClearChat}
         />

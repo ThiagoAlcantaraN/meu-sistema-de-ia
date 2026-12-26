@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useQuota } from './pipeline/useQuota';
-import { Activity, ArrowLeft, ArrowRight, ClipboardCheck, DatabaseZap, FileInput, GitBranch, Layers, ListOrdered, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
+import { Activity, ArrowLeft, ArrowRight, ClipboardCheck, DatabaseZap, FileInput, GitBranch, Layers, ListOrdered, MessageSquareText, Scissors, SearchCode, ShieldCheck } from 'lucide-react';
 import type { AccessProfile } from '../../../shared/types/domain';
 import {
   ragApi,
@@ -26,10 +26,11 @@ import { QuestionQueueStage } from './pipeline/QuestionQueueStage';
 import { PipelineStepper, type PipelineStage, type PipelineStation } from './pipeline/PipelineStepper';
 import { RerankingStage } from './pipeline/RerankingStage';
 import { SetupPanel } from './pipeline/SetupPanel';
+import { StreamingStage } from './pipeline/StreamingStage';
 import { UnderstandingStage } from './pipeline/UnderstandingStage';
 import { useQueueState } from './pipeline/useQueueState';
 
-type StepId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'answer' | 'evals' | 'observe';
+type StepId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'streaming' | 'answer' | 'evals' | 'observe';
 type StationId = 'document-queue' | 'cache' | 'question-queue';
 type StageId = StepId | StationId;
 
@@ -39,7 +40,8 @@ const STAGES: PipelineStage<StageId>[] = [
   { id: 'understand', label: 'Entendimento', caption: 'Desambiguação e roteamento com LangGraph', Icon: GitBranch },
   { id: 'search', label: 'Busca híbrida', caption: 'Lexical + embeddings no Postgres', Icon: SearchCode },
   { id: 'rerank', label: 'Reranking', caption: 'Reordenação com Cohere', Icon: ListOrdered },
-  { id: 'answer', label: 'Guardrails', caption: 'Resposta verificada antes de sair', Icon: ShieldCheck },
+  { id: 'streaming', label: 'Respostas', caption: 'Texto na tela enquanto é escrito', Icon: MessageSquareText },
+  { id: 'answer', label: 'Guardrails', caption: 'Resposta conferida com as fontes', Icon: ShieldCheck },
   { id: 'evals', label: 'Evals', caption: 'Qualidade medida a cada rodada', Icon: ClipboardCheck },
   { id: 'observe', label: 'Observar', caption: 'Rastro, custo e qualidade das perguntas reais', Icon: Activity },
 ];
@@ -61,9 +63,10 @@ const ORDER: { id: StageId; name: string; step: number }[] = [
   { id: 'question-queue', name: 'Fila de perguntas', step: 2 },
   { id: 'search', name: 'Busca híbrida', step: 3 },
   { id: 'rerank', name: 'Reranking', step: 4 },
-  { id: 'answer', name: 'Guardrails', step: 5 },
-  { id: 'evals', name: 'Evals', step: 6 },
-  { id: 'observe', name: 'Observar', step: 7 },
+  { id: 'streaming', name: 'Respostas', step: 5 },
+  { id: 'answer', name: 'Guardrails', step: 6 },
+  { id: 'evals', name: 'Evals', step: 7 },
+  { id: 'observe', name: 'Observar', step: 8 },
 ];
 
 interface RagPipelineViewProps {
@@ -330,6 +333,14 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onChangeUserProfile={onChangeUserProfile}
             onUsage={bumpCost}
             onOpenQueue={() => setStage('question-queue')}
+          />
+        ) : stage === 'streaming' ? (
+          <StreamingStage
+            ready={Boolean(ready)}
+            claudeReady={Boolean(status?.claude)}
+            userProfile={userProfile}
+            onChangeUserProfile={onChangeUserProfile}
+            onUsage={bumpCost}
           />
         ) : stage === 'question-queue' ? (
           <QuestionQueueStage ready={Boolean(ready)} quota={quota} onUsage={bumpCost} />

@@ -3,6 +3,7 @@
  * Tudo o que a tela mostra vem do banco (Postgres + pgvector) e da Cohere.
  */
 import type { AccessProfile } from '../../../shared/types/domain';
+import { applyEvent, LIVE_START, readAskStream, type LiveAsk } from '../engine/liveAsk';
 import type { CacheEntry, DocumentQueueState, QuestionQueueState } from '../../../shared/types/pipelineQueue';
 import { studyToken } from '../../study/studyApi';
 
@@ -84,7 +85,7 @@ export interface SearchHit {
   matchedTerms?: string[];
 }
 
-export type QuerySource = 'pipeline' | 'chat' | 'guardrails' | 'entendimento';
+export type QuerySource = 'pipeline' | 'chat' | 'guardrails' | 'entendimento' | 'respostas';
 
 export interface SearchResult {
   queryId: string;
@@ -255,17 +256,22 @@ export interface UploadPayload {
   chunkOverlap: number;
 }
 
-async function request<T>(path: string, init?: RequestInit): Promise<T> {
+async function send(path: string, init?: RequestInit): Promise<Response> {
   const headers = new Headers(init?.headers ?? (init?.body ? { 'Content-Type': 'application/json' } : undefined));
   // Com o login do dono, o servidor libera a cota dele e as ações sobre os documentos.
   const token = studyToken.get();
   if (token) headers.set('Authorization', `Bearer ${token}`);
-  const res = await fetch(`/api/rag${path}`, { ...init, headers });
+  return fetch(`/api/rag${path}`, { ...init, headers });
+}
+
+async function read<T>(res: Response): Promise<T> {
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error || `O servidor respondeu ${res.status}.`);
   return data as T;
 }
+
+const request = async <T>(path: string, init?: RequestInit) => read<T>(await send(path, init));
 
 const post = <T>(path: string, body: unknown) => request<T>(path, { method: 'POST', body: JSON.stringify(body) });
 
@@ -316,6 +322,9 @@ export interface GraphStep {
   model?: string;
   detail: string;
   next: GraphNode | 'fim';
+  startedAt?: string;
+  /** Só em `responder`: a espera, desde o envio, pela primeira palavra. */
+  firstTextMs?: number;
 }
 
 export interface QuestionAnalysis {
@@ -427,6 +436,32 @@ export interface AskResult {
   timingsMs: { embedding: number; hybridSql: number; rerank: number; answer: number; verification: number; total: number };
 }
 
+/** A conferência das fontes rodou e aprovou (também vale para a resposta que veio do cache). */
+export const isVerified = (r: AskResult) =>
+  r.guardrails.verdict === 'passed' && r.guardrails.checks.filter((c) => c.id === 'faithfulness').at(-1)?.status === 'passed';
+
+export interface AskParams {
+  question: string;
+  accessProfile: AccessProfile;
+  history?: { role: 'user' | 'assistant'; text: string }[];
+  source?: 'chat' | 'guardrails' | 'entendimento' | 'respostas';
+  /** false: ignora o cache semântico e roda a pergunta inteira. */
+  useCache?: boolean;
+}
+
+/** Pergunta e acompanha: `onLive` recebe os passos e o texto enquanto saem; a promessa traz a resposta conferida. */
+async function ask(params: AskParams, onLive?: (live: LiveAsk) => void): Promise<AskResult> {
+  const res = await send('/ask', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: onLive ? 'text/event-stream' : 'application/json' },
+    body: JSON.stringify({ history: [], source: 'guardrails', ...params }),
+  });
+  // Um erro antes de começar (limite de uso, pergunta vazia) vem como JSON comum.
+  if (!onLive || !res.body || !res.headers.get('content-type')?.includes('text/event-stream')) return read<AskResult>(res);
+  let live = LIVE_START;
+  return readAskStream<AskResult>(res.body, (event) => onLive((live = applyEvent(live, event))));
+}
+
 /** Quanto quem está vendo ainda pode gastar (server/rag/quota.ts). */
 export interface QuotaState {
   allowed: boolean;
@@ -471,14 +506,7 @@ export const ragApi = {
   resetCosts: () => post<{ resetAt: string }>('/costs/reset', {}),
   queries: () => request<{ queries: QuerySummary[] }>('/queries?limit=15').then((r) => r.queries),
   query: (id: string) => request<SearchResult>(`/queries/${id}`),
-  ask: (params: {
-    question: string;
-    accessProfile: AccessProfile;
-    history?: { role: 'user' | 'assistant'; text: string }[];
-    source?: 'guardrails' | 'entendimento';
-    /** false: ignora o cache semântico e roda a pergunta inteira. */
-    useCache?: boolean;
-  }) => post<AskResult>('/ask', { history: [], source: 'guardrails', ...params }),
+  ask,
   graph: () => request<{ mermaid: string; smallModel: string; largeModel: string }>('/graph'),
   askRuns: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15').then((r) => r.runs),
   askRunsToReview: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15&review=1').then((r) => r.runs),

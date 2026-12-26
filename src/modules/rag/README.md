@@ -18,9 +18,12 @@
 | `components/pipeline/AnswerCachePanel.tsx` | O cache semântico por dentro, com os números de uso, a calibragem e o que protege a resposta guardada. |
 | `components/pipeline/HybridSearchStage.tsx` | Etapa 4: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
 | `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
-| `components/pipeline/AnswerStage.tsx` | Etapa 6: a resposta com os guardrails de entrada e de saída. |
-| `components/pipeline/EvalsStage.tsx` | Etapa 7: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
-| `components/pipeline/ObserveStage.tsx` | Etapa 8: indicadores das perguntas reais, tempo por nó, rastro de uma pergunta (`TraceWaterfall.tsx`) e a lista para revisar, que vira caso dos Evals. |
+| `components/pipeline/StreamingStage.tsx` | Etapa 6: a resposta aparecendo enquanto é escrita, e quanto a espera diminuiu. |
+| `components/LiveAnswer.tsx` | O texto ao vivo, com o passo atual e o aviso de rascunho, igual no chat, na TAI e nas etapas. |
+| `engine/liveAsk.ts` | Lê a transmissão do servidor e monta o que a tela mostra. |
+| `components/pipeline/AnswerStage.tsx` | Etapa 7: a resposta com os guardrails de entrada e de saída. |
+| `components/pipeline/EvalsStage.tsx` | Etapa 8: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
+| `components/pipeline/ObserveStage.tsx` | Etapa 9: indicadores das perguntas reais, tempo por nó, rastro de uma pergunta (`TraceWaterfall.tsx`) e a lista para revisar, que vira caso dos Evals. |
 | `components/AnswerFeedback.tsx` | "A resposta ajudou?", no chat, na TAI e nas etapas que respondem. |
 | `components/AgentChatView.tsx` | Chat com o agente, citações e alternância Simulador Local / API Claude. |
 | `engine/chunkingEngine.ts` | Conversão TXT/MD/CSV/JSON → Markdown e chunking com overlap (usado também pelo servidor). |
@@ -112,7 +115,7 @@ O passo 3 é obrigatório. Na calibragem (`npx tsx scripts/calibrate-cache.ts`, 
 - **Acesso:** o perfil faz parte da chave, e as fontes são relidas do banco com o filtro de acesso.
 - **Validade:** a chave leva a impressão digital dos chunks ativos, dos modelos e da versão da pipeline; mudou a base, a resposta antiga não é encontrada. Tudo vence em 7 dias.
 - **Qualidade:** só entra resposta aprovada na verificação, de pergunta sem conversa antes.
-- **Sem cache:** os Evals e a etapa Guardrails rodam sempre a pergunta inteira.
+- **Sem cache:** os Evals e as etapas Respostas e Guardrails rodam sempre a pergunta inteira.
 - **Por que não Redis:** o projeto já tem pgvector e o gargalo é o modelo, não o banco. Com muito tráfego ou várias instâncias, a escolha muda.
 
 ## Custo da pipeline
@@ -124,7 +127,17 @@ O bloco acima das etapas soma o custo real de cada chamada (`server/rag/usage.ts
 - **Limpar** (só com o login do dono) zera a soma para uma leva nova de testes. Grava o momento em `rag.cost_resets` e a tela soma dali em diante; as linhas de `rag.usage_operations` e a cota do dia continuam como estavam.
 - **Sem roteamento** é uma estimativa: o Claude Opus faz tudo, sem índice nem reranker, então os documentos inteiros vão para o prompt (≈ 4 caracteres por token). Indexar não custaria nada; cada busca e cada pergunta pagam a leitura da base inteira.
 
-## Guardrails (etapa 5)
+## Streaming da resposta
+
+`POST /api/rag/ask` com `Accept: text/event-stream` transmite os passos do grafo e o texto enquanto o modelo escreve (`server/http/eventStream.ts`; os eventos estão em `src/shared/types/askStream.ts`). Sem esse cabeçalho, a mesma rota responde o JSON inteiro no fim.
+
+- **Rascunho até conferir:** a verificação de fidelidade precisa do texto completo, então ele aparece antes dela, com aviso. Reprovado, sai da tela: vem a segunda versão (`reset`) ou o aviso no resultado final.
+- **O que vale é o `done`:** histórico, cache e rastro só recebem a resposta conferida.
+- **Do cache:** já está conferida e chega de uma vez, sem rascunho.
+- **Medida:** `firstTextMs`, no passo `responder` de `rag.ask_runs.steps`, guarda a espera pela primeira palavra.
+- **Por que SSE e não WebSocket:** só o servidor fala, numa requisição HTTP comum.
+
+## Guardrails (etapa 7)
 
 Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`server/rag/guardrails.ts`):
 
@@ -133,8 +146,8 @@ Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`ser
 | Entrada | Prompt injection (padrões em português e inglês) | Bloqueia sem chamar a Cohere nem o Claude |
 | Entrada | Dados pessoais (CPF, cartão, e-mail) | Mascara antes da busca, do modelo e do log |
 | Recuperação | Nota mínima do rerank (0,10) | O agente diz que não encontrou |
-| Saída | Citações `[Fonte N]` existentes | A resposta não é entregue |
-| Saída | Fidelidade: um segundo Claude (Haiku) recebe a pergunta, a resposta e os trechos e confere cada afirmação. A escolha do modelo está medida em `scripts/calibrate-verifier.ts` | A resposta não é entregue |
+| Saída | Citações `[Fonte N]` existentes | O texto sai da tela e entra um aviso |
+| Saída | Fidelidade: um segundo Claude (Haiku) recebe a pergunta, a resposta e os trechos e confere cada afirmação. A escolha do modelo está medida em `scripts/calibrate-verifier.ts` | O texto sai da tela e entra um aviso |
 
 Os Evals podem medir a fidelidade (opção "Medir também a fidelidade das respostas") e gravam a impressão digital do prompt de resposta, para mostrar quando ele mudou entre duas rodadas.
 

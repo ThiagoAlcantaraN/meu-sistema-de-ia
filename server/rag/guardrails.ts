@@ -272,7 +272,7 @@ export async function verifyFaithfulness(input: VerifyInput): Promise<Verificati
       unsupported === 0 ? 'passed' : 'failed',
       unsupported === 0
         ? `${supported} de ${claims.length} afirmação(ões) apoiadas pelos trechos.`
-        : `${unsupported} de ${claims.length} afirmação(ões) sem apoio nos trechos: a resposta não é entregue.`,
+        : `${unsupported} de ${claims.length} afirmação(ões) sem apoio nos trechos: a resposta é retirada.`,
       claims,
       supported / claims.length,
       model
@@ -287,7 +287,7 @@ export async function verifyFaithfulness(input: VerifyInput): Promise<Verificati
 export function blockedOutputAnswer(checks: GuardrailCheck[]): string {
   const reasons = checks.filter((c) => c.status === 'failed').map((c) => `- **${c.label}:** ${c.detail}`);
   return [
-    'Não consegui montar uma resposta confiável com base nos documentos, então ela não foi exibida.',
+    'Não consegui montar uma resposta confiável com base nos documentos. O que foi escrito não passou na conferência e foi retirado.',
     '',
     ...reasons,
     '',

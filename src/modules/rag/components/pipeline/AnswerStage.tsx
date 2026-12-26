@@ -15,7 +15,9 @@ import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type AskResult, type GuardrailCheck, type GuardrailStatus, type GuardrailVerdict } from '../../api/ragApi';
+import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
 import { AnswerFeedback } from '../AnswerFeedback';
+import { LiveAnswer } from '../LiveAnswer';
 
 interface AnswerStageProps {
   ready: boolean;
@@ -63,7 +65,7 @@ const VERDICTS: Record<GuardrailVerdict, { title: string; text: string; tone: st
   },
   'blocked-output': {
     title: 'Bloqueada na saída',
-    text: 'O Claude escreveu uma resposta, mas ela não passou na verificação. O usuário recebe um aviso no lugar dela.',
+    text: 'O Claude escreveu uma resposta, mas ela não passou na verificação. O rascunho sai da tela e entra um aviso no lugar.',
     tone: 'border-rose-200 bg-rose-50 text-rose-900',
     Icon: ShieldAlert,
   },
@@ -110,27 +112,28 @@ const NotRun: React.FC<{ text: string }> = ({ text }) => (
 );
 
 /**
- * Etapa 6: a resposta e os guardrails. Diferente dos Evals (uma medição feita à
+ * Etapa 7: a resposta e os guardrails. Diferente dos Evals (uma medição feita à
  * parte), os guardrails rodam em toda pergunta real, no caminho entre a busca e
- * o usuário: o que não passa não é entregue.
+ * o usuário: o que não passa sai da tela.
  */
 export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, userProfile, onChangeUserProfile, onUsage }) => {
   const [question, setQuestion] = useState('');
   const [result, setResult] = useState<AskResult | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<LiveAsk | null>(null);
+  const busy = live !== null;
   const [error, setError] = useState<string | null>(null);
 
   const ask = async (q: string, profile: AccessProfile) => {
     if (!q.trim()) return;
-    setBusy(true);
+    setLive(LIVE_START);
     setError(null);
     try {
       // Esta etapa mostra cada guardrail rodando, então a resposta não vem do cache.
-      setResult(await ragApi.ask({ question: q, accessProfile: profile, useCache: false }));
+      setResult(await ragApi.ask({ question: q, accessProfile: profile, useCache: false }, setLive));
     } catch (e) {
       setError((e as Error).message);
     } finally {
-      setBusy(false);
+      setLive(null);
       onUsage?.();
     }
   };
@@ -151,15 +154,15 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
 
   return (
     <div className="space-y-5">
-      {/* 5.1 Perguntar */}
+      {/* 7.1 Perguntar */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header>
-          <p className="font-mono text-[11px] font-semibold text-blue-700">6.1</p>
+          <p className="font-mono text-[11px] font-semibold text-blue-700">7.1</p>
           <h2 className="text-sm font-semibold text-slate-900">Resposta com os guardrails ligados</h2>
           <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-slate-500">
             Coloquei guardrails em <strong className="font-medium text-slate-700">toda pergunta real</strong>: verificações
             antes da busca e depois que o Claude escreve. Os Evals, na próxima etapa, medem a pipeline à parte; os guardrails
-            decidem, a cada pergunta, se a resposta pode chegar ao usuário. O chat passa pelo mesmo caminho.
+            decidem, a cada pergunta, se a resposta fica ou sai da tela. O chat passa pelo mesmo caminho.
           </p>
         </header>
 
@@ -222,7 +225,11 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
         {!claudeReady && ready && (
           <p className="mt-3 text-[11px] text-amber-700">ANTHROPIC_API_KEY não configurada no servidor: a resposta não pode ser gerada.</p>
         )}
-        {busy && <p className="mt-3 text-[11px] text-blue-800">Verificando a pergunta, buscando, gerando e conferindo a resposta…</p>}
+        {live && (
+          <div className="mt-3 rounded-lg border border-slate-200 p-4 text-sm text-slate-800">
+            <LiveAnswer live={live} />
+          </div>
+        )}
         {error && <p className="mt-3 text-[11px] font-medium text-rose-700">{error}</p>}
       </section>
 
@@ -237,10 +244,10 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums">{result.timingsMs.total} ms</span>
           </div>
 
-          {/* 5.2 Trilha */}
+          {/* 7.2 Trilha */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-[11px] font-semibold text-blue-700">6.2</p>
+              <p className="font-mono text-[11px] font-semibold text-blue-700">7.2</p>
               <h2 className="text-sm font-semibold text-slate-900">O caminho da pergunta</h2>
               <p className="mt-0.5 text-xs text-slate-500">Cada verificação, na ordem em que rodou no servidor.</p>
             </header>
@@ -316,12 +323,12 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             </ol>
           </section>
 
-          {/* 5.3 Afirmações */}
+          {/* 7.3 Afirmações */}
           {g.claims.length > 0 && (
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <header className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] font-semibold text-blue-700">6.3</p>
+                  <p className="font-mono text-[11px] font-semibold text-blue-700">7.3</p>
                   <h2 className="text-sm font-semibold text-slate-900">Afirmações conferidas</h2>
                   <p className="mt-0.5 max-w-3xl text-xs text-slate-500">
                     Uso um segundo Claude para separar a resposta em afirmações e conferir cada uma contra os trechos. Tratei
@@ -369,10 +376,10 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             </section>
           )}
 
-          {/* 6.4 Resposta */}
+          {/* 7.4 Resposta */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-[11px] font-semibold text-blue-700">{g.claims.length ? '6.4' : '6.3'}</p>
+              <p className="font-mono text-[11px] font-semibold text-blue-700">{g.claims.length ? '7.4' : '7.3'}</p>
               <h2 className="text-sm font-semibold text-slate-900">Resposta</h2>
             </header>
             <div className={`mt-3 grid grid-cols-1 gap-3 ${g.draftAnswer && g.verdict === 'blocked-output' ? 'lg:grid-cols-2' : ''}`}>
@@ -383,7 +390,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
                 </div>
               )}
               <div className="rounded-lg border border-slate-200 p-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">O que o usuário recebe</p>
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">A resposta final</p>
                 <MarkdownRenderer markdown={result.answer} />
                 {result.route?.runId && <AnswerFeedback runId={result.route.runId} />}
               </div>

@@ -27,26 +27,30 @@ export async function generateGroundedAnswer(params: {
   userProfile: string;
   chunks: AgentChunkPayload[];
   history: ChatTurn[];
+  /** Recebe cada pedaço do texto assim que o modelo escreve. */
+  onText?: (text: string) => void;
 }): Promise<{ answer: string; model: string }> {
   if (!claudeClient) throw new AnswerError('ANTHROPIC_API_KEY não configurada no servidor.', 503);
 
   const model = params.model ?? config.claudeModel;
   try {
-    const response = await traceChat('answer', model, () =>
-      claudeClient!.beta.messages.create({
+    const response = await traceChat('answer', model, () => {
+      const stream = claudeClient!.beta.messages.stream({
         model,
         max_tokens: 16000,
         // Resposta curta e fundamentada nos trechos: esforço baixo basta e responde mais rápido.
         output_config: { effort: 'low' },
-        // Se o modelo recusar por política, a API refaz a mesma chamada num modelo de fallback.
+        // Se o modelo recusar por política, a API continua num modelo de fallback, na mesma transmissão.
         // O Haiku não tem fallback no servidor: a recusa volta como stop_reason 'refusal'.
         ...(model.startsWith('claude-haiku')
           ? {}
           : { betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' as const }),
         system: buildSystemInstruction(params.userProfile),
         messages: [{ role: 'user', content: buildPromptInput(params) }],
-      })
-    );
+      });
+      if (params.onText) stream.on('text', params.onText);
+      return stream.finalMessage();
+    });
 
     recordClaudeUsage('answer', response.model, response.usage);
     recordSourcesText(params.chunks.map((c) => c.content).join('\n'));

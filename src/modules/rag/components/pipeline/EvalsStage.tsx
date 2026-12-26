@@ -337,7 +337,7 @@ interface EvalsStageProps {
 }
 
 /**
- * Etapa 7 da pipeline: avaliação contínua. Um conjunto fixo de perguntas com a
+ * Etapa 8 da pipeline: avaliação contínua. Um conjunto fixo de perguntas com a
  * evidência esperada roda contra a pipeline real; cada rodada fica gravada com
  * a versão do código e a configuração, para comparar a release nova com a
  * anterior depois de subir um documento ou mudar qualquer parâmetro.
@@ -500,11 +500,11 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
 
   return (
     <div className="space-y-4">
-      {/* 6.1 Rodada e resultado */}
+      {/* 8.1 Rodada e resultado */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="font-mono text-[11px] font-semibold text-blue-700">7.1</p>
+            <p className="font-mono text-[11px] font-semibold text-blue-700">8.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Avaliação contínua</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
               Montei {cases.length} perguntas fixas que rodam contra a pipeline real. Depois de subir um documento ou mudar um
@@ -657,13 +657,13 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         )}
       </section>
 
-      {/* 6.2 Onde mudou */}
+      {/* 8.2 Onde mudou */}
       {candidate && now && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-mono text-[11px] font-semibold text-blue-700">7.2</p>
+                <p className="font-mono text-[11px] font-semibold text-blue-700">8.2</p>
                 <h2 className="text-sm font-semibold text-slate-900">Por etapa da pipeline</h2>
                 <p className="mt-0.5 text-[11px] text-slate-500">{metricInfo.help}.</p>
               </div>
@@ -693,7 +693,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="font-mono text-[11px] font-semibold text-blue-700">7.3</p>
+            <p className="font-mono text-[11px] font-semibold text-blue-700">8.3</p>
             <h2 className="text-sm font-semibold text-slate-900">Respostas e o que mudou</h2>
             <AnswerSummary baseline={baseline} candidate={candidate} />
             <div className="mt-4 border-t border-slate-100 pt-3 text-[11px]">
@@ -714,7 +714,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         </div>
       )}
 
-      {/* 6.4 Por pergunta */}
+      {/* 8.4 Por pergunta */}
       {candidate && (
         <section className="rounded-xl border border-slate-200 bg-white">
           <button
@@ -724,7 +724,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
             <span>
-              <span className="font-mono text-[11px] font-semibold text-blue-700">7.4 </span>
+              <span className="font-mono text-[11px] font-semibold text-blue-700">8.4 </span>
               <span className="text-sm font-semibold text-slate-900">Resultado por pergunta</span>
               {candidateResults && (
                 <span className="ml-2 text-[11px] text-slate-500">
@@ -795,7 +795,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         </section>
       )}
 
-      {/* 6.5 Conjunto de avaliação */}
+      {/* 8.5 Conjunto de avaliação */}
       <section className="rounded-xl border border-slate-200 bg-white">
         <button
           type="button"
@@ -804,7 +804,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
         >
           <span>
-            <span className="font-mono text-[11px] font-semibold text-blue-700">7.5 </span>
+            <span className="font-mono text-[11px] font-semibold text-blue-700">8.5 </span>
             <span className="text-sm font-semibold text-slate-900">Conjunto de avaliação</span>
             <span className="ml-2 text-[11px] text-slate-500">
               {cases.filter((c) => c.kind === 'relevant').length} tem que achar ·{' '}

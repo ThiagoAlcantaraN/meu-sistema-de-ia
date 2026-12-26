@@ -9,6 +9,7 @@ const SOURCE_LABELS: Record<QuerySource, string> = {
   chat: 'Chat',
   guardrails: 'Guardrails',
   entendimento: 'Entendimento',
+  respostas: 'Respostas',
 };
 /** Quantos candidatos da fusão seguem para o reranking (igual ao servidor). */
 const RERANK_CANDIDATES = 10;

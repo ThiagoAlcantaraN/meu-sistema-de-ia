@@ -14,6 +14,7 @@ import { SAMPLE_DOCUMENTS } from '../modules/rag/data/sampleDocuments';
 import { FINE_TUNING_SAMPLES } from '../modules/fine-tuning/fineTuningSamples';
 import { MCP_APIS } from '../modules/mcp/mcpCatalog';
 import { fetchServerHealth, queryAgentConnector } from '../modules/rag/engine/agentConnector';
+import type { LiveAsk } from '../modules/rag/engine/liveAsk';
 import { generateChunks, normalizeToMarkdown } from '../modules/rag/engine/chunkingEngine';
 import { buildSimulatedDocumentFromTopic, detectHomeIntent, formatPipelineReceipt } from '../modules/agent-tai/homeWorkflowEngine';
 import { retrieveRelevantChunks } from '../modules/rag/engine/retrievalEngine';
@@ -86,6 +87,9 @@ export default function App() {
     {}
   );
   const [isChatLoading, setIsChatLoading] = useState<boolean>(false);
+  /** A resposta sendo escrita, no chat e na TAI; null quando nenhuma está em andamento. */
+  const [chatLive, setChatLive] = useState<LiveAsk | null>(null);
+  const [taiLive, setTaiLive] = useState<LiveAsk | null>(null);
 
   // Trilha de auditoria da sessão atual
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([
@@ -253,6 +257,7 @@ export default function App() {
         history: currentHistory,
         connectorMode,
         useDatabase: ragDatabaseReady,
+        onLive: setChatLive,
       });
 
       const assistantMsg: ChatMessage = {
@@ -264,6 +269,7 @@ export default function App() {
         connectorUsed: response.connectorUsed,
         modelLabel: response.modelLabel,
         runId: response.runId,
+        verified: response.verified,
         sources: response.sources ?? authorizedSources,
         blockedByRbacCount: response.blockedByRbacCount ?? blockedByRbacCount,
       };
@@ -305,6 +311,7 @@ export default function App() {
       }));
     } finally {
       setIsChatLoading(false);
+      setChatLive(null);
     }
   };
 
@@ -462,6 +469,7 @@ export default function App() {
         history: historyForModel,
         connectorMode,
         useDatabase: ragDatabaseReady,
+        onLive: setTaiLive,
       });
 
       const answerItem: HomeConversationItem = {
@@ -471,6 +479,7 @@ export default function App() {
         timestamp: new Date().toISOString(),
         userProfile,
         runId: response.runId,
+        verified: response.verified,
         sources: response.sources ?? authorizedSources,
         blockedByRbacCount: response.blockedByRbacCount ?? blockedByRbacCount,
         shortcuts: [{ label: 'Inspecionar Pipeline RAG', targetView: 'rag' }],
@@ -505,6 +514,8 @@ export default function App() {
 
       setHomeItems((prev) => [...prev, errorItem]);
       setAgentVisualState('idle');
+    } finally {
+      setTaiLive(null);
     }
   };
 
@@ -661,6 +672,7 @@ export default function App() {
               ragDatabaseReady={ragDatabaseReady}
               messages={activeMessages}
               isChatLoading={isChatLoading}
+              chatLive={chatLive}
               onBackHome={() => setActiveView('home')}
               onSelectDocument={setActiveDocumentId}
               onUpdateConfig={handleUpdateConfig}
@@ -706,6 +718,7 @@ export default function App() {
 
       {/* Coruja assistente flutuante (TAI) com a conversa em balão */}
       <OwlAssistant
+        live={taiLive}
         isOpen={isRobotChatOpen}
         onToggleOpen={() => setIsRobotChatOpen((prev) => !prev)}
         agentState={agentVisualState}

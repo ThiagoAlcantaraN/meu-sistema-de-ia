@@ -13,7 +13,9 @@ import {
   type RunVerdict,
   type StoredAskRun,
 } from '../../api/ragApi';
+import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
 import { AnswerFeedback } from '../AnswerFeedback';
+import { LiveAnswer } from '../LiveAnswer';
 import { NODE_LABEL, VERDICT_TEXT, dateTime, shortModel } from './askRunLabels';
 import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
@@ -78,7 +80,8 @@ interface RunView {
   analysis: QuestionAnalysis | null;
   answerModel: string | null;
   attempts: number;
-  verdict: RunVerdict;
+  /** null: ainda rodando. */
+  verdict: RunVerdict | null;
   steps: GraphStep[];
   totalMs: number;
   cache: CacheInfo | null;
@@ -106,6 +109,21 @@ const fromStored = (r: StoredAskRun): RunView => ({
   steps: r.steps,
   totalMs: r.totalMs,
   cache: r.cache,
+});
+
+/** A pergunta em andamento: o desenho acende conforme os nós terminam. */
+const fromLive = (live: LiveAsk, question: string, profile: AccessProfile): RunView => ({
+  id: null,
+  createdAt: null,
+  question,
+  accessProfile: profile,
+  analysis: null,
+  answerModel: null,
+  attempts: 0,
+  verdict: null,
+  steps: live.steps as GraphStep[],
+  totalMs: 0,
+  cache: null,
 });
 
 const fromResult = (r: AskResult, profile: AccessProfile): RunView | null =>
@@ -308,6 +326,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
   const [history, setHistory] = useState<Turn[]>([]);
   const [skipCache, setSkipCache] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [live, setLive] = useState<LiveAsk | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [runs, setRuns] = useState<StoredAskRun[]>([]);
   const [selected, setSelected] = useState<RunView | null>(null);
@@ -331,14 +350,22 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
     if (!q.trim()) return;
     setBusy(true);
     setError(null);
+    const before = selected;
+    const show = (now: LiveAsk) => {
+      setLive(now);
+      setSelected(fromLive(now, q, profile));
+    };
+    show(LIVE_START);
     try {
-      const result = await ragApi.ask({ question: q, accessProfile: profile, history: turns, source: 'entendimento', useCache: !skipCache });
+      const result = await ragApi.ask({ question: q, accessProfile: profile, history: turns, source: 'entendimento', useCache: !skipCache }, show);
       setSelected(fromResult(result, profile));
       await loadRuns();
     } catch (e) {
       setError((e as Error).message);
+      setSelected(before);
     } finally {
       setBusy(false);
+      setLive(null);
       onUsage?.();
     }
   };
@@ -493,7 +520,12 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           <GraphDiagram run={selected} />
         </div>
 
-        {selected ? (
+        {live && selected?.verdict === null && (
+          <div className="mt-4 rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
+            <LiveAnswer live={live} />
+          </div>
+        )}
+        {selected?.verdict === null ? null : selected ? (
           <div className="mt-4 grid gap-4 lg:grid-cols-5">
             <div className="space-y-3 lg:col-span-2">
               <div className="flex flex-wrap items-center gap-2">

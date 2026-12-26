@@ -133,7 +133,7 @@ function claude(body: Record<string, unknown>) {
   fake.claudeCalls.push(request);
   const output = fake.claude[request.role](request);
   const refused = output === 'refusal';
-  return json({
+  const message = {
     id: 'msg_teste',
     type: 'message',
     role: 'assistant',
@@ -142,6 +142,24 @@ function claude(body: Record<string, unknown>) {
     stop_reason: refused ? 'refusal' : 'end_turn',
     stop_sequence: null,
     usage: { input_tokens: 1000, output_tokens: 100, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 },
+  };
+  return body.stream ? streamed(message) : json(message);
+}
+
+/** A mesma mensagem como a API a transmite, com o texto palavra por palavra. */
+function streamed(message: { content: { text: string }[]; stop_reason: string; usage: object }) {
+  const events: { type: string; [key: string]: unknown }[] = [
+    { type: 'message_start', message: { ...message, content: [], stop_reason: null } },
+    ...message.content.flatMap((block, index) => [
+      { type: 'content_block_start', index, content_block: { ...block, text: '' } },
+      ...(block.text.match(/\S+\s*/g) ?? []).map((text) => ({ type: 'content_block_delta', index, delta: { type: 'text_delta', text } })),
+      { type: 'content_block_stop', index },
+    ]),
+    { type: 'message_delta', delta: { stop_reason: message.stop_reason, stop_sequence: null }, usage: message.usage },
+    { type: 'message_stop' },
+  ];
+  return new Response(events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join(''), {
+    headers: { 'content-type': 'text/event-stream' },
   });
 }
 
