@@ -38,19 +38,17 @@ function noOverlapReason(chunk: StoredChunk, next: StoredChunk | null, chunkOver
  * Mostra o chunk que a pessoa escolher, o overlap com o seguinte e, com os
  * números reais de rag.chunks, como o corte foi feito.
  */
-export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChunk[]; chunkSize: number; chunkOverlap: number }> = ({
+export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChunk[]; chunkSize: number; chunkOverlap: number; position: number; onPosition: (n: number) => void }> = ({
   documentId,
   chunks,
   chunkSize,
   chunkOverlap,
+  position,
+  onPosition,
 }) => {
   const [typed, setTyped] = useState('1');
-  const [position, setPosition] = useState(1);
-  const show = (n: number) => {
-    setPosition(n);
-    setTyped(String(n));
-  };
-  useEffect(() => show(1), [documentId]);
+  const show = onPosition;
+  useEffect(() => setTyped(String(position)), [position]);
 
   const total = chunks.length;
   const chunk = chunks[Math.min(position, total) - 1] ?? null;
@@ -106,7 +104,7 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
             onChange={(e) => {
               const value = e.target.value.trim();
               setTyped(value);
-              if (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= total) setPosition(Number(value));
+              if (/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= total) show(Number(value));
             }}
             onBlur={() => setTyped(String(current))}
             className="w-16 rounded-md border border-slate-300 bg-white px-2 py-1 text-center font-mono text-xs tabular-nums text-slate-900 focus:border-blue-600 focus:outline-none"

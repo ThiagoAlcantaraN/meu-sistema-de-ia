@@ -1224,6 +1224,30 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('c33878a'), file('src/modules/rag/components/pipeline/ChunkWalkthrough.tsx', 'ChunkWalkthrough.tsx')],
     completedAt: '2026-12-26',
   },
+  {
+    id: 'US-51',
+    featureId: 'FT-03.5',
+    title: 'Ver os chunks como estão no banco e o que cada perfil encontra',
+    asA: 'visitante',
+    iWant: 'ver o texto, o embedding e a permissão lado a lado, como na tabela',
+    soThat: 'eu entenda como a busca respeita o acesso de cada pessoa',
+    acceptanceCriteria: [
+      'A etapa de embedding mostra o chunk escolhido e o seguinte como linhas da tabela, com texto e vetor',
+      'Cada perfil mostra quantos chunks consegue ver, pela mesma regra que a busca usa',
+      'O dono define quem vê cada seção; vale na hora e continua valendo depois de reindexar',
+      'Visitante não consegue mudar a permissão',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 5,
+    split: {
+      me: 'Pedi para mostrar a tabela do banco no lugar do JSON, com texto, embedding e permissão, e notei que a contagem por perfil não mostrava a segregação.',
+      ai: 'Encontrou que o filtro contava a marcação, e não o que o perfil pode ver, e implementou a tabela e a permissão por seção.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/rag/components/pipeline/StoredChunksSection.tsx', 'StoredChunksSection.tsx'), file('tests/integration/access.test.ts', 'access.test.ts')],
+    completedAt: '2026-12-26',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

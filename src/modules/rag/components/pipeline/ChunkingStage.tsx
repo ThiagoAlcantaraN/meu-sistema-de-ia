@@ -1,12 +1,14 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronDown, ChevronRight, Loader2, RefreshCw, Search } from 'lucide-react';
+import { Loader2, RefreshCw } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type ChunkEmbedding, type Quota, type DocumentDetail, type RagStatus, type StoredChunk } from '../../api/ragApi';
 import { MAX_CHUNK_CHARS, MAX_OVERLAP_CHARS, MIN_CHUNK_CHARS, toChars, toTokens, type SizeUnit } from '../../engine/chunkSize';
 import type { ParseFormat } from '../../engine/documentParser';
+import { ChunkTable } from './ChunkTable';
 import { ChunkWalkthrough } from './ChunkWalkthrough';
 import { StageSection } from './StageSection';
+import { StoredChunksSection } from './StoredChunksSection';
 
 interface ChunkingStageProps {
   ready: boolean;
@@ -15,12 +17,10 @@ interface ChunkingStageProps {
   status: RagStatus | null;
   parseFormat: ParseFormat;
   onReindex: (params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) => void;
+  onSetAccess: (section: string, profile: AccessProfile) => void;
   /** Reindexar muda o documento para todos: só o dono, dentro da cota dele. */
   quota: Quota | null;
 }
-
-/** Quantos chunks a lista mostra por vez: um documento grande tem mais de mil. */
-const PAGE_SIZE = 50;
 
 const UNIT_NOTES: Record<SizeUnit, { title: string; text: string }> = {
   chars: {
@@ -65,7 +65,7 @@ const NEIGHBOURS_SQL = `SELECT n.chunk_index, 1 - (n.embedding <=> c.embedding) 
  * Etapa 2 da pipeline: os chunks gravados em rag.chunks, o overlap entre eles
  * e o embedding de cada um (gerado pela Cohere e guardado numa coluna vector).
  */
-export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detail, status, parseFormat, onReindex, quota }) => {
+export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detail, status, parseFormat, onReindex, onSetAccess, quota }) => {
   const doc = detail?.document ?? null;
   const chunks = useMemo(() => detail?.chunks ?? [], [detail]);
 
@@ -82,16 +82,13 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
   const changed =
     !!doc && (chunkSize !== doc.chunk_size || chunkOverlap !== doc.chunk_overlap || defaultProfile !== doc.default_access_profile);
 
-  const [chunkSearch, setChunkSearch] = useState('');
-  const [profileFilter, setProfileFilter] = useState<AccessProfile | 'Todos'>('Todos');
-  const [expandedId, setExpandedId] = useState<string | null>(null);
-  const [visible, setVisible] = useState(PAGE_SIZE);
-  useEffect(() => setVisible(PAGE_SIZE), [doc?.id, chunkSearch, profileFilter]);
+  /** O chunk escolhido, contando a partir de 1: vale para o recorte e para o embedding. */
+  const [position, setPosition] = useState(1);
+  useEffect(() => setPosition(1), [doc?.id]);
 
-  const [embeddingChunkId, setEmbeddingChunkId] = useState<string | null>(null);
   const [embedding, setEmbedding] = useState<ChunkEmbedding | null>(null);
   const [embeddingError, setEmbeddingError] = useState<string | null>(null);
-  const embeddingChunk = chunks.find((c) => c.id === embeddingChunkId) ?? chunks[0] ?? null;
+  const embeddingChunk = chunks[position - 1] ?? chunks[0] ?? null;
 
   useEffect(() => {
     if (!embeddingChunk) return;
@@ -106,14 +103,6 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
       active = false;
     };
   }, [embeddingChunk?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const filteredChunks = useMemo(() => {
-    const q = chunkSearch.trim().toLowerCase();
-    return chunks.filter((chunk) => {
-      if (profileFilter !== 'Todos' && chunk.access_profile !== profileFilter) return false;
-      return !q || chunk.content.toLowerCase().includes(q) || chunk.section_heading.toLowerCase().includes(q);
-    });
-  }, [chunks, chunkSearch, profileFilter]);
 
   const metrics = useMemo(() => {
     if (chunks.length === 0) return { avgChars: 0, avgTokens: 0, withOverlap: 0 };
@@ -240,7 +229,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
           className="w-full cursor-pointer accent-amber-600"
         />
 
-        <ChunkWalkthrough documentId={doc.id} chunks={chunks} chunkSize={doc.chunk_size} chunkOverlap={doc.chunk_overlap} />
+        <ChunkWalkthrough documentId={doc.id} chunks={chunks} chunkSize={doc.chunk_size} chunkOverlap={doc.chunk_overlap} position={position} onPosition={setPosition} />
       </StageSection>
 
       {changed && (
@@ -279,15 +268,15 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
         description={`Transformo cada chunk num vetor de ${status?.embeddingDimensions ?? 1024} números que representa o significado do texto, para que textos parecidos fiquem próximos mesmo com palavras diferentes. Gero o vetor com o modelo ${doc.embedding_model} da Cohere e gravo na coluna embedding (tipo vector do pgvector), com um índice HNSW para buscar os mais próximos rápido.`}
       >
         {embeddingChunk && (
-          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[auto_1fr]">
-            <div>
+          <>
+            <div className="mb-5">
               <label htmlFor="embedding-chunk" className="mb-1 block text-[11px] font-medium text-slate-700">
                 Chunk
               </label>
               <select
                 id="embedding-chunk"
                 value={embeddingChunk.id}
-                onChange={(e) => setEmbeddingChunkId(e.target.value)}
+                onChange={(e) => setPosition(chunks.findIndex((c) => c.id === e.target.value) + 1)}
                 className="mb-3 w-full max-w-xs rounded-md border border-slate-300 bg-white px-2 py-1 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
               >
                 {chunks.map((c) => (
@@ -296,6 +285,17 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
                   </option>
                 ))}
               </select>
+              <ChunkTable
+                chunks={chunks.slice(chunks.indexOf(embeddingChunk), chunks.indexOf(embeddingChunk) + 2)}
+                caption="O texto de cada chunk e o embedding gravado ao lado dele"
+              />
+              <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+                É assim que guardo em rag.chunks: o texto numa coluna e, na mesma linha, os números que a Cohere devolveu para ele. Abaixo,
+                o vetor completo do chunk {label(embeddingChunk)}.
+              </p>
+            </div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-[auto_1fr]">
+            <div>
               {vector.length > 0 ? (
                 <>
                   <div
@@ -359,125 +359,17 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
               </div>
             </div>
           </div>
+          </>
         )}
       </StageSection>
 
-      {/* Chunks gravados */}
-      <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-        <div className="space-y-3 border-b border-slate-200 bg-slate-50/70 px-4 py-3">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 className="text-sm font-semibold text-slate-900">Chunks gravados ({filteredChunks.length})</h2>
-              <p className="text-xs text-slate-500">
-                Linhas de rag.chunks deste documento, com o overlap destacado e o perfil de acesso de cada trecho.
-              </p>
-            </div>
-            <div className="relative w-full sm:w-56">
-              <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
-              <input
-                type="text"
-                value={chunkSearch}
-                onChange={(e) => setChunkSearch(e.target.value)}
-                placeholder="Filtrar texto ou seção..."
-                className="w-full rounded-md border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-              />
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-1">
-            {(['Todos', ...ACCESS_PROFILES] as const).map((profile) => (
-              <button
-                key={profile}
-                type="button"
-                onClick={() => setProfileFilter(profile)}
-                className={`whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  profileFilter === profile ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                {profile}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="max-h-[640px] divide-y divide-slate-200 overflow-y-auto">
-          {filteredChunks.length === 0 ? (
-            <div className="p-8 text-center text-xs text-slate-500">Nenhum chunk encontrado para os filtros aplicados.</div>
-          ) : (
-            filteredChunks.slice(0, visible).map((chunk) => {
-              const isOpen = expandedId === chunk.id;
-              const prefix = chunk.content.slice(0, chunk.overlap_chars);
-              const core = chunk.content.slice(chunk.overlap_chars);
-              return (
-                <article key={chunk.id} className="space-y-2.5 p-4 transition-colors hover:bg-slate-50/50">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <div className="flex flex-wrap items-center gap-1.5 text-slate-600">
-                      <span className="font-mono font-semibold tabular-nums text-slate-900">{label(chunk)}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-medium text-slate-800">{chunk.section_heading}</span>
-                      <span aria-hidden="true">·</span>
-                      <span className="font-medium text-blue-700">{chunk.access_profile}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 font-mono text-[11px] tabular-nums text-slate-500">
-                      <span>{chunk.content.length} chars</span>
-                      <span aria-hidden="true">·</span>
-                      <span>~{chunk.token_estimate} tok</span>
-                      <span aria-hidden="true">·</span>
-                      <span>overlap {chunk.overlap_chars}</span>
-                    </div>
-                  </div>
-                  <div className="whitespace-pre-wrap text-xs leading-relaxed text-slate-700">
-                    {prefix && (
-                      <span
-                        title="Trecho herdado por overlap do chunk anterior"
-                        className="mr-1 rounded-xs border-b border-amber-200 bg-amber-50 px-1 py-0.5 text-amber-900"
-                      >
-                        {prefix}
-                      </span>
-                    )}
-                    <span>{core}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isOpen ? null : chunk.id)}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-slate-500 hover:text-slate-900"
-                  >
-                    {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
-                    Linha no banco
-                  </button>
-                  {isOpen && (
-                    <pre className="mt-2 overflow-x-auto rounded-md border border-slate-200 bg-slate-50 p-3 font-mono text-[11px] leading-relaxed text-slate-700">
-                      {JSON.stringify(
-                        {
-                          id: chunk.id,
-                          chunk_index: chunk.chunk_index,
-                          section_heading: chunk.section_heading,
-                          access_profile: chunk.access_profile,
-                          overlap_chars: chunk.overlap_chars,
-                          char_start: chunk.char_start,
-                          char_end: chunk.char_end,
-                          token_estimate: chunk.token_estimate,
-                          embedding: `vector(${chunk.dimensions})`,
-                        },
-                        null,
-                        2
-                      )}
-                    </pre>
-                  )}
-                </article>
-              );
-            })
-          )}
-          {filteredChunks.length > visible && (
-            <button
-              type="button"
-              onClick={() => setVisible((n) => n + PAGE_SIZE)}
-              className="w-full p-3 text-xs font-medium text-blue-700 hover:bg-slate-50"
-            >
-              Mostrar mais (vendo {visible} de {filteredChunks.length})
-            </button>
-          )}
-        </div>
-      </section>
+      <StoredChunksSection
+        documentId={doc.id}
+        chunks={chunks}
+        busy={busy}
+        owner={Boolean(quota?.owner)}
+        onSetAccess={onSetAccess}
+      />
     </div>
   );
 };

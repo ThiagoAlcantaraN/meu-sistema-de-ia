@@ -233,6 +233,14 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       setNotice('O documento entrou na fila. Os chunks daqui se atualizam quando o worker terminar.');
     });
 
+  const handleSetAccess = (section: string, profile: AccessProfile) =>
+    run('Mudando a permissão…', async () => {
+      if (!activeId) return;
+      await ragApi.setAccess(activeId, section, profile);
+      setSearchResult(null);
+      setDetailVersion((v) => v + 1);
+    });
+
   const [queryHistory, setQueryHistory] = useState<QuerySummary[]>([]);
   const refreshHistory = () =>
     ragApi
@@ -359,6 +367,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             status={status}
             parseFormat={parseFormat}
             onReindex={handleReindex}
+            onSetAccess={handleSetAccess}
             quota={quota}
           />
         ) : stage === 'understand' ? (

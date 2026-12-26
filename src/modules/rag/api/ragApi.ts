@@ -62,6 +62,8 @@ export interface StoredChunk {
   char_end: number;
   token_estimate: number;
   dimensions: number;
+  /** Os primeiros números do vetor. */
+  embedding_preview: number[];
 }
 
 export interface ChunkEmbedding {
@@ -494,6 +496,8 @@ export const ragApi = {
   cacheEntries: () => request<{ entries: CacheEntry[] }>('/cache').then((r) => r.entries),
   setActive: (id: string, active: boolean) =>
     request<{ id: string; active: boolean }>(`/documents/${id}`, { method: 'PATCH', body: JSON.stringify({ active }) }),
+  setAccess: (id: string, section: string, profile: AccessProfile) =>
+    request<{ chunks: number }>(`/documents/${id}/access`, { method: 'PATCH', body: JSON.stringify({ section, profile }) }),
   indexSamples: () => post<{ jobIds: string[] }>('/samples', {}),
   reindexAll: () => post<{ jobIds: string[] }>('/reindex', {}),
   reindex: (id: string, params: { chunkSize: number; chunkOverlap: number; defaultProfile: AccessProfile }) =>

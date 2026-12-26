@@ -13,6 +13,7 @@
  * GET    /api/rag/documents/:id              documento, parse e chunks
  * POST   /api/rag/documents/:id/reindex      põe na fila para refazer com novos parâmetros (só o dono)
  * PATCH  /api/rag/documents/:id              marca ou desmarca o documento para consulta (só o dono)
+ * PATCH  /api/rag/documents/:id/access       muda quem vê uma seção do documento (só o dono)
  * DELETE /api/rag/documents/:id              remove o documento e os chunks, em cascata (só o dono)
  * GET    /api/rag/quota                      quantas análises e avaliações quem está vendo ainda pode fazer
  * GET    /api/rag/chunks/:id/embedding       vetor do chunk e os vizinhos mais próximos
@@ -45,7 +46,7 @@ import { rateLimit } from '../http/rateLimit';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
 import { documentQueueState, enqueueDocuments, pendingDocuments } from '../rag/documentQueue';
-import { sampleInputs, type IngestInput } from '../rag/ingest';
+import { sampleInputs, setSectionAccess, type IngestInput } from '../rag/ingest';
 import { questionQueueState } from '../rag/questionQueue';
 import { openEventStream, wantsEventStream } from '../http/eventStream';
 import { maskSensitiveData, type GuardrailReport } from '../rag/guardrails';
@@ -158,7 +159,8 @@ ragRouter.get('/rag/documents/:id', async (req, res) => {
     if (!doc.rows[0]) return res.status(404).json({ error: 'Documento não encontrado.' });
     const chunks = await pool.query(
       `SELECT id, chunk_index, section_heading, access_profile, content, overlap_chars,
-              char_start, char_end, token_estimate, vector_dims(embedding) AS dimensions
+              char_start, char_end, token_estimate, vector_dims(embedding) AS dimensions,
+              (embedding::real[])[1:4] AS embedding_preview
          FROM rag.chunks WHERE document_id = $1 ORDER BY chunk_index`,
       [req.params.id]
     );
@@ -325,6 +327,21 @@ ragRouter.patch('/rag/documents/:id', searchLimit, requireOwner, async (req, res
     res.json({ id: req.params.id, active: req.body.active });
   } catch (error) {
     fail(res, error, 'PATCH /api/rag/documents/:id');
+  }
+});
+
+ragRouter.patch('/rag/documents/:id/access', searchLimit, requireOwner, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Documento não encontrado.' });
+  const { section, profile } = req.body ?? {};
+  if (typeof section !== 'string' || !isProfile(profile)) return res.status(400).json({ error: 'Informe a seção e o perfil de acesso.' });
+  try {
+    // As respostas guardadas deixam de valer sozinhas: o perfil de cada chunk faz parte da chave do cache.
+    const chunks = await setSectionAccess(req.params.id, section, profile);
+    if (chunks === null) return res.status(404).json({ error: 'Seção não encontrada neste documento.' });
+    res.json({ chunks });
+  } catch (error) {
+    fail(res, error, 'PATCH /api/rag/documents/:id/access');
   }
 });
 

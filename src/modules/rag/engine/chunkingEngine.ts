@@ -191,7 +191,14 @@ export interface MarkdownSection {
   heading: string;
   accessProfile: AccessProfile;
   body: string;
+  /** O perfil veio de uma marcação; sem ela, a seção segue o perfil padrão do documento. */
+  marked: boolean;
+  /** Linha do Markdown em que a seção começa. */
+  startLine: number;
 }
+
+/** Marcação que devolve as próximas seções ao perfil padrão do documento. */
+const DEFAULT_MARK = 'padrão';
 
 /**
  * Quebra o Markdown em seções lógicas respeitando marcações <!-- rbac: ... -->
@@ -207,6 +214,8 @@ export function splitMarkdownIntoSections(
   let currentHeading = 'Introdução';
   let parentHeading = '';
   let currentProfile: AccessProfile = defaultProfile;
+  let marked = false;
+  let startLine = 0;
   let buffer: string[] = [];
 
   const flush = () => {
@@ -218,21 +227,25 @@ export function splitMarkdownIntoSections(
         heading: currentHeading,
         accessProfile: currentProfile,
         body: cleanText,
+        marked,
+        startLine,
       });
     }
     buffer = [];
   };
 
-  for (const line of lines) {
+  for (const [index, line] of lines.entries()) {
     const rbacMatch = line.match(/<!--\s*rbac:\s*(.+?)\s*-->/i);
     if (rbacMatch) {
-      const detected = normalizeProfileTag(rbacMatch[1]);
+      const isDefault = rbacMatch[1].toLowerCase() === DEFAULT_MARK;
+      const detected = isDefault ? defaultProfile : normalizeProfileTag(rbacMatch[1]);
       if (detected) {
         // Se já houver conteúdo acumulado no buffer, fecha a seção anterior antes de trocar o perfil
         if (buffer.some((b) => b.trim().length > 0)) {
           flush();
         }
         currentProfile = detected;
+        marked = !isDefault;
       }
       continue;
     }
@@ -247,15 +260,39 @@ export function splitMarkdownIntoSections(
       if (level <= 2) parentHeading = level === 2 && heading !== ROWS_HEADING && heading !== JSON_HEADING ? heading : '';
       // A subseção leva o nome da seção: "Seção I" sozinha não diz de que capítulo é.
       currentHeading = level === 3 && parentHeading ? `${parentHeading} › ${heading}` : heading;
+      if (buffer.length === 0) startLine = index;
       buffer.push(line);
       continue;
     }
 
+    if (buffer.length === 0) startLine = index;
     buffer.push(line);
   }
 
   flush();
   return sections;
+}
+
+/**
+ * Muda quem vê uma seção. A escolha fica no próprio Markdown, como marcação:
+ * assim ela continua valendo quando o documento é reindexado.
+ */
+export function setSectionProfile(markdown: string, heading: string, profile: AccessProfile, defaultProfile: AccessProfile): string {
+  const marks = new Map<number, string>();
+  let previous = DEFAULT_MARK;
+  for (const section of splitMarkdownIntoSections(markdown, defaultProfile)) {
+    const own = section.marked ? section.accessProfile : DEFAULT_MARK;
+    const mark = section.heading !== heading ? own : profile === defaultProfile ? DEFAULT_MARK : profile;
+    if (mark !== previous) marks.set(section.startLine, mark);
+    previous = mark;
+  }
+  return markdown
+    .split(/\r?\n/)
+    .flatMap((line, i) => {
+      const kept = /<!--\s*rbac:\s*.+?\s*-->/i.test(line) ? [] : [line];
+      return marks.has(i) ? [`<!-- rbac: ${marks.get(i)} -->`, ...kept] : kept;
+    })
+    .join('\n');
 }
 
 type PushChunk = (content: string, overlapPrefix: string, start: number, end: number) => void;

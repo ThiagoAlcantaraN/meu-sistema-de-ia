@@ -23,6 +23,7 @@
 | `components/pipeline/TableParseSection.tsx` | Dentro da etapa 1: o que faço quando o documento tem tabela. |
 | `engine/markdownTables.ts` | Separa as tabelas do texto e escreve cada linha com o nome das colunas (usado também pelo servidor). |
 | `engine/liveAsk.ts` | Lê a transmissão do servidor e monta o que a tela mostra. |
+| `components/pipeline/StoredChunksSection.tsx` | Os chunks como estão em `rag.chunks` (texto, embedding e permissão, em `ChunkTable.tsx`), quantos cada perfil vê e, para o dono, quem vê cada seção. |
 | `components/pipeline/AnswerStage.tsx` | Etapa 7: a resposta com os guardrails de entrada e de saída. |
 | `components/pipeline/EvalsStage.tsx` | Etapa 8: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
 | `components/pipeline/ObserveStage.tsx` | Etapa 9: indicadores das perguntas reais, tempo por nó, rastro de uma pergunta (`TraceWaterfall.tsx`) e a lista para revisar, que vira caso dos Evals. |
@@ -38,6 +39,8 @@
 O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`db/`](../../../db).
 
 **Ponto-chave para mostrar:** o filtro de acesso fica dentro do SQL da busca (`access_profile = ANY($3)`). Um chunk sem permissão nunca é candidato, nem chega ao prompt; os Evals têm casos que verificam isso a cada rodada.
+
+**Permissão por seção:** o perfil vem de uma marcação no texto (`<!-- rbac: Perfil -->`) ou do que o dono escolhe em **Chunks gravados** (`PATCH /api/rag/documents/:id/access`). A escolha muda `rag.chunks.access_profile` na hora, sem gerar embedding de novo, e fica gravada no Markdown do documento para valer também depois de reindexar. As respostas guardadas no cache deixam de valer, porque o perfil de cada chunk entra na chave.
 
 ## Documentos, versões e consulta
 

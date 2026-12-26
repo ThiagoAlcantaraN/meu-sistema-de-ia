@@ -6,7 +6,7 @@
  * então o que a tela explica é exatamente o que o servidor executa.
  */
 import crypto from 'crypto';
-import { generateChunks, normalizeToMarkdown } from '../../src/modules/rag/engine/chunkingEngine';
+import { generateChunks, normalizeToMarkdown, setSectionProfile } from '../../src/modules/rag/engine/chunkingEngine';
 import { parseDocumentToJson } from '../../src/modules/rag/engine/documentParser';
 import type { AccessProfile, DocumentSourceType, PipelineConfig } from '../../src/shared/types/domain';
 import { embedTexts } from '../ai/cohere';
@@ -239,6 +239,49 @@ export async function ingestSamples(): Promise<string[]> {
   return ids;
 }
 
+/** Muda quem vê uma seção do documento, sem refazer os embeddings. Devolve quantos chunks mudaram, ou null se a seção não existe. */
+export async function setSectionAccess(documentId: string, section: string, profile: AccessProfile): Promise<number | null> {
+  if (!pool) throw new Error('Banco não configurado.');
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM rag.documents WHERE id = $1 FOR UPDATE', [documentId]);
+    const doc = rows[0];
+    const changed = doc
+      ? await client.query('UPDATE rag.chunks SET access_profile = $3 WHERE document_id = $1 AND section_heading = $2', [documentId, section, profile])
+      : null;
+    if (!changed?.rowCount) {
+      await client.query('ROLLBACK');
+      return null;
+    }
+    const markdown = setSectionProfile(doc.parsed_markdown, section, profile, doc.default_access_profile);
+    const parsedJson = parseDocumentToJson(
+      {
+        id: documentId,
+        title: doc.title,
+        fileName: doc.file_name,
+        sourceType: doc.source_type,
+        sizeBytes: doc.size_bytes,
+        uploadedAt: new Date(doc.created_at).toISOString(),
+        markdownContent: markdown,
+      },
+      doc.default_access_profile
+    );
+    await client.query('UPDATE rag.documents SET parsed_markdown = $2, parsed_json = $3, updated_at = now() WHERE id = $1', [
+      documentId,
+      markdown,
+      JSON.stringify(parsedJson),
+    ]);
+    await client.query('COMMIT');
+    return changed.rowCount;
+  } catch (error) {
+    await client.query('ROLLBACK');
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 /** Refaz o chunking e os embeddings de um documento. Devolve quantos chunks ficaram, ou null se ele não existe mais. */
 export async function reindexDocument(documentId: string, params: ChunkingParams, onStage: OnStage = silent): Promise<number | null> {
   if (!pool) throw new Error('Banco não configurado.');
@@ -254,6 +297,9 @@ export async function reindexDocument(documentId: string, params: ChunkingParams
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // Se a permissão de uma seção mudou enquanto os embeddings eram gerados, refaz com a nova.
+    const now = await client.query<{ parsed_markdown: string }>('SELECT parsed_markdown FROM rag.documents WHERE id = $1 FOR UPDATE', [documentId]);
+    if (now.rows[0]?.parsed_markdown !== doc.parsed_markdown) throw new Error('O documento mudou durante a reindexação.');
     await client.query('DELETE FROM rag.chunks WHERE document_id = $1', [documentId]);
     await insertChunks(client, documentId, generated);
     await client.query(
