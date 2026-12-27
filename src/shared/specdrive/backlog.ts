@@ -1269,7 +1269,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Encontrou que a tela abria sozinha a última pergunta gravada e que os exemplos falavam de documentos que saíram da base, propôs as quatro perguntas e implementou.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/components/pipeline/QuestionTrail.tsx', 'QuestionTrail.tsx'), file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
+    evidence: [commit('2cfe6a1'), file('src/modules/rag/components/pipeline/QuestionTrail.tsx', 'QuestionTrail.tsx'), file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
     completedAt: '2026-12-27',
   },
 
