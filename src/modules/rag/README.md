@@ -20,6 +20,7 @@
 | `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre todos os candidatos da fusão (até 40), com quanto cada trecho subiu ou desceu. Abre sozinha com a última busca gravada. |
 | `components/pipeline/StreamingStage.tsx` | Etapa 6: a resposta aparecendo enquanto é escrita, e quanto a espera diminuiu. |
 | `components/pipeline/AnswerReplay.tsx` | A cena da etapa 6: a pergunta de exemplo do Entendimento tocada como um vídeo, ligando a resposta ao 1º do reranking. |
+| `components/pipeline/GuardrailsOnExample.tsx` | Etapa 7: cada guardrail na pergunta de exemplo do Entendimento, com o que conferiu nela e o que faz com um erro plantado. |
 | `components/LiveAnswer.tsx` | O texto ao vivo, com o passo atual e o aviso de rascunho, igual no chat, na TAI e nas etapas. |
 | `components/pipeline/TableParseSection.tsx` | Dentro da etapa 1: o que faço quando o documento tem tabela. |
 | `engine/markdownTables.ts` | Separa as tabelas do texto e escreve cada linha com o nome das colunas (usado também pelo servidor). |

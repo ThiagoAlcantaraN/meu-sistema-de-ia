@@ -330,6 +330,8 @@ export interface GraphStep {
   firstTextMs?: number;
   /** Só em `responder`, nas perguntas do Entendimento: a resposta aprovada, para a etapa Respostas mostrar de novo. */
   answer?: string;
+  /** Só em `verificar`, nas perguntas do Entendimento: as afirmações conferidas. */
+  claims?: FaithfulnessClaim[];
 }
 
 export type { QuestionAnalysis };

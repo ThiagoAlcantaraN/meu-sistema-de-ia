@@ -75,6 +75,8 @@ export interface GraphStep {
   firstTextMs?: number;
   /** Só em `responder`, nas perguntas do Entendimento: a resposta aprovada, para a etapa Respostas mostrar de novo. */
   answer?: string;
+  /** Só em `verificar`, nas perguntas do Entendimento: as afirmações conferidas, para a etapa Guardrails. */
+  claims?: FaithfulnessClaim[];
 }
 
 export type { QuestionAnalysis };
@@ -769,10 +771,11 @@ async function saveFailure(input: AskInput, question: QuestionTrace, kind: Error
   );
 }
 
-/** Guarda a resposta no último passo que a escreveu. Do cache não há passo `responder`, e nada muda. */
-function withAnswer(steps: GraphStep[], answer: string): GraphStep[] {
-  const last = steps.map((s) => s.node).lastIndexOf('responder');
-  return steps.map((s, i) => (i === last ? { ...s, answer } : s));
+/** Guarda a resposta e as afirmações nos últimos passos que as fizeram. Do cache não há esses passos, e nada muda. */
+function withAnswer(steps: GraphStep[], { answer, claims }: Pick<AskRunResult, 'answer' | 'claims'>): GraphStep[] {
+  const nodes = steps.map((s) => s.node);
+  const [wrote, checked] = [nodes.lastIndexOf('responder'), nodes.lastIndexOf('verificar')];
+  return steps.map((s, i) => (i === wrote ? { ...s, answer } : i === checked ? { ...s, claims } : s));
 }
 
 async function saveRun(
@@ -798,7 +801,7 @@ async function saveRun(
       r.attempts,
       r.verdict,
       r.path,
-      JSON.stringify(input.source === 'entendimento' && r.verdict === 'passed' ? withAnswer(r.steps, r.answer) : r.steps),
+      JSON.stringify(input.source === 'entendimento' && r.verdict === 'passed' ? withAnswer(r.steps, r) : r.steps),
       r.queryId,
       r.totalMs,
       r.cache ? JSON.stringify(r.cache) : null,
