@@ -350,13 +350,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             onOpenQueue={() => setStage('question-queue')}
           />
         ) : stage === 'streaming' ? (
-          <StreamingStage
-            ready={Boolean(ready)}
-            claudeReady={Boolean(status?.claude)}
-            userProfile={userProfile}
-            onChangeUserProfile={onChangeUserProfile}
-            onUsage={bumpCost}
-          />
+          <StreamingStage ready={Boolean(ready)} />
         ) : stage === 'question-queue' ? (
           <QuestionQueueStage ready={Boolean(ready)} quota={quota} onUsage={bumpCost} />
         ) : stage === 'chunking' ? (

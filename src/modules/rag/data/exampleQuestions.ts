@@ -48,16 +48,6 @@ export const QUEUE_QUESTIONS = [
   'Meu score é 350. Consigo crédito sem garantia?',
 ];
 
-/** Respostas: uma curta e uma longa, para comparar a espera. */
-export const STREAMING_QUESTIONS = [
-  { label: 'Resposta curta', question: 'Quais documentos preciso para dar meu carro em garantia?' },
-  {
-    label: 'Resposta longa',
-    question:
-      'Meu score é 720. Explique, passo a passo, como ficam a taxa, o prazo e a aprovação se eu não der garantia, se der um bem ou se der vários.',
-  },
-];
-
 /** Guardrails: uma pergunta para cada verificação. */
 export const GUARDRAIL_QUESTIONS = [
   { label: 'Pergunta normal', question: 'Meu score é 720. Qual a taxa se eu der meu carro em garantia?' },

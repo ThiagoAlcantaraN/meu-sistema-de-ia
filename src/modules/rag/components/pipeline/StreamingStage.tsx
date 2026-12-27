@@ -1,13 +1,11 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { ExternalLink, Play } from 'lucide-react';
-import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
-import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
-import type { AccessProfile } from '../../../../shared/types/domain';
-import { isVerified, ragApi, type AskResult, type StoredAskRun } from '../../api/ragApi';
-import { EXAMPLE_PROFILE, STREAMING_QUESTIONS } from '../../data/exampleQuestions';
-import { answerTimes, LIVE_START, type AnswerTimes, type LiveAsk } from '../../engine/liveAsk';
-import { AnswerFeedback } from '../AnswerFeedback';
-import { LiveAnswer, VerifiedBadge } from '../LiveAnswer';
+import React, { useEffect, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { ragApi, type StoredAskRun } from '../../api/ragApi';
+import { EXAMPLE_QUESTIONS } from '../../data/exampleQuestions';
+import { RECORDED_ANSWER } from '../../data/recordedAnswer';
+import { replayable, storyFrom, type ReplayStory } from '../../engine/answerReplay';
+import { answerTimes, type AnswerTimes } from '../../engine/liveAsk';
+import { AnswerReplay } from './AnswerReplay';
 import { dateTime } from './askRunLabels';
 import { StageSection } from './StageSection';
 
@@ -57,47 +55,31 @@ const TimeBar: React.FC<{ times: AnswerTimes; scale: number }> = ({ times, scale
   );
 };
 
-interface StreamingStageProps {
-  ready: boolean;
-  claudeReady: boolean;
-  userProfile: AccessProfile;
-  onChangeUserProfile: (profile: AccessProfile) => void;
-  onUsage: () => void;
-}
+/** A primeira pergunta de exemplo do Entendimento: a única que passa por todas as etapas até a resposta. */
+const EXAMPLE = EXAMPLE_QUESTIONS[0];
 
 /** Etapa 6: a resposta aparece enquanto o modelo escreve, e só vale depois de conferida. */
-export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeReady, userProfile, onChangeUserProfile, onUsage }) => {
-  const [question, setQuestion] = useState('');
-  const [live, setLive] = useState<LiveAsk | null>(null);
-  const [result, setResult] = useState<AskResult | null>(null);
+export const StreamingStage: React.FC<{ ready: boolean }> = ({ ready }) => {
   const [runs, setRuns] = useState<StoredAskRun[]>([]);
-  const [error, setError] = useState<string | null>(null);
+  /** null enquanto procuro a última execução, para a cena não começar com uma e trocar para outra. */
+  const [story, setStory] = useState<ReplayStory | null>(null);
 
-  const load = useCallback(() => ragApi.askRuns().then(setRuns).catch(() => undefined), []);
   useEffect(() => {
-    if (ready) void load();
-  }, [ready, load]);
-
-  const ask = async (text: string, profile: AccessProfile) => {
-    if (!text.trim()) return;
-    setQuestion(text);
-    setError(null);
-    setResult(null);
-    setLive(LIVE_START);
-    try {
-      // Do cache a resposta vem pronta, sem nada para transmitir: aqui o modelo sempre escreve.
-      setResult(await ragApi.ask({ question: text, accessProfile: profile, source: 'respostas', useCache: false }, setLive));
-      await load();
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setLive(null);
-      onUsage();
+    if (!ready) {
+      setStory(RECORDED_ANSWER);
+      return;
     }
-  };
+    ragApi.askRuns().then(setRuns).catch(() => undefined);
+    ragApi
+      .askRunsOf(EXAMPLE.question, EXAMPLE.profile)
+      .then(async (list) => {
+        const run = list.find(replayable);
+        return run ? storyFrom(run, await ragApi.query(run.queryId!)) : null;
+      })
+      .catch(() => null)
+      .then((found) => setStory(found ?? RECORDED_ANSWER));
+  }, [ready]);
 
-  const disabled = !ready || !claudeReady || live !== null;
-  const times = result?.route ? answerTimes(result.route.steps, result.timingsMs.total) : null;
   const measured = runs.flatMap((run) => {
     const t = answerTimes(run.steps, run.totalMs);
     return t ? [{ run, times: t }] : [];
@@ -121,95 +103,32 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
         </ol>
       </StageSection>
 
-      <StageSection step="6.2" title="Veja acontecer" description="Faça uma pergunta e acompanhe o texto chegar. O chat e a TAI respondem do mesmo jeito.">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void ask(question, userProfile);
-          }}
-          className="flex flex-col gap-2 sm:flex-row"
-        >
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            maxLength={500}
-            placeholder="Faça uma pergunta sobre os documentos marcados para consulta…"
-            aria-label="Pergunta"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-          />
-          <select
-            value={userProfile}
-            onChange={(e) => onChangeUserProfile(e.target.value as AccessProfile)}
-            aria-label="Perfil de acesso"
-            className="rounded-md border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-          >
-            {ACCESS_PROFILES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            disabled={disabled || !question.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" />
-            Perguntar
-          </button>
-        </form>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-slate-600">
-          Exemplos:
-          {STREAMING_QUESTIONS.map((ex) => (
-            <button
-              key={ex.label}
-              type="button"
-              disabled={disabled}
-              title={ex.question}
-              onClick={() => {
-                onChangeUserProfile(EXAMPLE_PROFILE);
-                void ask(ex.question, EXAMPLE_PROFILE);
-              }}
-              className="rounded-full border border-slate-300 px-2.5 py-0.5 text-slate-700 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-40"
-            >
-              {ex.label}
-            </button>
-          ))}
-        </div>
-        {error && (
-          <p role="alert" className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-2xs text-rose-800">
-            {error}
-          </p>
-        )}
-
-        {(live || result) && (
-          <div className="mt-4 rounded-lg border border-slate-200 p-4 text-sm text-slate-800">
-            {live ? (
-              <LiveAnswer live={live} />
-            ) : (
-              result && (
+      <StageSection
+        step="6.2"
+        title="Veja acontecer"
+        description="É a pergunta de exemplo do Entendimento, a mesma que passou pela busca híbrida e pelo reranking. Repare que a resposta sai do trecho que ficou em 1º lugar."
+      >
+        {story && (
+          <>
+            <AnswerReplay history={EXAMPLE.history ?? []} question={EXAMPLE.question} story={story} />
+            <p className="mt-3 text-xs leading-relaxed text-slate-700">
+              {story.times && (
                 <>
-                  <MarkdownRenderer markdown={result.answer} />
-                  {isVerified(result) && <VerifiedBadge />}
-                  {result.route?.runId && <AnswerFeedback runId={result.route.runId} />}
+                  Na pergunta gravada, a primeira palavra apareceu em <strong className="font-semibold text-slate-900">{seconds(story.times.firstMs)}</strong>. Sem
+                  streaming, a tela ficaria parada até a conferência terminar, em{' '}
+                  <strong className="font-semibold text-slate-900">{seconds(story.times.totalMs)}</strong>.{' '}
                 </>
-              )
-            )}
-          </div>
-        )}
-        {times && (
-          <p className="mt-3 text-xs leading-relaxed text-slate-700">
-            A primeira palavra apareceu em <strong className="font-semibold text-slate-900">{seconds(times.firstMs)}</strong>. Sem streaming, a tela ficaria
-            parada até a conferência terminar, em <strong className="font-semibold text-slate-900">{seconds(times.totalMs)}</strong>.
-          </p>
+              )}
+              A cena repete essa pergunta, de {dateTime(story.createdAt)}, em outro ritmo, sem chamar o modelo de novo.
+            </p>
+          </>
         )}
       </StageSection>
 
       <StageSection
         step="6.3"
         title="Quanto a espera diminuiu"
-        description="As últimas perguntas de verdade, desta tela, do chat ou da TAI. As que saíram do cache não aparecem: elas já chegam prontas e conferidas."
+        description="As últimas perguntas de verdade, do Entendimento, do chat ou da TAI. As que saíram do cache não aparecem: elas já chegam prontas e conferidas."
       >
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-2xs text-slate-600">
           <span className="inline-flex items-center gap-1.5">

@@ -73,6 +73,8 @@ export interface GraphStep {
   startedAt?: string;
   /** Só em `responder`: quanto quem perguntou esperou, desde o envio, pela primeira palavra. */
   firstTextMs?: number;
+  /** Só em `responder`, nas perguntas do Entendimento: a resposta aprovada, para a etapa Respostas mostrar de novo. */
+  answer?: string;
 }
 
 export type { QuestionAnalysis };
@@ -767,6 +769,12 @@ async function saveFailure(input: AskInput, question: QuestionTrace, kind: Error
   );
 }
 
+/** Guarda a resposta no último passo que a escreveu. Do cache não há passo `responder`, e nada muda. */
+function withAnswer(steps: GraphStep[], answer: string): GraphStep[] {
+  const last = steps.map((s) => s.node).lastIndexOf('responder');
+  return steps.map((s, i) => (i === last ? { ...s, answer } : s));
+}
+
 async function saveRun(
   input: { accessProfile: AccessProfile; source: QuerySource },
   r: Omit<AskRunResult, 'runId'>,
@@ -790,7 +798,7 @@ async function saveRun(
       r.attempts,
       r.verdict,
       r.path,
-      JSON.stringify(r.steps),
+      JSON.stringify(input.source === 'entendimento' && r.verdict === 'passed' ? withAnswer(r.steps, r.answer) : r.steps),
       r.queryId,
       r.totalMs,
       r.cache ? JSON.stringify(r.cache) : null,
@@ -841,7 +849,7 @@ export async function listAskRuns(
   const { rows } = await pool!.query(
     `SELECT id, created_at, source, access_profile, question, standalone_question, ambiguous, complexity,
             reason, answer_model, attempts, verdict, path, steps, total_ms, cache,
-            trace_id, spans, cost_usd, faithfulness, error_kind, feedback
+            trace_id, spans, cost_usd, faithfulness, error_kind, feedback, query_id
        FROM rag.ask_runs
       WHERE (NOT $2 OR feedback = -1 OR verdict IN ('error', 'blocked-output', 'no-context'))
         AND ($3::text IS NULL OR (question = $3 AND access_profile = $4))
@@ -871,5 +879,6 @@ export async function listAskRuns(
     faithfulness: r.faithfulness,
     errorKind: r.error_kind,
     feedback: r.feedback,
+    queryId: r.query_id,
   }));
 }

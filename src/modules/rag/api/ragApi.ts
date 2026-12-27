@@ -328,6 +328,8 @@ export interface GraphStep {
   startedAt?: string;
   /** Só em `responder`: a espera, desde o envio, pela primeira palavra. */
   firstTextMs?: number;
+  /** Só em `responder`, nas perguntas do Entendimento: a resposta aprovada, para a etapa Respostas mostrar de novo. */
+  answer?: string;
 }
 
 export type { QuestionAnalysis };
@@ -381,6 +383,8 @@ export interface StoredAskRun {
   faithfulness: number | null;
   errorKind: ErrorKind | null;
   feedback: FeedbackValue;
+  /** A busca que esta pergunta fez (rag.queries). */
+  queryId: string | null;
 }
 
 /** 'error': a pergunta falhou antes de ter resposta. */

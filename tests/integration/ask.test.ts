@@ -210,3 +210,23 @@ describe('rastro de uma pergunta de exemplo', () => {
     expect(await runsOf('Engenharia')).toEqual([]);
   });
 });
+
+describe('a resposta gravada para a cena da etapa Respostas', () => {
+  const recorded = async (source: string, question: string) => {
+    const { body } = await ask({ question, source });
+    expect(body.guardrails.verdict).toBe('passed');
+    const { runs } = (await request(app).get('/api/rag/ask-runs').query({ question, profile: 'Público Interno' })).body;
+    return { answer: body.answer as string, run: runs[0] as { queryId: string; steps: { node: string; answer?: string }[] } };
+  };
+
+  it('fica no passo que a escreveu, junto com a busca que ela usou', async () => {
+    const { answer, run } = await recorded('entendimento', `${QUESTION} (cena)`);
+    expect(run.steps.filter((s) => s.answer).map((s) => [s.node, s.answer])).toEqual([['responder', answer]]);
+    expect((await request(app).get(`/api/rag/queries/${run.queryId}`)).body.reranked.length).toBeGreaterThan(0);
+  });
+
+  it('no chat, a resposta não é gravada', async () => {
+    const { run } = await recorded('chat', `${QUESTION} (chat)`);
+    expect(run.steps.some((s) => s.answer)).toBe(false);
+  });
+});

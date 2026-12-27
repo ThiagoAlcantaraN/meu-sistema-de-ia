@@ -239,7 +239,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
                 {selectedStage.summary}
               </p>
             </div>
-            <code className="font-mono text-2xs text-slate-600 bg-slate-100 px-2.5 py-1 rounded self-start sm:self-center whitespace-nowrap">
+            <code className="break-all font-mono text-2xs text-slate-600 bg-slate-100 px-2.5 py-1 rounded self-start sm:self-center sm:whitespace-nowrap">
               {selectedStage.modulePath}
             </code>
           </div>

@@ -355,12 +355,12 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
                   { label: 'Com roteamento', value: total, color: WITH_COLOR },
                   { label: 'Sem roteamento', value: baselineTotal, color: WITHOUT_COLOR },
                 ].map((bar) => (
-                  <div key={bar.label} className="grid grid-cols-[9.5rem_1fr_auto] items-center gap-3 text-2xs">
+                  <div key={bar.label} className="grid grid-cols-[1fr_auto] sm:grid-cols-[9.5rem_1fr_auto] items-center gap-x-3 gap-y-1 text-2xs">
                     <span className="text-slate-700">{bar.label}</span>
-                    <div className="h-2.5 rounded-full bg-slate-100">
+                    <div className="order-last col-span-2 h-2.5 rounded-full bg-slate-100 sm:order-none sm:col-span-1">
                       <div className="h-2.5 rounded-full" style={{ width: `${(bar.value / max) * 100}%`, background: bar.color }} />
                     </div>
-                    <span className="w-44 text-right font-mono tabular-nums text-slate-900">
+                    <span className="sm:w-44 text-right font-mono tabular-nums text-slate-900">
                       {totalMoney(bar.value, 'USD')} · {totalMoney(bar.value * rate, 'BRL')}
                     </span>
                   </div>
