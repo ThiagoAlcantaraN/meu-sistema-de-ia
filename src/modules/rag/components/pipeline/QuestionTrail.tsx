@@ -5,6 +5,7 @@ import { queryTerms } from '../../../../shared/search/textSearch';
 import type { GraphNode } from '../../api/ragApi';
 import { shortModel } from './askRunLabels';
 import type { RunView } from './askRunView';
+import { ChatBubbles } from './ChatBubbles';
 
 const Stop: React.FC<{ Icon: LucideIcon; title: string; note?: string; highlight?: boolean; first?: boolean; children: React.ReactNode }> = ({
   Icon,
@@ -52,12 +53,7 @@ export const QuestionTrail: React.FC<{ run: RunView; onOpenSearch: (run: RunView
   return (
     <ol aria-label="Caminho da pergunta">
       <Stop first Icon={MessageSquare} title="A pergunta chegou assim" note={run.accessProfile}>
-        {run.history.map((turn, i) => (
-          <p key={i} className="text-slate-600">
-            <span className="font-medium text-slate-700">{turn.role === 'user' ? 'Antes, a pessoa perguntou:' : 'O agente respondeu:'}</span> {turn.text}
-          </p>
-        ))}
-        <p className="text-sm font-medium text-slate-900">“{run.question}”</p>
+        <ChatBubbles turns={[...run.history, { role: 'user', text: run.question }]} current={run.history.length} />
       </Stop>
 
       {entrada && (
@@ -159,6 +155,15 @@ export const QuestionTrail: React.FC<{ run: RunView; onOpenSearch: (run: RunView
                       ? 'Não há documento marcado para consulta, então não havia onde buscar.'
                       : 'Algo falhou no caminho, e a pergunta não chegou à busca.'}
             </p>
+            {run.clarification && (
+              <ChatBubbles
+                turns={[
+                  { role: 'user', text: run.question },
+                  { role: 'assistant', text: run.clarification },
+                ]}
+                current={1}
+              />
+            )}
           </Stop>
         )
       )}

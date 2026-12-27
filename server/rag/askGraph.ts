@@ -28,7 +28,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
-import type { AskProgress } from '../../src/shared/types/askStream';
+import type { AskProgress, QuestionAnalysis } from '../../src/shared/types/askStream';
 import type { AccessProfile } from '../../src/shared/types/domain';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { claudeClient } from '../ai/claudeClient';
@@ -75,15 +75,7 @@ export interface GraphStep {
   firstTextMs?: number;
 }
 
-export interface QuestionAnalysis {
-  ambiguous: boolean;
-  /** A pergunta reescrita para ser entendida sem o histórico. */
-  standaloneQuestion: string;
-  /** Pergunta de volta ao usuário, quando a original é ambígua. */
-  clarification: string;
-  complexity: 'simples' | 'complexa';
-  reason: string;
-}
+export type { QuestionAnalysis };
 
 export interface AskSource {
   chunkId: string;
@@ -548,6 +540,7 @@ const timed =
     state.onProgress({ type: 'node', node: name });
     const update = await node(state);
     const steps = update.steps?.map((s) => ({ ...s, startedAt }));
+    if (update.analysis) state.onProgress({ type: 'analysis', analysis: update.analysis });
     for (const step of steps ?? []) state.onProgress({ type: 'step', step });
     return { ...update, steps };
   };

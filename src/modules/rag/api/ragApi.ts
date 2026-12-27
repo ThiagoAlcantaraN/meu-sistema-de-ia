@@ -1,3 +1,4 @@
+import type { QuestionAnalysis } from '../../../shared/types/askStream';
 /**
  * Cliente da API da pipeline de RAG (server/routes/rag.ts).
  * Tudo o que a tela mostra vem do banco (Postgres + pgvector) e da Cohere.
@@ -329,13 +330,7 @@ export interface GraphStep {
   firstTextMs?: number;
 }
 
-export interface QuestionAnalysis {
-  ambiguous: boolean;
-  standaloneQuestion: string;
-  clarification: string;
-  complexity: 'simples' | 'complexa';
-  reason: string;
-}
+export type { QuestionAnalysis };
 
 /** O que o cache semântico decidiu numa pergunta. */
 export interface CacheInfo {

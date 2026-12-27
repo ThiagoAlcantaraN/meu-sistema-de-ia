@@ -1,13 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { DatabaseZap, ExternalLink, GitBranch, MessageCircleQuestion, Play, RefreshCw, Route, ShieldCheck } from 'lucide-react';
-import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
+import { DatabaseZap, ExternalLink, GitBranch, LoaderCircle, MessageCircleQuestion, Play, RefreshCw, Route, ShieldCheck } from 'lucide-react';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type GraphNode, type StoredAskRun } from '../../api/ragApi';
 import { EXAMPLE_QUESTIONS, type Turn } from '../../data/exampleQuestions';
-import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
-import { AnswerFeedback } from '../AnswerFeedback';
-import { LiveAnswer } from '../LiveAnswer';
+import { LIVE_START, liveStatus, type LiveAsk } from '../../engine/liveAsk';
 import { NODE_LABEL, VERDICT_TEXT, dateTime, shortModel } from './askRunLabels';
 import { fromLive, fromResult, fromStored, type RunView } from './askRunView';
 import { QuestionTrail } from './QuestionTrail';
@@ -429,47 +426,21 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           )}
 
           {priming && <p className="mt-2 text-center text-[11px] text-slate-600">Primeiro respondo a pergunta original, para já ter uma resposta guardada.</p>}
-          {live && !priming && !finished && (
-            <div className="mt-3 rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
-              <LiveAnswer live={live} />
-            </div>
+          {live && !priming && (
+            <p role="status" className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-600">
+              <LoaderCircle className="h-3.5 w-3.5 animate-spin text-blue-700 motion-reduce:animate-none" aria-hidden="true" />
+              {live.steps.some((s) => s.node === 'fila') ? 'A pergunta já chegou à busca. O resto do fluxo segue rodando.' : liveStatus(live)}
+            </p>
           )}
-
-          {finished && (
-            <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-800">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-semibold text-slate-900">Como terminou</h3>
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${VERDICT_TEXT[finished.verdict!].tone}`}>
-                  {VERDICT_TEXT[finished.verdict!].label}
-                </span>
-                <span className="text-[11px] text-slate-500">
-                  {[shortModel(finished.answerModel), `${(finished.totalMs / 1000).toFixed(1).replace('.', ',')} s no total`].filter(Boolean).join(' · ')}
-                </span>
-              </div>
-              {finished.answer ? (
-                <div className="mt-2">
-                  <MarkdownRenderer markdown={finished.answer} />
-                  {finished.id && <AnswerFeedback runId={finished.id} />}
-                </div>
-              ) : (
-                <p className="mt-1.5 text-[11px] text-slate-600">O registro guarda o caminho, não o texto da resposta. Rode de novo para ler a resposta.</p>
-              )}
-              {example?.expected && (
-                <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] leading-relaxed text-slate-600">
-                  <span className="font-medium text-slate-800">O que o documento diz, para conferir:</span> {example.expected}
-                </p>
-              )}
-              {finished.cache?.status === 'hit' && finished.answer && (
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => void run(finished.question, finished.accessProfile, finished.history, exampleId, false)}
-                  className="mt-2 inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" /> Rodar sem o cache, para ver o caminho inteiro
-                </button>
-              )}
-            </div>
+          {finished?.cache?.status === 'hit' && (
+            <button
+              type="button"
+              disabled={disabled}
+              onClick={() => void run(finished.question, finished.accessProfile, finished.history, exampleId, false)}
+              className="mx-auto mt-3 flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Rodar sem o cache, para ver a pergunta seguir até a busca
+            </button>
           )}
         </div>
 

@@ -1,16 +1,17 @@
 /** O lado do navegador do streaming: lê os eventos do servidor e monta o que a tela mostra. */
-import type { AskStreamEvent } from '../../../shared/types/askStream';
+import type { AskStreamEvent, QuestionAnalysis } from '../../../shared/types/askStream';
 
 /** Uma resposta em andamento. O texto é um rascunho: ainda não passou pela verificação. */
 export interface LiveAsk {
   node: string | null;
   steps: Extract<AskStreamEvent<never>, { type: 'step' }>['step'][];
+  analysis: QuestionAnalysis | null;
   text: string;
   /** A primeira versão foi reprovada e outra está sendo escrita. */
   retrying: boolean;
 }
 
-export const LIVE_START: LiveAsk = { node: null, steps: [], text: '', retrying: false };
+export const LIVE_START: LiveAsk = { node: null, steps: [], analysis: null, text: '', retrying: false };
 
 export function applyEvent(live: LiveAsk, event: AskStreamEvent<unknown>): LiveAsk {
   switch (event.type) {
@@ -18,6 +19,8 @@ export function applyEvent(live: LiveAsk, event: AskStreamEvent<unknown>): LiveA
       return { ...live, node: event.node };
     case 'step':
       return { ...live, steps: [...live.steps, event.step] };
+    case 'analysis':
+      return { ...live, analysis: event.analysis };
     case 'text':
       return { ...live, text: live.text + event.text };
     case 'reset':

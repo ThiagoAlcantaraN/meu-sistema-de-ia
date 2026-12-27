@@ -44,3 +44,8 @@ describe('os três momentos da resposta', () => {
     expect(answerTimes([{ node: 'entrada', startedAt: at(0) }, { node: 'cache', startedAt: at(5) }], 10)).toBeNull();
   });
 });
+
+it('mostra como a pergunta foi entendida antes de a resposta chegar', () => {
+  const analysis = { ambiguous: false, standaloneQuestion: 'Pergunta completa?', clarification: '', complexity: 'simples' as const, reason: 'Fato direto.' };
+  expect(applyEvent(LIVE_START, { type: 'analysis', analysis }).analysis).toEqual(analysis);
+});

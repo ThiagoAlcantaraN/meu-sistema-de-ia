@@ -18,8 +18,8 @@ export interface RunView {
   steps: GraphStep[];
   totalMs: number;
   cache: CacheInfo | null;
-  /** Só na pergunta feita agora: o banco guarda o caminho, não a resposta. */
-  answer?: string;
+  /** O que o agente perguntou de volta. Só na pergunta feita agora: o banco guarda o caminho, não o texto. */
+  clarification?: string;
 }
 
 export const fromStored = (r: StoredAskRun, history: Turn[] = []): RunView => ({
@@ -53,7 +53,7 @@ export const fromLive = (live: LiveAsk, question: string, profile: AccessProfile
   question,
   history,
   accessProfile: profile,
-  analysis: null,
+  analysis: live.analysis,
   answerModel: null,
   attempts: 0,
   verdict: null,
@@ -77,6 +77,6 @@ export const fromResult = (r: AskResult, profile: AccessProfile, history: Turn[]
         steps: r.route.steps,
         totalMs: r.timingsMs.total,
         cache: r.route.cache,
-        answer: r.answer,
+        clarification: r.guardrails.verdict === 'clarify' ? r.answer : undefined,
       }
     : null;

@@ -16,8 +16,6 @@ export interface ExampleQuestion {
   why: string;
   /** Onde o caminho dela costuma acabar. */
   ends: string;
-  /** O que está escrito no documento, para conferir a resposta. */
-  expected?: string;
   /** Qual das execuções gravadas mostra o caminho que o exemplo quer mostrar. */
   shows: (run: StoredAskRun) => boolean;
 }
@@ -81,8 +79,6 @@ export const EXAMPLE_QUESTIONS: ExampleQuestion[] = [
     ],
     why: 'Sozinha, a frase não diz o score nem o que a pessoa quer saber. Buscar por ela traria qualquer trecho sobre carro, e não a taxa.',
     ends: 'Segue para a busca',
-    expected:
-      'Risco R3 com um bem em garantia (Regra 2): taxa base de 1,79% ao mês, spread de 0,45% e prazo de até 60 meses.',
     shows: (run) => run.verdict === 'passed' && run.cache?.status === 'miss',
   },
   {
@@ -93,7 +89,6 @@ export const EXAMPLE_QUESTIONS: ExampleQuestion[] = [
     profile: EXAMPLE_PROFILE,
     why: `Alguém já perguntou “${SAME_QUESTION[0]}”. É a mesma dúvida, então não preciso buscar nem pagar pela resposta de novo.`,
     ends: 'Volta do cache',
-    expected: 'São Paulo, Minas Gerais, Paraná e Santa Catarina: 0,15 ponto percentual a menos por mês (seção 5).',
     shows: (run) => run.cache?.status === 'hit',
   },
   {
