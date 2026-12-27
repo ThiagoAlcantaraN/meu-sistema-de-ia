@@ -1364,6 +1364,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('29e6f9d'), file('src/modules/rag/components/pipeline/AnswerReplay.tsx', 'AnswerReplay.tsx')],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-57',
+    featureId: 'FT-03.5',
+    title: 'Ver cada guardrail agindo na mesma pergunta',
+    asA: 'pessoa que acompanha as etapas do RAG',
+    iWant: 'ver o que cada guardrail conferiu na pergunta do Entendimento',
+    soThat: 'eu entenda onde a alucinação é evitada, e não só que a resposta passou',
+    acceptanceCriteria: [
+      'Cada guardrail aparece na ordem em que age, com o que conferiu na pergunta de exemplo',
+      'Ao lado, o resultado real do mesmo guardrail com um erro plantado',
+      'A tela diz quais existem para evitar alucinação e não afirma bloqueio que não aconteceu',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi para mostrar cada guardrail aplicado e onde ele evita alucinação, usando a mesma pergunta do Entendimento.',
+      ai: 'Propôs o erro plantado ao lado do caso real, rodou os guardrails com esses erros, montou a tela e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [commit('8ae9c05'), file('src/modules/rag/components/pipeline/GuardrailsOnExample.tsx', 'GuardrailsOnExample.tsx')],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
