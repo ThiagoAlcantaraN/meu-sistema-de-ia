@@ -1387,6 +1387,34 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('8ae9c05'), file('src/modules/rag/components/pipeline/GuardrailsOnExample.tsx', 'GuardrailsOnExample.tsx')],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-58',
+    featureId: 'FT-03.5',
+    title: 'Saber se a resposta está certa quando o documento muda',
+    asA: 'responsável pela qualidade do agente',
+    iWant: 'comparar as respostas com um gabarito em cada versão do documento',
+    soThat: 'eu veja se a troca de documento melhorou ou piorou o agente',
+    acceptanceCriteria: [
+      'O gabarito das 10 perguntas aparece sem precisar rodar nada',
+      'Um juiz compara cada resposta com o gabarito, e a minha nota vale mais que a dele',
+      'Cada etapa da pipeline mostra o que a segunda versão do documento mudou',
+      'A etapa Guardrails lista os prompts e as regras, com o texto que está em uso',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Levantei que o Evals precisava de uma resposta certa e de um olhar humano, validei o gabarito da v01, criei e subi a v02 do documento e pedi para mostrar o que mudou em cada etapa e os prompts dos guardrails.',
+      ai: 'Escreveu o gabarito a partir dos documentos e conferiu o da v02, propôs e simulou as três rodadas, criou o juiz, as telas e os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [
+      commit('8af6f06'),
+      file('src/modules/rag/data/goldenAnswers.ts', 'goldenAnswers.ts'),
+      file('server/rag/judge.ts', 'judge.ts'),
+    ],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
