@@ -1295,6 +1295,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('d41b8d7'), file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-54',
+    featureId: 'FT-03.5',
+    title: 'Reranking com todos os candidatos da busca',
+    asA: 'pessoa que pergunta sobre a política de crédito',
+    iWant: 'que o trecho certo seja avaliado mesmo quando a busca o traz lá embaixo',
+    soThat: 'a resposta não diga que falta uma informação que está no documento',
+    acceptanceCriteria: [
+      'Todos os candidatos da busca híbrida, até 40, recebem nota do reranking, pelo mesmo custo por busca',
+      'Na pergunta sobre o carro em garantia, o trecho que cita veículo sai do 18º para o 1º lugar',
+      'As telas de Busca híbrida e Reranking mostram todos os candidatos e de onde veio cada trecho mantido',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 3,
+    split: {
+      me: 'Testei a pergunta no site, estranhei a resposta na tela e autorizei a correção.',
+      ai: 'Achou a causa no registro da consulta, mediu o reranking com os mesmos candidatos e corrigiu a busca, as telas e o teste.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [commit('61e8a52'), file('tests/integration/rerank.test.ts', 'rerank.test.ts')],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
