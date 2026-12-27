@@ -83,8 +83,10 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
     !!doc && (chunkSize !== doc.chunk_size || chunkOverlap !== doc.chunk_overlap || defaultProfile !== doc.default_access_profile);
 
   /** O chunk escolhido, contando a partir de 1: vale para o recorte e para o embedding. */
-  const [position, setPosition] = useState(1);
-  useEffect(() => setPosition(1), [doc?.id]);
+  // Abro já num par com overlap, se o documento tiver um: é o exemplo que mais ajuda a entender.
+  const [chosen, setPosition] = useState<number | null>(null);
+  useEffect(() => setPosition(null), [doc?.id]);
+  const position = chosen ?? (chunks.find((c) => c.overlap_chars > 0)?.chunk_index || 1);
 
   const [embedding, setEmbedding] = useState<ChunkEmbedding | null>(null);
   const [embeddingError, setEmbeddingError] = useState<string | null>(null);

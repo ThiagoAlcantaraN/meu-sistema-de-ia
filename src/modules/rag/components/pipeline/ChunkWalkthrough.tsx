@@ -35,7 +35,7 @@ function noOverlapReason(chunk: StoredChunk, next: StoredChunk | null, chunkOver
 }
 
 /**
- * Mostra o chunk que a pessoa escolher, o overlap com o seguinte e, com os
+ * Mostra o chunk que a pessoa escolher, o seguinte logo abaixo (com o overlap em âmbar) e, com os
  * números reais de rag.chunks, como o corte foi feito.
  */
 export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChunk[]; chunkSize: number; chunkOverlap: number; position: number; onPosition: (n: number) => void }> = ({
@@ -133,7 +133,7 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
         )}
       </div>
 
-      <div className={`grid grid-cols-1 gap-3 ${overlapped ? 'lg:grid-cols-2' : ''}`}>
+      <div className="space-y-3">
         <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
           <p className="mb-1.5 font-mono text-[11px] font-semibold text-slate-700">
             Chunk {label(chunk)} · {chunk.content.length} chars · ~{chunk.token_estimate} tokens
@@ -144,14 +144,24 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
             {end < chunk.content.length && <Repeated>{chunk.content.slice(end)}</Repeated>}
           </p>
         </div>
-        {overlapped && (
+        {next && (
           <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p className="mb-1.5 font-mono text-[11px] font-semibold text-slate-700">
-              Chunk {label(overlapped)} – Overlap · {overlapped.content.length} chars · ~{overlapped.token_estimate} tokens
+            <p className="font-mono text-[11px] font-semibold text-slate-700">
+              Chunk {label(next)}
+              {overlapped && ' – Overlap'} · {next.content.length} chars · ~{next.token_estimate} tokens
+            </p>
+            <p className="mb-1.5 mt-0.5 text-[11px] text-slate-600">
+              {overlapped ? (
+                <>
+                  Em <Repeated>âmbar</Repeated>, os {overlapped.overlap_chars} caracteres que ele repete do fim do {label(chunk)}.
+                </>
+              ) : (
+                <>Sem overlap. {noOverlapReason(chunk, next, chunkOverlap)}</>
+              )}
             </p>
             <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">
-              <Repeated>{shared}</Repeated>
-              {overlapped.content.slice(shared.length)}
+              {shared && <Repeated>{shared}</Repeated>}
+              {next.content.slice(shared.length)}
             </p>
           </div>
         )}
