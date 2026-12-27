@@ -117,6 +117,9 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
   const extraUsd = totalDifference(baselineTotal, total);
   const notes = data ? comparisonNotes(total, baselineTotal, rate) : { cheaper: '', dearer: '' };
 
+  /** Só o documento foi indexado: digo de onde veio o gasto, já que ninguém perguntou nada ainda. */
+  const onlyEmbedding = total > 0 && rows.every((r) => r.stage === 'embed-documents');
+
   const Money: React.FC<{ usd: number; bold?: boolean }> = ({ usd, bold }) => (
     <>
       <td className={`${td} whitespace-nowrap text-right font-mono tabular-nums ${bold ? 'font-semibold text-slate-900' : 'text-slate-800'}`}>
@@ -163,6 +166,12 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
                 </React.Fragment>
               ))}
             </div>
+          )}
+          {onlyEmbedding && (
+            <p className="mt-1.5 max-w-2xl text-xs leading-relaxed text-slate-700">
+              Até aqui, o custo foi só com o modelo de IA que faz o embedding do documento, ou seja, transforma cada chunk em
+              vetor. O LLM ainda não foi usado: ele entra quando alguém faz uma pergunta.
+            </p>
           )}
           {open && (
             <p className="mt-1 max-w-2xl text-xs leading-relaxed text-slate-500">

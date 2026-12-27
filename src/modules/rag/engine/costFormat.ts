@@ -16,7 +16,7 @@ export function comparisonNotes(withUsd: number, withoutUsd: number, rate: numbe
   const difference = totalDifference(withoutUsd * rate, withUsd * rate);
   // Só indexar custa com roteamento e não custa sem ele: a economia vem com as perguntas.
   if (withUsd > withoutUsd) {
-    return { cheaper: 'Ainda sem economia: ela vem com as perguntas', dearer: `${totalMoney(Math.max(0, -difference), 'BRL')} mais barato por enquanto` };
+    return { cheaper: 'Ainda sem economia: ela vem com as perguntas', dearer: `${difference < 0 ? totalMoney(-difference, 'BRL') : `menos de ${format(0.01, 'BRL')}`} mais barato por enquanto` };
   }
   const percent = withoutUsd > 0 ? Math.round((1 - withUsd / withoutUsd) * 100) : 0;
   return { cheaper: `${percent}% mais barato com roteamento`, dearer: `${totalMoney(Math.max(0, difference), 'BRL')} mais caro` };

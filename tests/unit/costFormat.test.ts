@@ -22,6 +22,7 @@ it('os textos da comparação nunca somem', () => {
   const notes = (a: number, b: number) => Object.values(comparisonNotes(a, b, 5)).map(plain);
   expect(notes(0, 0)).toEqual(['0% mais barato com roteamento', 'R$ 0,00 mais caro']);
   expect(notes(0.1, 1)).toEqual(['90% mais barato com roteamento', 'R$ 4,50 mais caro']);
+  expect(notes(0.0007, 0)[1]).toBe('menos de R$ 0,01 mais barato por enquanto');
   // Só a indexação rodou: não digo que há economia.
   expect(notes(0.1, 0)).toEqual(['Ainda sem economia: ela vem com as perguntas', 'R$ 0,50 mais barato por enquanto']);
 });
