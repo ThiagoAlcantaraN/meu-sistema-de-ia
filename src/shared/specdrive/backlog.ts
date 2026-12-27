@@ -1292,7 +1292,7 @@ export const USER_STORIES: UserStory[] = [
       ai: 'Encontrou os outros lugares com perguntas antigas, escreveu as novas a partir do documento e testou o caminho de cada uma.',
     },
     aiTool: 'Claude Code',
-    evidence: [file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
+    evidence: [commit('d41b8d7'), file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
     completedAt: '2026-12-27',
   },
 
