@@ -20,7 +20,7 @@ import { traceChat } from '../observability/tracing';
 import { recordClaudeUsage } from './usage';
 import { claudeClient } from '../ai/claudeClient';
 import { config } from '../config';
-import { normalizeText } from './textSearch';
+import { normalizeText } from '../../src/shared/search/textSearch';
 
 export type CheckStatus = 'passed' | 'failed' | 'skipped';
 export type GuardrailStage = 'input' | 'retrieval' | 'output';

@@ -28,7 +28,7 @@ import { config } from '../config';
 import { pool } from '../db/pool';
 import { MIN_RERANK_SCORE, VERIFIER_MODEL, checkCitations, verifyFaithfulness } from './guardrails';
 import { CANDIDATES_PER_SEARCH, RERANK_CANDIDATES, RRF_K, rerankHits, runHybridQuery, since, type SearchHit } from './search';
-import { normalizeText, queryTerms, toOrTsQuery } from './textSearch';
+import { normalizeText, queryTerms, toOrTsQuery } from '../../src/shared/search/textSearch';
 
 export const EVAL_STAGES = ['lexical', 'semantic', 'hybrid', 'reranked'] as const;
 export type EvalStage = (typeof EVAL_STAGES)[number];

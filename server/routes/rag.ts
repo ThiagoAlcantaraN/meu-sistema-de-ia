@@ -684,7 +684,9 @@ ragRouter.get('/rag/graph', async (_req, res) => {
 ragRouter.get('/rag/ask-runs', async (req, res) => {
   if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
   try {
-    res.json({ runs: await listAskRuns(clamp(req.query.limit, 1, 50, 15), req.query.review === '1') });
+    const { question, profile } = req.query;
+    const of = typeof question === 'string' && isProfile(profile) ? { question, profile } : undefined;
+    res.json({ runs: await listAskRuns(clamp(req.query.limit, 1, 50, 15), req.query.review === '1', of) });
   } catch (error) {
     fail(res, error, 'GET /api/rag/ask-runs');
   }

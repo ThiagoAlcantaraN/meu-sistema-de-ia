@@ -513,6 +513,9 @@ export const ragApi = {
   ask,
   graph: () => request<{ mermaid: string; smallModel: string; largeModel: string }>('/graph'),
   askRuns: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15').then((r) => r.runs),
+  /** As últimas execuções de uma pergunta exata com um perfil. */
+  askRunsOf: (question: string, profile: AccessProfile) =>
+    request<{ runs: StoredAskRun[] }>(`/ask-runs?${new URLSearchParams({ limit: '30', question, profile })}`).then((r) => r.runs),
   askRunsToReview: () => request<{ runs: StoredAskRun[] }>('/ask-runs?limit=15&review=1').then((r) => r.runs),
   askMetrics: (days: number) => request<AskMetrics>(`/metrics?days=${days}`),
   sendFeedback: (runId: string, value: FeedbackValue) => post<void>(`/ask-runs/${runId}/feedback`, { value }),

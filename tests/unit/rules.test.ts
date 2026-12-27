@@ -4,7 +4,7 @@ import { claudeCost, embedCost, rerankCost } from '../../server/ai/pricing';
 import { rateLimit } from '../../server/http/rateLimit';
 import { questionKey } from '../../server/rag/answerCache';
 import { answerMetrics, firstMatch, stageMetrics, type CaseAnswer } from '../../server/rag/evals';
-import { normalizeText, queryTerms, toOrTsQuery } from '../../server/rag/textSearch';
+import { normalizeText, queryTerms, toOrTsQuery } from '../../src/shared/search/textSearch';
 import { ACCESS_PROFILES, isChunkAuthorized } from '../../src/shared/rbac/accessControl';
 import type { AccessProfile } from '../../src/shared/types/domain';
 import { assertLocalDatabase } from '../support/localDatabase';

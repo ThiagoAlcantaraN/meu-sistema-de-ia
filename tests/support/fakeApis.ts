@@ -3,7 +3,7 @@
  * SDK da Anthropic rodam de verdade; só a resposta HTTP é nossa. Assim os testes
  * são de graça, dão sempre o mesmo resultado e cobrem falhas difíceis de provocar.
  */
-import { normalizeText } from '../../server/rag/textSearch';
+import { normalizeText } from '../../src/shared/search/textSearch';
 
 const DIMENSIONS = 1024;
 

@@ -1,148 +1,20 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { DatabaseZap, ExternalLink, GitBranch, MessageCircleQuestion, Play, RefreshCw, Route, ShieldCheck } from 'lucide-react';
 import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
-import {
-  ragApi,
-  type AskResult,
-  type CacheInfo,
-  type GraphNode,
-  type GraphStep,
-  type QuestionAnalysis,
-  type RunVerdict,
-  type StoredAskRun,
-} from '../../api/ragApi';
+import { ragApi, type GraphNode, type StoredAskRun } from '../../api/ragApi';
+import { EXAMPLE_QUESTIONS, type Turn } from '../../data/exampleQuestions';
 import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
 import { AnswerFeedback } from '../AnswerFeedback';
 import { LiveAnswer } from '../LiveAnswer';
 import { NODE_LABEL, VERDICT_TEXT, dateTime, shortModel } from './askRunLabels';
+import { fromLive, fromResult, fromStored, type RunView } from './askRunView';
+import { QuestionTrail } from './QuestionTrail';
 import { SqlSnippet } from './SqlSnippet';
 import { StageSection } from './StageSection';
 
 const REPO = 'https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/blob/main';
-
-type Turn = { role: 'user' | 'assistant'; text: string };
-
-/** Perguntas sobre os documentos de exemplo, uma para cada caminho do grafo. */
-const EXAMPLES: { label: string; question: string; profile: AccessProfile; history?: Turn[]; hint: string }[] = [
-  {
-    label: 'Simples',
-    question: 'Qual o tamanho alvo de um chunk?',
-    profile: 'Engenharia',
-    hint: 'Um fato direto: vai para o modelo menor.',
-  },
-  {
-    label: 'Com outras palavras',
-    question: 'Qual deve ser o tamanho de cada chunk?',
-    profile: 'Engenharia',
-    hint: 'A mesma pergunta da "Simples": rode as duas e a segunda volta do cache.',
-  },
-  {
-    label: 'Complexa',
-    question: 'Um chunk de 600 caracteres com overlap de 60 caracteres está dentro do padrão? Explique.',
-    profile: 'Engenharia',
-    hint: 'Aplicar regras a um caso: vai para o modelo maior.',
-  },
-  {
-    label: 'Ambígua',
-    question: 'E o prazo disso?',
-    profile: 'Engenharia',
-    hint: 'Sem conversa antes, não dá para saber do que se fala.',
-  },
-  {
-    label: 'Com conversa',
-    question: 'E o overlap?',
-    profile: 'Engenharia',
-    history: [
-      { role: 'user', text: 'Qual o tamanho alvo de um chunk?' },
-      { role: 'assistant', text: 'Entre 550 e 800 caracteres [Fonte 1].' },
-    ],
-    hint: 'A conversa resolve a referência: a pergunta é reescrita antes da busca.',
-  },
-];
-
-/** A decisão do cache em uma frase. */
-function cacheText(c: CacheInfo): string {
-  if (c.status === 'off') return 'Não consultado nesta pergunta.';
-  if (c.status === 'miss') return c.stored ? 'Pergunta nova: a resposta ficou guardada para as próximas.' : 'Pergunta nova: a resposta não foi guardada.';
-  const kind = c.kind === 'exact' ? 'Mesmo texto' : `Mesmo sentido (similaridade ${c.similarity?.toLocaleString('pt-BR', { maximumFractionDigits: 3 })})`;
-  const usd = c.savedUsd?.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 });
-  return `${kind}. Evitou ${usd} e ${((c.savedMs ?? 0) / 1000).toFixed(1).replace('.', ',')} s de geração.`;
-}
-
-/** O que a tela mostra de uma execução, venha ela da pergunta feita agora ou do banco. */
-interface RunView {
-  id: string | null;
-  createdAt: string | null;
-  question: string;
-  accessProfile: string;
-  analysis: QuestionAnalysis | null;
-  answerModel: string | null;
-  attempts: number;
-  /** null: ainda rodando. */
-  verdict: RunVerdict | null;
-  steps: GraphStep[];
-  totalMs: number;
-  cache: CacheInfo | null;
-  answer?: string;
-}
-
-const fromStored = (r: StoredAskRun): RunView => ({
-  id: r.id,
-  createdAt: r.createdAt,
-  question: r.question,
-  accessProfile: r.accessProfile,
-  analysis:
-    r.complexity === null
-      ? null
-      : {
-          ambiguous: Boolean(r.ambiguous),
-          standaloneQuestion: r.standaloneQuestion ?? r.question,
-          clarification: '',
-          complexity: r.complexity,
-          reason: r.reason ?? '',
-        },
-  answerModel: r.answerModel,
-  attempts: r.attempts,
-  verdict: r.verdict,
-  steps: r.steps,
-  totalMs: r.totalMs,
-  cache: r.cache,
-});
-
-/** A pergunta em andamento: o desenho acende conforme os nós terminam. */
-const fromLive = (live: LiveAsk, question: string, profile: AccessProfile): RunView => ({
-  id: null,
-  createdAt: null,
-  question,
-  accessProfile: profile,
-  analysis: null,
-  answerModel: null,
-  attempts: 0,
-  verdict: null,
-  steps: live.steps as GraphStep[],
-  totalMs: 0,
-  cache: null,
-});
-
-const fromResult = (r: AskResult, profile: AccessProfile): RunView | null =>
-  r.route
-    ? {
-        id: r.route.runId,
-        createdAt: new Date().toISOString(),
-        question: r.route.question,
-        accessProfile: profile,
-        analysis: r.route.analysis,
-        answerModel: r.route.answerModel,
-        attempts: r.route.attempts,
-        verdict: r.guardrails.verdict,
-        steps: r.route.steps,
-        totalMs: r.timingsMs.total,
-        cache: r.route.cache,
-        answer: r.answer,
-      }
-    : null;
 
 // ---------------------------------------------------------------------------
 // Desenho do grafo
@@ -308,6 +180,8 @@ interface UnderstandingStageProps {
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
   onUsage?: () => void;
+  /** Abre a Busca híbrida com a pergunta como ela sai daqui. */
+  onOpenSearch: (question: string, profile: AccessProfile) => void;
 }
 
 /**
@@ -321,48 +195,70 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
   userProfile,
   onChangeUserProfile,
   onUsage,
+  onOpenSearch,
 }) => {
+  /** O exemplo na tela; null quando é uma pergunta escrita ou uma da lista de gravadas. */
+  const [exampleId, setExampleId] = useState<string | null>(EXAMPLE_QUESTIONS[0].id);
+  const example = EXAMPLE_QUESTIONS.find((e) => e.id === exampleId) ?? null;
+  /** A última vez que cada exemplo rodou, pelo rastro gravado no banco. */
+  const [exampleRuns, setExampleRuns] = useState<Record<string, RunView>>({});
+  /** A pergunta feita agora ou escolhida na lista; sem ela, vale a gravada do exemplo. */
+  const [picked, setPicked] = useState<RunView | null>(null);
+  const selected = picked ?? (exampleId ? exampleRuns[exampleId] ?? null : null);
+
   const [question, setQuestion] = useState('');
-  const [history, setHistory] = useState<Turn[]>([]);
-  const [skipCache, setSkipCache] = useState(false);
   const [busy, setBusy] = useState(false);
   const [live, setLive] = useState<LiveAsk | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Respondendo a pergunta original, para a do exemplo ter o que reaproveitar. */
+  const [priming, setPriming] = useState(false);
   const [runs, setRuns] = useState<StoredAskRun[]>([]);
-  const [selected, setSelected] = useState<RunView | null>(null);
   const [graph, setGraph] = useState<{ mermaid: string; smallModel: string; largeModel: string } | null>(null);
+  const trailRef = useRef<HTMLDivElement>(null);
 
-  const loadRuns = useCallback(async () => {
-    const list = await ragApi.askRuns();
-    setRuns(list);
-    return list;
-  }, []);
+  const loadRuns = useCallback(() => ragApi.askRuns().then(setRuns), []);
 
   useEffect(() => {
     if (!ready) return;
-    loadRuns()
-      .then((list) => setSelected((current) => current ?? (list[0] ? fromStored(list[0]) : null)))
-      .catch(() => undefined);
+    loadRuns().catch(() => undefined);
     ragApi.graph().then(setGraph).catch(() => undefined);
+    for (const e of EXAMPLE_QUESTIONS) {
+      ragApi
+        .askRunsOf(e.question, e.profile)
+        .then((list) => {
+          const run = list.find(e.shows);
+          // Uma execução feita nesta visita vale mais do que a que estava gravada.
+          if (run) setExampleRuns((all) => ({ [e.id]: fromStored(run, e.history), ...all }));
+        })
+        .catch(() => undefined);
+    }
   }, [ready, loadRuns]);
 
-  const run = async (q: string, profile: AccessProfile, turns: Turn[]) => {
+  const run = async (q: string, profile: AccessProfile, turns: Turn[], id: string | null, useCache = true) => {
     if (!q.trim()) return;
+    const before = { picked, exampleId };
+    setExampleId(id);
     setBusy(true);
     setError(null);
-    const before = selected;
     const show = (now: LiveAsk) => {
       setLive(now);
-      setSelected(fromLive(now, q, profile));
+      setPicked(fromLive(now, q, profile, turns));
     };
     show(LIVE_START);
     try {
-      const result = await ragApi.ask({ question: q, accessProfile: profile, history: turns, source: 'entendimento', useCache: !skipCache }, show);
-      setSelected(fromResult(result, profile));
-      await loadRuns();
+      const original = EXAMPLE_QUESTIONS.find((e) => e.id === id)?.original;
+      if (original && useCache) {
+        setPriming(true);
+        await ragApi.ask({ question: original, accessProfile: profile, source: 'entendimento' }).finally(() => setPriming(false));
+      }
+      const result = fromResult(await ragApi.ask({ question: q, accessProfile: profile, history: turns, source: 'entendimento', useCache }, show), profile, turns);
+      setPicked(result);
+      if (id && result) setExampleRuns((all) => ({ ...all, [id]: result }));
+      await loadRuns().catch(() => undefined);
     } catch (e) {
       setError((e as Error).message);
-      setSelected(before);
+      setPicked(before.picked);
+      setExampleId(before.exampleId);
     } finally {
       setBusy(false);
       setLive(null);
@@ -370,16 +266,8 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
     }
   };
 
-  const runExample = (example: (typeof EXAMPLES)[number]) => {
-    onChangeUserProfile(example.profile);
-    setQuestion(example.question);
-    setHistory(example.history ?? []);
-    void run(example.question, example.profile, example.history ?? []);
-  };
-
   const disabled = !ready || !claudeReady || busy;
-  const a = selected?.analysis;
-  const rewritten = a && a.standaloneQuestion.trim() !== selected?.question.trim();
+  const finished = selected?.verdict ? selected : null;
 
   return (
     <div className="space-y-5">
@@ -389,235 +277,216 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         title="Entender a pergunta antes de buscar"
         description={
           <>
-            Entre a pergunta e a busca coloquei um grafo do <strong className="font-medium text-slate-700">LangGraph</strong>{' '}
-            (a versão em TypeScript, @langchain/langgraph). Cada nó é uma função do servidor; as arestas condicionais decidem
-            o próximo passo a partir do que o nó anterior descobriu.
+            As pessoas perguntam de forma incompleta, repetem perguntas e às vezes tentam burlar as regras. Por isso, antes da busca,
+            faço a pergunta passar por estas paradas. Orquestrei tudo com o{' '}
+            <strong className="font-medium text-slate-700">LangGraph</strong>: cada parada decide para onde a pergunta vai depois.
           </>
         }
       >
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div className="rounded-lg border border-slate-200 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+              <ShieldCheck className="h-4 w-4 text-emerald-600" /> Conferir se é segura
+            </div>
+            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+              Barro tentativa de mudar as regras do agente e escondo dados pessoais antes de mandar a pergunta a qualquer modelo.
+            </p>
+          </div>
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <MessageCircleQuestion className="h-4 w-4 text-sky-600" /> Desambiguar
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-              “E o prazo disso?” vira uma pergunta completa usando a conversa. Se nem a conversa resolve, o agente pergunta de
-              volta. <span className="font-medium text-slate-800">Reduz alucinação:</span> não busca nem responde no escuro.
+              Uso a conversa para completar a pergunta. Se nem assim dá para entender, pergunto de volta em vez de buscar no escuro.
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-              <DatabaseZap className="h-4 w-4 text-violet-600" /> Reaproveitar
+              <DatabaseZap className="h-4 w-4 text-violet-600" /> Olhar o cache
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-              Se a mesma pergunta já foi respondida, mesmo com outras palavras, a resposta verificada volta do cache.{' '}
-              <span className="font-medium text-slate-800">Reduz custo e tempo:</span> pula a busca, a geração e a verificação.
+              Se já respondi a mesma pergunta, mesmo com outras palavras, entrego a resposta pronta e não pago de novo.
             </p>
           </div>
           <div className="rounded-lg border border-slate-200 p-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-              <Route className="h-4 w-4 text-blue-600" /> Rotear o modelo
+              <Route className="h-4 w-4 text-blue-600" /> Escolher o modelo
             </div>
             <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-              Fato direto vai para o Haiku; comparar, calcular ou aplicar regras vai para o Opus.{' '}
-              <span className="font-medium text-slate-800">Reduz custo e tempo,</span> não alucinação: por isso gravo a decisão
-              e mantenho a verificação valendo.
-            </p>
-          </div>
-          <div className="rounded-lg border border-slate-200 p-3">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
-              <ShieldCheck className="h-4 w-4 text-emerald-600" /> Tentar de novo
-            </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
-              Se a resposta do Haiku for reprovada na verificação, o grafo volta e responde com o Opus antes de desistir.{' '}
-              Assim <span className="font-medium text-slate-800">reduzo alucinação</span> sem pagar o modelo maior em toda pergunta.
+              Um fato direto vai para o modelo menor, mais rápido e barato. Comparar ou calcular vai para o maior.
             </p>
           </div>
         </div>
       </StageSection>
 
-      {/* 3.2 O grafo */}
+      {/* 3.2 O caminho */}
       <StageSection
         step="3.2"
-        title="O grafo e o caminho da pergunta"
-        description="Rode uma pergunta: o caminho que ela fez fica em azul. Liguei o chat e a TAI a este mesmo grafo."
+        title="O caminho da pergunta até a busca"
+        description="Separei quatro perguntas sobre a política de crédito (Taxas e Garantias). Cada uma toma um caminho diferente. Escolha uma e veja o que faço com ela, parada por parada."
       >
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void run(question, userProfile, history);
-          }}
-          className="flex flex-col gap-2 sm:flex-row"
-        >
-          <input
-            type="text"
-            value={question}
-            onChange={(e) => {
-              setQuestion(e.target.value);
-              setHistory([]);
-            }}
-            maxLength={500}
-            placeholder="Faça uma pergunta sobre os documentos marcados para consulta…"
-            aria-label="Pergunta"
-            className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-          />
-          <select
-            value={userProfile}
-            onChange={(e) => onChangeUserProfile(e.target.value as AccessProfile)}
-            aria-label="Perfil de acesso"
-            className="rounded-md border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
-          >
-            {ACCESS_PROFILES.map((p) => (
-              <option key={p} value={p}>
-                {p}
-              </option>
-            ))}
-          </select>
-          <button
-            type="submit"
-            disabled={disabled || !question.trim()}
-            className="inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
-          >
-            <Play className="h-3.5 w-3.5" />
-            {busy ? 'Rodando…' : 'Rodar o grafo'}
-          </button>
-        </form>
-
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] text-slate-500">Exemplos (documentos de exemplo):</span>
-          {EXAMPLES.map((ex) => (
+        <div className="grid gap-2 sm:grid-cols-2" role="group" aria-label="Perguntas de exemplo">
+          {EXAMPLE_QUESTIONS.map((e) => (
             <button
-              key={ex.label}
+              key={e.id}
               type="button"
-              disabled={disabled}
-              title={ex.hint}
-              onClick={() => runExample(ex)}
-              className="rounded-full border border-slate-200 px-2.5 py-0.5 text-[11px] text-slate-700 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-40"
+              aria-pressed={exampleId === e.id}
+              disabled={busy}
+              onClick={() => {
+                setExampleId(e.id);
+                setPicked(null);
+                setError(null);
+              }}
+              className={`rounded-lg border p-3 text-left disabled:opacity-60 ${
+                exampleId === e.id ? 'border-blue-700 bg-blue-50/60' : 'border-slate-200 bg-white hover:border-blue-300'
+              }`}
             >
-              {ex.label}
+              <span className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+                <span className="font-medium text-blue-800">{e.label}</span>
+                <span className="text-slate-600">{e.ends}</span>
+              </span>
+              <span className="mt-1 block text-xs font-medium text-slate-900">“{e.question}”</span>
             </button>
           ))}
         </div>
-        <label className="mt-2 inline-flex cursor-pointer items-center gap-1.5 text-[11px] text-slate-600">
-          <input type="checkbox" checked={skipCache} onChange={(e) => setSkipCache(e.target.checked)} className="h-3.5 w-3.5" />
-          Ignorar o cache e rodar a pergunta inteira
-        </label>
-        {history.length > 0 && (
-          <div className="mt-2 rounded-md bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
-            <span className="font-medium text-slate-700">Conversa enviada junto:</span>{' '}
-            {history.map((t, i) => (
-              <span key={i}>
-                {t.role === 'user' ? 'Usuário' : 'Agente'}: “{t.text}”{i < history.length - 1 ? ' · ' : ''}
-              </span>
-            ))}
-          </div>
-        )}
-        {!ready && <p className="mt-2 text-[11px] text-amber-700">Configure o banco e a Cohere para rodar o grafo.</p>}
-        {ready && !claudeReady && <p className="mt-2 text-[11px] text-amber-700">Configure a chave da Anthropic para rodar o grafo.</p>}
-        {error && <p className="mt-2 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
 
-        <div className="mt-4 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50/60 p-3">
-          <GraphDiagram run={selected} />
-        </div>
+        <details className="mt-3">
+          <summary className="cursor-pointer text-xs font-medium text-blue-800">Escrever outra pergunta</summary>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run(question, userProfile, [], null);
+            }}
+            className="mt-2 flex flex-col gap-2 sm:flex-row"
+          >
+            <input
+              type="text"
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              maxLength={500}
+              placeholder="Faça uma pergunta sobre os documentos marcados para consulta…"
+              aria-label="Pergunta"
+              className="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+            />
+            <select
+              value={userProfile}
+              onChange={(e) => onChangeUserProfile(e.target.value as AccessProfile)}
+              aria-label="Perfil de acesso"
+              className="rounded-md border border-slate-300 bg-white px-2 py-2 text-xs text-slate-900 focus:border-blue-600 focus:outline-none"
+            >
+              {ACCESS_PROFILES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+            <button
+              type="submit"
+              disabled={disabled || !question.trim()}
+              className="inline-flex items-center justify-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
+            >
+              <Play className="h-3.5 w-3.5" />
+              Perguntar
+            </button>
+          </form>
+        </details>
 
-        {live && selected?.verdict === null && (
-          <div className="mt-4 rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
-            <LiveAnswer live={live} />
+        {!ready && <p className="mt-2 text-[11px] text-amber-700">Configure o banco e a Cohere para rodar as perguntas.</p>}
+        {ready && !claudeReady && <p className="mt-2 text-[11px] text-amber-700">Configure a chave da Anthropic para rodar as perguntas.</p>}
+
+        <div ref={trailRef} className="mt-4 scroll-mt-4 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
+          <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <p className="text-xs leading-relaxed text-slate-700">
+              {example ? example.why : 'O caminho que esta pergunta fez.'}
+              {finished?.createdAt && <span className="block text-[11px] text-slate-500">Rodou em {dateTime(finished.createdAt)}</span>}
+            </p>
+            {example && (
+              <button
+                type="button"
+                disabled={disabled}
+                onClick={() => void run(example.question, example.profile, example.history ?? [], example.id)}
+                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-md bg-blue-700 px-4 py-2 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
+              >
+                <Play className="h-3.5 w-3.5" />
+                {busy ? 'Rodando…' : 'Rodar agora'}
+              </button>
+            )}
           </div>
-        )}
-        {selected?.verdict === null ? null : selected ? (
-          <div className="mt-4 grid gap-4 lg:grid-cols-5">
-            <div className="space-y-3 lg:col-span-2">
+          {error && <p className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
+
+          {selected ? (
+            <QuestionTrail run={selected} onOpenSearch={(r) => onOpenSearch(r.analysis?.standaloneQuestion ?? r.question, r.accessProfile)} />
+          ) : (
+            example && (
+              <>
+                <QuestionTrail
+                  run={fromLive(LIVE_START, example.question, example.profile, example.history ?? [])}
+                  onOpenSearch={() => undefined}
+                />
+                <p className="mt-2 text-center text-[11px] text-slate-600">Esta ainda não rodou. Clique em “Rodar agora” para ver o caminho.</p>
+              </>
+            )
+          )}
+
+          {priming && <p className="mt-2 text-center text-[11px] text-slate-600">Primeiro respondo a pergunta original, para já ter uma resposta guardada.</p>}
+          {live && !priming && !finished && (
+            <div className="mt-3 rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
+              <LiveAnswer live={live} />
+            </div>
+          )}
+
+          {finished && (
+            <div className="mt-3 rounded-lg border border-slate-200 bg-white p-3 text-xs text-slate-800">
               <div className="flex flex-wrap items-center gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${VERDICT_TEXT[selected.verdict].tone}`}>
-                  {VERDICT_TEXT[selected.verdict].label}
+                <h3 className="font-semibold text-slate-900">Como terminou</h3>
+                <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ring-1 ${VERDICT_TEXT[finished.verdict!].tone}`}>
+                  {VERDICT_TEXT[finished.verdict!].label}
                 </span>
                 <span className="text-[11px] text-slate-500">
-                  {selected.createdAt ? dateTime(selected.createdAt) : ''} · {selected.accessProfile} ·{' '}
-                  {(selected.totalMs / 1000).toFixed(1)} s
+                  {[shortModel(finished.answerModel), `${(finished.totalMs / 1000).toFixed(1).replace('.', ',')} s no total`].filter(Boolean).join(' · ')}
                 </span>
               </div>
-              <dl className="space-y-2 text-[11px]">
-                <div>
-                  <dt className="text-slate-500">Pergunta (com dados pessoais mascarados)</dt>
-                  <dd className="text-slate-900">{selected.question}</dd>
+              {finished.answer ? (
+                <div className="mt-2">
+                  <MarkdownRenderer markdown={finished.answer} />
+                  {finished.id && <AnswerFeedback runId={finished.id} />}
                 </div>
-                {a && (
-                  <>
-                    <div>
-                      <dt className="text-slate-500">Pergunta que foi para a busca</dt>
-                      <dd className={rewritten ? 'font-medium text-blue-800' : 'text-slate-900'}>
-                        {a.ambiguous ? '— (ambígua: não foi buscada)' : a.standaloneQuestion}
-                        {rewritten && !a.ambiguous && <span className="ml-1 text-[10px] font-normal text-blue-600">reescrita</span>}
-                      </dd>
-                    </div>
-                    <div>
-                      <dt className="text-slate-500">Decisão da análise</dt>
-                      <dd className="text-slate-900">
-                        {a.ambiguous ? 'Ambígua' : `Clara · ${a.complexity}`}
-                        <span className="block text-slate-600">{a.reason}</span>
-                      </dd>
-                    </div>
-                  </>
-                )}
-                <div>
-                  <dt className="text-slate-500">
-                    {selected.cache?.status === 'hit' ? 'Modelo que escreveu a resposta guardada' : 'Modelo que respondeu'}
-                  </dt>
-                  <dd className="text-slate-900">
-                    {selected.answerModel ?? 'nenhum'}
-                    {selected.attempts > 1 ? ` (${selected.attempts} tentativas)` : ''}
-                  </dd>
-                </div>
-                {selected.cache && (
-                  <div>
-                    <dt className="text-slate-500">Cache</dt>
-                    <dd className="text-slate-900">{cacheText(selected.cache)}</dd>
-                    {selected.cache.matchedQuestion && (
-                      <dd className="text-slate-600">
-                        {selected.cache.status === 'hit' ? 'Pergunta original' : 'Mais parecida'}: “{selected.cache.matchedQuestion}”
-                      </dd>
-                    )}
-                  </div>
-                )}
-              </dl>
-              {selected.answer && (
-                <div className="rounded-md border border-slate-200 bg-white p-3 text-xs text-slate-800">
-                  <MarkdownRenderer markdown={selected.answer} />
-                  {selected.id && <AnswerFeedback runId={selected.id} />}
-                </div>
+              ) : (
+                <p className="mt-1.5 text-[11px] text-slate-600">O registro guarda o caminho, não o texto da resposta. Rode de novo para ler a resposta.</p>
+              )}
+              {example?.expected && (
+                <p className="mt-2 border-t border-slate-100 pt-2 text-[11px] leading-relaxed text-slate-600">
+                  <span className="font-medium text-slate-800">O que o documento diz, para conferir:</span> {example.expected}
+                </p>
+              )}
+              {finished.cache?.status === 'hit' && finished.answer && (
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => void run(finished.question, finished.accessProfile, finished.history, exampleId, false)}
+                  className="mt-2 inline-flex items-center gap-1 rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" /> Rodar sem o cache, para ver o caminho inteiro
+                </button>
               )}
             </div>
+          )}
+        </div>
 
-            <ol className="space-y-1.5 lg:col-span-3">
-              {selected.steps.map((s, i) => (
-                <li key={i} className="flex gap-2 rounded-md border border-slate-200 bg-white px-3 py-2">
-                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-blue-700 font-mono text-[10px] font-semibold text-white">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                      <span className="text-xs font-semibold text-slate-900">{NODE_LABEL[s.node]}</span>
-                      {s.model && <span className="rounded bg-slate-100 px-1.5 py-px font-mono text-[10px] text-slate-600">{s.model}</span>}
-                      <span className="font-mono text-[10px] text-slate-400">{s.ms} ms</span>
-                      <span className="ml-auto text-[10px] text-slate-500">→ {s.next === 'fim' ? 'fim' : NODE_LABEL[s.next]}</span>
-                    </div>
-                    <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{s.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          </div>
-        ) : (
-          <p className="mt-3 text-[11px] text-slate-500">Nenhuma pergunta passou pelo grafo ainda. Rode um exemplo acima.</p>
-        )}
+        <h3 className="mt-5 text-xs font-semibold text-slate-900">O mesmo caminho no fluxo completo</h3>
+        <p className="mt-0.5 text-[11px] text-slate-600">
+          Em azul, por onde esta pergunta passou. Tracejado, os outros caminhos possíveis. Depois de Buscar, cada parte tem a sua etapa na pipeline.
+        </p>
+        <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50/60 p-3">
+          <GraphDiagram run={selected} />
+        </div>
       </StageSection>
 
       {/* 3.3 Rastro */}
       <StageSection
         step="3.3"
-        title="Últimas perguntas no grafo"
-        description="Gravo o caminho de cada pergunta (desta tela, do chat ou da TAI) em rag.ask_runs. Clique para ver o caminho no desenho acima."
+        title="Por que gravo cada pergunta"
+        description="Quando uma resposta sai errada, só o texto dela não me diz o que aconteceu. Por isso gravo o caminho de cada pergunta feita aqui, no chat ou na TAI, já com os dados pessoais escondidos."
         aside={
           <button
             type="button"
@@ -628,6 +497,23 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           </button>
         }
       >
+        <ul className="mb-4 grid gap-3 text-[11px] leading-relaxed text-slate-600 sm:grid-cols-3">
+          <li>
+            <span className="block text-xs font-semibold text-slate-900">Achar onde errou</span>
+            Vejo se entendi mal a pergunta, se peguei a resposta errada do cache, se não achei o trecho ou se o modelo errou. Cada caso se corrige
+            num lugar diferente.
+          </li>
+          <li>
+            <span className="block text-xs font-semibold text-slate-900">Saber quanto custa</span>
+            Comparo o tempo e o custo de cada parada, e confiro se o cache e o modelo menor estão mesmo economizando.
+          </li>
+          <li>
+            <span className="block text-xs font-semibold text-slate-900">Melhorar com perguntas reais</span>
+            Uma pergunta que deu errado pode virar um caso de teste na etapa Evals, para o mesmo erro não voltar.
+          </li>
+        </ul>
+        <h3 className="mb-1.5 text-xs font-semibold text-slate-900">Últimas perguntas gravadas</h3>
+        <p className="mb-2 text-[11px] text-slate-600">Clique em uma para ver o caminho que ela fez.</p>
         {runs.length === 0 ? (
           <p className="text-[11px] text-slate-500">Nada gravado ainda.</p>
         ) : (
@@ -636,9 +522,11 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
               <li key={r.id}>
                 <button
                   type="button"
+                  disabled={busy}
                   onClick={() => {
-                    setSelected(fromStored(r));
-                    window.scrollBy({ top: -420, behavior: 'smooth' });
+                    setExampleId(null);
+                    setPicked(fromStored(r));
+                    trailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   }}
                   className={`flex w-full flex-col gap-1 px-3 py-2 text-left hover:bg-slate-50 sm:flex-row sm:items-center sm:gap-3 ${
                     selected?.id === r.id ? 'bg-blue-50/60' : ''
@@ -671,7 +559,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         <details className="mt-3">
           <summary className="cursor-pointer text-[11px] text-slate-600 hover:text-slate-900">Ver no banco</summary>
           <div className="mt-2">
-            <SqlSnippet title="Últimas execuções do grafo" sql={RUNS_SQL} />
+            <SqlSnippet title="Últimas perguntas gravadas" sql={RUNS_SQL} />
           </div>
         </details>
       </StageSection>

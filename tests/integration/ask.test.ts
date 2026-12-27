@@ -192,3 +192,21 @@ describe('cache semântico', () => {
     expect(rows[0].n).toBe(0);
   });
 });
+
+describe('rastro de uma pergunta de exemplo', () => {
+  const question = 'E para quem viaja?';
+  const runsOf = async (profile: string) =>
+    (await request(app).get('/api/rag/ask-runs').query({ question, profile })).body.runs as { question: string; standaloneQuestion: string; path: string[] }[];
+
+  it('traz só as execuções daquela pergunta e daquele perfil, com a pergunta que foi para a busca', async () => {
+    const standaloneQuestion = 'Qual o prazo do reembolso para quem viaja?';
+    fake.claude.analysis = (r) => analysis(r, { standaloneQuestion });
+    await ask();
+    await ask({ question, history: [{ role: 'user', text: QUESTION }] });
+    const runs = await runsOf('Público Interno');
+    expect(runs).toHaveLength(1);
+    expect(runs[0]).toMatchObject({ question, standaloneQuestion });
+    expect(runs[0].path).toContain('buscar');
+    expect(await runsOf('Engenharia')).toEqual([]);
+  });
+});

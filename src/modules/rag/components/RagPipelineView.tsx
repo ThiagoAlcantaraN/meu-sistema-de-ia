@@ -377,6 +377,14 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
             userProfile={userProfile}
             onChangeUserProfile={onChangeUserProfile}
             onUsage={bumpCost}
+            onOpenSearch={(q, profile) => {
+              setQuery(q);
+              onChangeUserProfile(profile);
+              // O chat procura em todos os documentos marcados; aqui, igual.
+              setSearchAll(true);
+              setSearchResult(null);
+              setStage('search');
+            }}
           />
         ) : stage === 'search' ? (
           <HybridSearchStage

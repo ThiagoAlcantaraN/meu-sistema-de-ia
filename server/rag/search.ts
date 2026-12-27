@@ -15,7 +15,7 @@ import { embedTexts, rerank } from '../ai/cohere';
 import { config } from '../config';
 import { pool, toVector } from '../db/pool';
 import { traceRetrieval } from '../observability/tracing';
-import { queryTerms, toOrTsQuery } from './textSearch';
+import { queryTerms, toOrTsQuery } from '../../src/shared/search/textSearch';
 
 /** Constante do RRF (valor usual na literatura e nos bancos que implementam RRF). */
 export const RRF_K = 60;

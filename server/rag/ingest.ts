@@ -13,7 +13,7 @@ import { embedTexts } from '../ai/cohere';
 import { config } from '../config';
 import { pool, toVector } from '../db/pool';
 import { since } from './search';
-import { normalizeText } from './textSearch';
+import { normalizeText } from '../../src/shared/search/textSearch';
 import { metered } from './usage';
 import { SAMPLE_DOCUMENTS } from '../../src/modules/rag/data/sampleDocuments';
 

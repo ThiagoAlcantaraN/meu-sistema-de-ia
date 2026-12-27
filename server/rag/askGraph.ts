@@ -836,15 +836,21 @@ export interface StoredAskRun {
 }
 
 /** `needsReview`: só as que pedem atenção (voto negativo, falha, resposta reprovada ou sem trecho). */
-export async function listAskRuns(limit: number, needsReview = false): Promise<StoredAskRun[]> {
+export async function listAskRuns(
+  limit: number,
+  needsReview = false,
+  /** Só as execuções desta pergunta com este perfil. */
+  of?: { question: string; profile: AccessProfile }
+): Promise<StoredAskRun[]> {
   const { rows } = await pool!.query(
     `SELECT id, created_at, source, access_profile, question, standalone_question, ambiguous, complexity,
             reason, answer_model, attempts, verdict, path, steps, total_ms, cache,
             trace_id, spans, cost_usd, faithfulness, error_kind, feedback
        FROM rag.ask_runs
-      WHERE NOT $2 OR feedback = -1 OR verdict IN ('error', 'blocked-output', 'no-context')
+      WHERE (NOT $2 OR feedback = -1 OR verdict IN ('error', 'blocked-output', 'no-context'))
+        AND ($3::text IS NULL OR (question = $3 AND access_profile = $4))
       ORDER BY created_at DESC LIMIT $1`,
-    [limit, needsReview]
+    [limit, needsReview, of?.question ?? null, of?.profile ?? null]
   );
   return rows.map((r) => ({
     id: r.id,

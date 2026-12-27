@@ -1248,6 +1248,30 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('b640b4d'), file('src/modules/rag/components/pipeline/StoredChunksSection.tsx', 'StoredChunksSection.tsx'), file('tests/integration/access.test.ts', 'access.test.ts')],
     completedAt: '2026-12-26',
   },
+  {
+    id: 'US-52',
+    featureId: 'FT-03.5',
+    title: 'Acompanhar uma pergunta de exemplo até a busca híbrida',
+    asA: 'visitante',
+    iWant: 'escolher uma pergunta pronta e ver cada parada do caminho dela',
+    soThat: 'eu entenda o que acontece com uma pergunta antes de procurar nos documentos',
+    acceptanceCriteria: [
+      'Quatro perguntas sobre a política de crédito: uma segue para a busca, uma volta do cache, uma volta como pergunta e uma para na entrada',
+      'O caminho mostra a pergunta antes e depois de desambiguar, o que o cache decidiu e o que chega na busca híbrida: pergunta, termos, embedding e permissão',
+      'A pergunta pode ser levada para a etapa Busca híbrida como ela saiu daqui',
+      'A tela explica por que cada pergunta é gravada',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 5,
+    split: {
+      me: 'Defini o foco da etapa (o que acontece com a pergunta até a busca), pedi perguntas prontas para uma demonstração e a explicação do motivo da gravação.',
+      ai: 'Encontrou que a tela abria sozinha a última pergunta gravada e que os exemplos falavam de documentos que saíram da base, propôs as quatro perguntas e implementou.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/rag/components/pipeline/QuestionTrail.tsx', 'QuestionTrail.tsx'), file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

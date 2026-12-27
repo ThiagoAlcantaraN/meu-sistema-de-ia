@@ -10,7 +10,7 @@
 | `components/pipeline/SetupPanel.tsx` | Só aparece quando falta o banco ou a chave da Cohere (ou o servidor não responde), e diz o que configurar. |
 | `components/pipeline/IngestStage.tsx` | Etapa 1: upload ou texto colado, parse para Markdown ou JSON e gravação em `rag.documents`. |
 | `components/pipeline/ChunkingStage.tsx` | Etapa 2: chunks, overlap e o embedding de 1024 posições lido do banco, com os vizinhos calculados pelo pgvector. |
-| `components/pipeline/UnderstandingStage.tsx` | Etapa 3: o grafo do LangGraph desenhado com o caminho de cada pergunta, a análise (pergunta reescrita, complexidade e o porquê), o modelo que respondeu e as últimas execuções de `rag.ask_runs`. |
+| `components/pipeline/UnderstandingStage.tsx` | Etapa 3: perguntas de exemplo (`data/exampleQuestions.ts`), o caminho de cada uma até a busca híbrida (`QuestionTrail.tsx`), o grafo do LangGraph e as últimas execuções de `rag.ask_runs`. |
 | `components/pipeline/DocumentQueueStage.tsx` | Entre as etapas 1 e 2: a fila de documentos a indexar. |
 | `components/pipeline/CacheStage.tsx` | Depois da etapa 3: os três degraus que a pergunta sobe até sair do cache ou ir para a fila, e o que está guardado. |
 | `components/pipeline/QuestionQueueStage.tsx` | Entre o cache e a etapa 4: as perguntas que esperam uma vaga. |
