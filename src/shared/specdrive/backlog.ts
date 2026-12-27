@@ -1311,8 +1311,8 @@ export const USER_STORIES: UserStory[] = [
     priority: 'Must',
     points: 3,
     split: {
-      me: 'Testei a pergunta no site, estranhei a resposta na tela e autorizei a correção.',
-      ai: 'Achou a causa no registro da consulta, mediu o reranking com os mesmos candidatos e corrigiu a busca, as telas e o teste.',
+      me: 'Testei a pergunta no site e autorizei a correção.',
+      ai: 'Viu na resposta que faltava um trecho, achou a causa no registro da consulta, mediu o reranking com os mesmos candidatos e corrigiu a busca, as telas e o teste.',
     },
     aiTool: 'Claude Code',
     evidence: [commit('61e8a52'), file('tests/integration/rerank.test.ts', 'rerank.test.ts')],
