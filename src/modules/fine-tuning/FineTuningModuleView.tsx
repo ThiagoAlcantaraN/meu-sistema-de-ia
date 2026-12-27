@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, SlidersHorizontal } from 'lucide-react';
+import { FewShotSimulator } from './components/FewShotSimulator';
+import { TechniqueTable } from './components/TechniqueTable';
 import { FINE_TUNING_SAMPLES, type FineTuningSample } from './fineTuningSamples';
 
 interface FineTuningModuleViewProps {
@@ -14,7 +16,6 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
   );
   const [epochs, setEpochs] = useState<number>(3);
   const [loraRank, setLoraRank] = useState<number>(16);
-  const [piiFilterEnabled, setPiiFilterEnabled] = useState<boolean>(true);
 
   const selectedSample: FineTuningSample =
     FINE_TUNING_SAMPLES.find((s) => s.id === selectedSampleId) ??
@@ -43,9 +44,13 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
         </div>
 
         <div className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
-          Dataset: {FINE_TUNING_SAMPLES.length} exemplos curados (JSONL)
+          Dataset: {FINE_TUNING_SAMPLES.length} exemplos ilustrativos (JSONL)
         </div>
       </div>
+
+      <p className="inline-block rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs font-medium text-amber-950">
+        Simulação: exemplos no prompt (few-shot), os pesos do modelo não mudam
+      </p>
 
       {/* Princípios arquiteturais */}
       <section className="rounded-lg border border-slate-200 bg-white p-5 space-y-4">
@@ -60,13 +65,13 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
 
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3 text-xs border-t border-slate-200 pt-4">
           <div>
-            <div className="font-medium text-slate-500 mb-1">O que escolhi treinar</div>
+            <div className="font-medium text-slate-500 mb-1">O que eu treinaria</div>
             <div className="text-slate-800 leading-relaxed">
               Formato JSON estrito, taxonomia regulatória interna e redução de tokens de instrução no prompt.
             </div>
           </div>
           <div>
-            <div className="font-medium text-slate-500 mb-1">O que deixei fora do treino</div>
+            <div className="font-medium text-slate-500 mb-1">O que eu deixaria fora do treino</div>
             <div className="text-slate-800 leading-relaxed">
               Regras que mudam semanalmente, saldos contratuais ou documentos com restrição individual de acesso RBAC.
             </div>
@@ -74,7 +79,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
           <div>
             <div className="font-medium text-slate-500 mb-1">Conformidade LGPD</div>
             <div className="text-slate-800 leading-relaxed">
-              Todo lote passa por sanitização DLP/PII antes do treinamento supervisionado (SFT / LoRA).
+              Aqui, o CPF é mascarado antes de sair da tela. Num treino de verdade (SFT / LoRA), todo lote passaria antes por uma sanitização completa.
             </div>
           </div>
         </div>
@@ -124,21 +129,14 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
 
           <div className="flex items-center justify-between rounded-md border border-slate-200 bg-slate-50 px-3 py-2">
             <span className="text-xs font-medium text-slate-700">
-              Sanitização obrigatória de PII (DLP)
+              Mascarar CPF nos meus exemplos
             </span>
-            <button
-              type="button"
-              onClick={() => setPiiFilterEnabled((prev) => !prev)}
-              className={`rounded px-2.5 py-1 text-xs font-mono font-medium transition-colors ${
-                piiFilterEnabled
-                  ? 'bg-slate-900 text-white'
-                  : 'bg-white border border-slate-300 text-slate-700'
-              }`}
-            >
-              {piiFilterEnabled ? 'Ativo' : 'Desativado'}
-            </button>
+            <span className="rounded bg-slate-900 px-2.5 py-1 text-xs font-mono font-medium text-white">Sempre ativo</span>
           </div>
         </div>
+        <p className="mt-3 text-xs text-slate-500">
+          Épocas e LoRA são só ilustrativos: mexer neles não muda nenhuma resposta desta tela.
+        </p>
       </section>
 
       {/* Curadoria de Dataset e Comparativo Base vs Fine-tuned */}
@@ -149,7 +147,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
               02. Exemplos Curados (JSONL)
             </h2>
             <p className="text-xs text-slate-500">
-              Selecione um registro para comparar o modelo base com o modelo ajustado.
+              Exemplos fixos, escritos para ilustrar a diferença de formato. Nenhum modelo é chamado aqui.
             </p>
           </div>
 
@@ -195,8 +193,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
                 03. Comparativo de Saída ({selectedSample.domain})
               </h2>
               <div className="text-xs text-slate-500 font-mono tabular-nums">
-                Configuração: {epochs} épocas · LoRA r={loraRank} · DLP{' '}
-                {piiFilterEnabled ? 'verificado' : 'pendente'}
+                Texto ilustrativo · {epochs} épocas · LoRA r={loraRank}
               </div>
             </div>
           </div>
@@ -217,7 +214,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               <div>
                 <div className="font-medium text-slate-500 mb-1.5">
-                  Modelo Base (Sem Fine-tuning)
+                  Sem exemplos (ilustrativo)
                 </div>
                 <div className="rounded-md border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-700 min-h-[110px]">
                   {selectedSample.baseModelOutput}
@@ -226,7 +223,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
 
               <div>
                 <div className="font-medium text-slate-900 mb-1.5">
-                  Modelo Ajustado (Alvo JSONL / SFT)
+                  Com exemplos (simulação)
                 </div>
                 <pre className="rounded-md border border-slate-200 bg-slate-900 p-3 font-mono text-2xs leading-relaxed text-slate-100 whitespace-pre-wrap [overflow-wrap:anywhere] min-h-[110px]">
                   {selectedSample.fineTunedOutput}
@@ -236,6 +233,9 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
           </div>
         </section>
       </div>
+
+      <FewShotSimulator />
+      <TechniqueTable />
     </div>
   );
 };

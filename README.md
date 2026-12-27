@@ -112,7 +112,7 @@ O código é organizado **por módulo**: tudo o que pertence a uma funcionalidad
 | **Arquitetura/SpecDrive** | Por que um monólito modular (ADR com alternativas e trade-offs), stack por camada, método SpecDrive e pipeline de IA com RBAC. | Conteúdo real do projeto; matriz RBAC real; auditoria em memória. |
 | **Gestão de tarefas** | Kanban e roadmap do backlog real: épicos, features e histórias, divisão Eu × IA e o commit de cada entrega. | **Real**: é o histórico do próprio projeto, mantido em código. |
 | **MCP** | Ferramentas com contrato, permissão e limites. | Chamadas **simuladas**; checagem de permissão real. |
-| **Fine-tuning** | Estratégia de ajuste, dataset e comparação base × ajustado. | **Simulado**: nenhum treino é disparado. |
+| **Fine-tuning** | Quando ajustar um modelo e um simulador com exemplos no prompt: valida o `.jsonl`, aponta contradições e compara antes e depois. | **Treino simulado**: os pesos não mudam. As respostas, os acertos e os custos da comparação são de chamadas reais. |
 | **Readme** | Documentação e roteiro de demonstração. | Conteúdo estático. |
 
 ## Como rodar localmente

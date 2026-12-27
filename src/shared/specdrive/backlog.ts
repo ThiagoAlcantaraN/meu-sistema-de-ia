@@ -1415,6 +1415,35 @@ export const USER_STORIES: UserStory[] = [
     ],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-59',
+    featureId: 'FT-01.4',
+    title: 'Ver o que os exemplos mudam na resposta do modelo',
+    asA: 'pessoa que decide entre few-shot, fine-tuning e RAG',
+    iWant: 'comparar o mesmo modelo sem e com exemplos numa tarefa real',
+    soThat: 'eu saiba quanto os exemplos ajudam antes de pensar em treinar um modelo',
+    acceptanceCriteria: [
+      'O arquivo .jsonl é conferido antes de rodar, com CPF mascarado',
+      'Uma contradição entre especialistas bloqueia a rodada até eu escolher uma versão',
+      'Linhas de teste nunca entram nos exemplos',
+      'O resultado aparece mesmo quando os exemplos não ajudam',
+      'A tela avisa que é uma simulação e que os pesos não mudam',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Defini o caso de uso, o formato do arquivo, as regras de validação e de contradição, os limites de custo e o que a tela precisa dizer com honestidade. Aprovei o plano antes do código.',
+      ai: 'Levantou o que era texto fixo na tela, propôs o plano e escreveu as regras, a rota, a tela, os dados fictícios e os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [
+      file('src/modules/fine-tuning/engine/dataset.ts', 'dataset.ts'),
+      file('src/modules/fine-tuning/engine/scoring.ts', 'scoring.ts'),
+      file('server/routes/fineTuning.ts', 'fineTuning.ts'),
+    ],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

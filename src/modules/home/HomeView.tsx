@@ -99,7 +99,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'Fine-tuning',
       subtitle: 'Especialização Supervisionada & LoRA',
       description:
-        'Curadoria de dataset JSONL, parâmetros de ajuste fino, sanitização prévia de dados pessoais (PII) e comparativo entre modelo base e ajustado.',
+        'Simulador com exemplos no prompt: valida o arquivo JSONL, mascara CPF, aponta contradições e compara o mesmo modelo antes e depois.',
       meta: `${fineTuningSampleCount} exemplos JSONL · SFT / LoRA`,
       icon: Cpu,
     },

@@ -1,0 +1,157 @@
+{
+  "ranAt": "2026-12-27T23:49:09.444Z",
+  "model": "claude-haiku-5-5",
+  "trainCount": 11,
+  "cases": [
+    {
+      "test": {
+        "id": "te-01",
+        "grupo": "teste",
+        "especialista": "A",
+        "entrada": "No Rio de Janeiro, o piso salarial da categoria sobe de R$ 2.010,00 para R$ 2.130,60 a partir de janeiro.",
+        "saida": {
+          "categoria": "piso_salarial",
+          "estado": "RJ",
+          "tipo_clausula": "reajuste",
+          "valor_anterior": 2010,
+          "valor_novo": 2130.6,
+          "acao_para_empresa": "ATUALIZAR_PISO_NA_FOLHA"
+        }
+      },
+      "before": {
+        "text": "{\"categoria\": \"piso_salarial\", \"estado\": \"RJ\", \"tipo_clausula\": \"reajuste\", \"valor_anterior\": 2010.00, \"valor_novo\": 2130.60, \"acao_para_empresa\": \"Atualizar o piso salarial da categoria para R$ 2.130,60 a partir de janeiro, ajustando a folha de pagamento dos trabalhadores abrangidos.\"}",
+        "inputTokens": 353,
+        "outputTokens": 140,
+        "costUsd": 0.00010530000000000001,
+        "ms": 1116
+      },
+      "after": {
+        "text": "{\"categoria\":\"piso_salarial\",\"estado\":\"RJ\",\"tipo_clausula\":\"reajuste\",\"valor_anterior\":2010,\"valor_novo\":2130.6,\"acao_para_empresa\":\"ATUALIZAR_PISO_NA_FOLHA\"}",
+        "inputTokens": 2028,
+        "outputTokens": 94,
+        "costUsd": 0.0002498,
+        "ms": 1155
+      }
+    },
+    {
+      "test": {
+        "id": "te-02",
+        "grupo": "teste",
+        "especialista": "B",
+        "entrada": "As partes mantêm no Paraná o vale-alimentação de R$ 28,00 por dia trabalhado, sem reajuste neste período.",
+        "saida": {
+          "categoria": "vale_alimentacao",
+          "estado": "PR",
+          "tipo_clausula": "manutencao",
+          "valor_anterior": 28,
+          "valor_novo": 28,
+          "acao_para_empresa": "MANTER_SEM_ACAO"
+        }
+      },
+      "before": {
+        "text": "{\"categoria\": \"vale_alimentacao\", \"estado\": \"PR\", \"tipo_clausula\": \"manutencao\", \"valor_anterior\": 28.00, \"valor_novo\": 28.00, \"acao_para_empresa\": \"Manter o vale-alimentação em R$ 28,00 por dia trabalhado, sem aplicar reajuste neste período.\"}",
+        "inputTokens": 346,
+        "outputTokens": 121,
+        "costUsd": 0.0000951,
+        "ms": 898
+      },
+      "after": {
+        "text": "{\"categoria\":\"vale_alimentacao\",\"estado\":\"PR\",\"tipo_clausula\":\"manutencao\",\"valor_anterior\":28,\"valor_novo\":28,\"acao_para_empresa\":\"MANTER_SEM_ACAO\"}",
+        "inputTokens": 2021,
+        "outputTokens": 83,
+        "costUsd": 0.0002436,
+        "ms": 879
+      }
+    },
+    {
+      "test": {
+        "id": "te-03",
+        "grupo": "teste",
+        "especialista": "A",
+        "entrada": "Em São Paulo, o desconto do vale-transporte passa de 6% para 3% do salário-base do empregado.",
+        "saida": {
+          "categoria": "vale_transporte",
+          "estado": "SP",
+          "tipo_clausula": "alteracao",
+          "valor_anterior": 6,
+          "valor_novo": 3,
+          "acao_para_empresa": "AJUSTAR_DESCONTO_DO_VT"
+        }
+      },
+      "before": {
+        "text": "{\"categoria\": \"vale_transporte\", \"estado\": \"SP\", \"tipo_clausula\": \"alteracao\", \"valor_anterior\": 6, \"valor_novo\": 3, \"acao_para_empresa\": \"reduzir o desconto do vale-transporte de 6% para 3% do salario-base do empregado em Sao Paulo\"}",
+        "inputTokens": 337,
+        "outputTokens": 113,
+        "costUsd": 0.0000902,
+        "ms": 899
+      },
+      "after": {
+        "text": "{\"categoria\":\"vale_transporte\",\"estado\":\"SP\",\"tipo_clausula\":\"alteracao\",\"valor_anterior\":6,\"valor_novo\":3,\"acao_para_empresa\":\"AJUSTAR_DESCONTO_DO_VT\"}",
+        "inputTokens": 2012,
+        "outputTokens": 88,
+        "costUsd": 0.0002452,
+        "ms": 889
+      }
+    },
+    {
+      "test": {
+        "id": "te-04",
+        "grupo": "teste",
+        "especialista": "B",
+        "entrada": "Em Minas Gerais, o setor de atendimento troca a escala 6x1 pela escala 5x2, com folga aos sábados e domingos.",
+        "saida": {
+          "categoria": "escala",
+          "estado": "MG",
+          "tipo_clausula": "alteracao",
+          "valor_anterior": null,
+          "valor_novo": null,
+          "acao_para_empresa": "REVISAR_ESCALA_NO_PONTO"
+        }
+      },
+      "before": {
+        "text": "{\"categoria\": \"jornada_de_trabalho\", \"estado\": \"MG\", \"tipo_clausula\": \"alteracao\", \"valor_anterior\": 6, \"valor_novo\": 5, \"acao_para_empresa\": \"Substituir a escala 6x1 pela escala 5x2 no setor de atendimento, garantindo folga aos sábados e domingos.\"}",
+        "inputTokens": 348,
+        "outputTokens": 122,
+        "costUsd": 0.00009580000000000001,
+        "ms": 919
+      },
+      "after": {
+        "text": "{\"categoria\":\"escala\",\"estado\":\"MG\",\"tipo_clausula\":\"alteracao\",\"valor_anterior\":null,\"valor_novo\":null,\"acao_para_empresa\":\"REVISAR_ESCALA_NO_PONTO\"}",
+        "inputTokens": 2023,
+        "outputTokens": 83,
+        "costUsd": 0.00024380000000000002,
+        "ms": 844
+      }
+    },
+    {
+      "test": {
+        "id": "te-05",
+        "grupo": "teste",
+        "especialista": "A",
+        "entrada": "Os empregados do Rio Grande do Sul passam a ter vale-alimentação de R$ 20,00 por dia, benefício inédito na categoria.",
+        "saida": {
+          "categoria": "vale_alimentacao",
+          "estado": "RS",
+          "tipo_clausula": "criacao",
+          "valor_anterior": null,
+          "valor_novo": 20,
+          "acao_para_empresa": "INCLUIR_BENEFICIO_NA_FOLHA"
+        }
+      },
+      "before": {
+        "text": "{\"categoria\": \"vale_alimentacao\", \"estado\": \"RS\", \"tipo_clausula\": \"criacao\", \"valor_anterior\": null, \"valor_novo\": 20.00, \"acao_para_empresa\": \"Passar a conceder vale-alimentação de R$ 20,00 por dia aos empregados do Rio Grande do Sul.\"}",
+        "inputTokens": 350,
+        "outputTokens": 117,
+        "costUsd": 0.0000935,
+        "ms": 910
+      },
+      "after": {
+        "text": "{\"categoria\":\"vale_alimentacao\",\"estado\":\"RS\",\"tipo_clausula\":\"criacao\",\"valor_anterior\":null,\"valor_novo\":20,\"acao_para_empresa\":\"INCLUIR_BENEFICIO_NA_FOLHA\"}",
+        "inputTokens": 2025,
+        "outputTokens": 92,
+        "costUsd": 0.0002485,
+        "ms": 941
+      }
+    }
+  ]
+}

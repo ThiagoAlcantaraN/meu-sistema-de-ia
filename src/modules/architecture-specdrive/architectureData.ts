@@ -90,7 +90,7 @@ export const TECH_STACK: StackLayer[] = [
     items: [
       { name: 'Claude (@anthropic-ai/sdk)', why: 'Chamo o modelo só no servidor, com a chave fora do navegador.' },
       { name: 'RAG próprio', why: 'Escrevi à mão o chunking, a busca híbrida no PostgreSQL com pgvector e o filtro RBAC dentro do SQL, para mostrar cada etapa.' },
-      { name: 'MCP e Fine-tuning', why: 'O MCP é real: um servidor em /mcp com duas APIs públicas como tools. O fine-tuning mostro como estratégia e dataset, com parâmetros simulados.' },
+      { name: 'MCP e Fine-tuning', why: 'O MCP é real: um servidor em /mcp com duas APIs públicas como tools. No fine-tuning não há treino: comparo o mesmo modelo sem e com exemplos no prompt, em chamadas reais.' },
     ],
   },
   {

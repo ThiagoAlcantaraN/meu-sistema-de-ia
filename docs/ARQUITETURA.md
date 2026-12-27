@@ -51,4 +51,4 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
   - `architecture-specdrive/`: `architectureData.ts` (ADR e stack) e `sections/` (uma seção da tela por arquivo).
   - `rag/`: `RagModuleView.tsx`; `components/` (`RagPipelineView`, `pipeline/` com as etapas, `AgentChatView`); `api/ragApi.ts`; `engine/` (`chunkingEngine`, `documentParser`, `markdownTables`, `retrievalEngine`, `agentConnector`); `data/sampleDocuments.ts`.
   - `mcp/`: `McpModuleView.tsx` e o catálogo `mcpTools.ts`.
-  - `fine-tuning/`: `FineTuningModuleView.tsx` e o dataset ilustrativo `fineTuningSamples.ts`.
+  - `fine-tuning/`: `FineTuningModuleView.tsx`, o dataset ilustrativo `fineTuningSamples.ts` e o simulador few-shot (`engine/`, `components/`, `data/`), com a rota em `server/routes/fineTuning.ts`.
