@@ -4,20 +4,12 @@ import { MarkdownRenderer } from '../../../../shared/components/MarkdownRenderer
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { isVerified, ragApi, type AskResult, type StoredAskRun } from '../../api/ragApi';
+import { EXAMPLE_PROFILE, STREAMING_QUESTIONS } from '../../data/exampleQuestions';
 import { answerTimes, LIVE_START, type AnswerTimes, type LiveAsk } from '../../engine/liveAsk';
 import { AnswerFeedback } from '../AnswerFeedback';
 import { LiveAnswer, VerifiedBadge } from '../LiveAnswer';
 import { dateTime } from './askRunLabels';
 import { StageSection } from './StageSection';
-
-const EXAMPLES: { label: string; question: string; profile: AccessProfile }[] = [
-  { label: 'Resposta curta', question: 'Por quanto tempo a Idempotency-Key fica guardada?', profile: 'Engenharia' },
-  {
-    label: 'Resposta longa',
-    question: 'Explique, passo a passo, as regras de chunking e de metadados que a política exige e por que cada uma importa.',
-    profile: 'Diretoria & Segurança',
-  },
-];
 
 const STEPS = [
   {
@@ -43,8 +35,8 @@ Accept: text/event-stream
 
 data: {"type":"node","node":"buscar"}
 data: {"type":"node","node":"responder"}
-data: {"type":"text","text":"A chave fica "}
-data: {"type":"text","text":"guardada por 24 horas [Fonte 1]."}
+data: {"type":"text","text":"O deságio é de "}
+data: {"type":"text","text":"30% da avaliação [Fonte 1]."}
 data: {"type":"node","node":"verificar"}
 data: {"type":"done","result":{ ...resposta conferida, fontes e tempos }}
 
@@ -169,15 +161,15 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
         </form>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
           Exemplos:
-          {EXAMPLES.map((ex) => (
+          {STREAMING_QUESTIONS.map((ex) => (
             <button
               key={ex.label}
               type="button"
               disabled={disabled}
               title={ex.question}
               onClick={() => {
-                onChangeUserProfile(ex.profile);
-                void ask(ex.question, ex.profile);
+                onChangeUserProfile(EXAMPLE_PROFILE);
+                void ask(ex.question, EXAMPLE_PROFILE);
               }}
               className="rounded-full border border-slate-300 px-2.5 py-0.5 text-slate-700 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-40"
             >

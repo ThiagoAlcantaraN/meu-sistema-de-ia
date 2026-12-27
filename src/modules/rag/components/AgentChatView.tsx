@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { CHAT_QUESTIONS } from '../data/exampleQuestions';
 import {
   ChevronDown,
   ChevronRight,
@@ -73,6 +74,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
 
   const restrictedCount = chunks.length - authorizedCount;
   const usesDatabase = connectorMode === 'claude-api' && ragDatabaseReady;
+  const suggestions = usesDatabase ? CHAT_QUESTIONS : activeDocument.suggestedQuestions;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -205,13 +207,13 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
               </p>
             </div>
 
-            {activeDocument.suggestedQuestions.length > 0 && (
+            {suggestions.length > 0 && (
               <div className="w-full space-y-2 text-left">
                 <div className="text-xs font-medium text-slate-500">
                   Perguntas sugeridas para demonstração:
                 </div>
                 <div className="grid grid-cols-1 gap-2">
-                  {activeDocument.suggestedQuestions.map((q, idx) => (
+                  {suggestions.map((q, idx) => (
                     <button
                       key={idx}
                       type="button"

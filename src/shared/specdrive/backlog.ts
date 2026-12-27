@@ -1272,6 +1272,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('2cfe6a1'), file('src/modules/rag/components/pipeline/QuestionTrail.tsx', 'QuestionTrail.tsx'), file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-53',
+    featureId: 'FT-03.5',
+    title: 'Exemplos de todas as etapas sobre o documento da demonstração',
+    asA: 'visitante',
+    iWant: 'perguntas prontas que falem do documento que está na base',
+    soThat: 'cada exemplo tenha resposta e mostre o que a etapa explica',
+    acceptanceCriteria: [
+      'Cache, Fila de perguntas, Respostas, Guardrails, chat e TAI usam perguntas sobre a política de crédito',
+      'Todas as perguntas ficam em um único arquivo',
+      'Com o banco ligado, o menu e a TAI não mostram mais o documento de exemplo antigo',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 2,
+    split: {
+      me: 'Decidi trocar os exemplos em toda a pipeline, e não só na etapa Entendimento.',
+      ai: 'Encontrou os outros lugares com perguntas antigas, escreveu as novas a partir do documento e testou o caminho de cada uma.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [file('src/modules/rag/data/exampleQuestions.ts', 'exampleQuestions.ts')],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {

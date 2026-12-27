@@ -22,6 +22,8 @@ interface SidebarProps {
   onSelectView: (view: AppView) => void;
   activeDocument: DocumentRecord;
   chunkCount: number;
+  /** As respostas vêm do banco, e não do documento de exemplo aberto na tela. */
+  usesDatabase: boolean;
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
   /** O servidor liberou o laboratório para esta conta. */
@@ -95,6 +97,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeView,
   onSelectView,
   activeDocument,
+  usesDatabase,
   chunkCount,
   userProfile,
   onChangeUserProfile,
@@ -204,6 +207,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </select>
         </div>
 
+        {!usesDatabase && (
         <div className="pt-2 border-t border-slate-200 text-xs text-slate-600 space-y-1">
           <div className="font-medium text-slate-800 truncate" title={activeDocument.title}>
             {activeDocument.title}
@@ -214,6 +218,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span>{chunkCount} chunks</span>
           </div>
         </div>
+        )}
       </div>
     </aside>
   );

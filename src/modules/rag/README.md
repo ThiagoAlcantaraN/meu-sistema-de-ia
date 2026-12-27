@@ -33,6 +33,7 @@
 | `engine/documentParser.ts` | Parse para JSON: seções com título, perfil de acesso e conteúdo em campos separados. |
 | `engine/agentConnector.ts` | O chat: com o banco, chama `/api/rag/ask` (busca + rerank + Claude no servidor); sem o banco, usa o motor local. |
 | `engine/retrievalEngine.ts` | Motor local de recuperação, usado só no modo sem banco. |
+| `data/exampleQuestions.ts` | Todas as perguntas prontas da tela, do chat e da TAI, sobre a política de crédito. Trocou o documento da demonstração, muda só este arquivo. |
 | `data/sampleDocuments.ts` | Documentos de exemplo com marcações de classificação (`<!-- rbac: Perfil -->`). |
 | `data/sampleEvalCases.ts` | Perguntas de avaliação dos exemplos, com o trecho que as responde. |
 

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { CHAT_QUESTIONS } from '../rag/data/exampleQuestions';
 import { ChevronDown, ChevronRight, FileUp, RotateCcw, Send, X } from 'lucide-react';
 import type {
   AccessProfile,
@@ -25,11 +26,7 @@ const WINDOW_WIDTH = 330;
 const WINDOW_HEIGHT = 400;
 const DRAG_THRESHOLD = 4; // px: abaixo disso é clique, acima é arraste
 
-const QUICK_PROMPTS = [
-  'Quero subir meu documento de regras de XPTO',
-  'Quais os parâmetros obrigatórios de chunking?',
-  'Quero ver a Arquitetura/SpecDrive',
-];
+const quickPrompts = (question: string) => ['Quero subir meu documento de regras de XPTO', question, 'Quero ver a Arquitetura/SpecDrive'];
 
 interface OwlAssistantProps {
   isOpen: boolean;
@@ -43,6 +40,7 @@ interface OwlAssistantProps {
   connectorMode: ConnectorMode;
   onChangeConnectorMode: (mode: ConnectorMode) => void;
   claudeConfigured: boolean;
+  ragDatabaseReady: boolean;
   items: HomeConversationItem[];
   onSendPrompt: (message: string) => Promise<void>;
   /** O App lê o arquivo: texto direto no navegador, PDF pelo servidor. */
@@ -144,6 +142,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
   connectorMode,
   onChangeConnectorMode,
   claudeConfigured,
+  ragDatabaseReady,
   items,
   onSendPrompt,
   onAttachFile,
@@ -157,6 +156,8 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const endOfList = useRef<HTMLDivElement | null>(null);
 
+  /** Com o banco, a resposta vem de todos os documentos marcados, e não do documento de exemplo aberto na tela. */
+  const usesDatabase = connectorMode === 'claude-api' && ragDatabaseReady;
   const isBusy = agentState === 'processing';
 
   // Mantém dentro da tela quando a janela do navegador muda de tamanho.
@@ -301,8 +302,8 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
 
           {/* Contexto: documento ativo e motor de resposta */}
           <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1 text-[10px]">
-            <span className="truncate font-mono text-slate-500" title={`${activeDocument.fileName} · ${userProfile}`}>
-              {activeDocument.fileName} · {chunkCount} chunks
+            <span className="truncate font-mono text-slate-500" title={usesDatabase ? userProfile : `${activeDocument.fileName} · ${userProfile}`}>
+              {usesDatabase ? 'Documentos marcados para consulta' : `${activeDocument.fileName} · ${chunkCount} chunks`}
             </span>
             <div className="flex shrink-0 rounded-md bg-coruja-muted p-0.5" role="group" aria-label="Motor de resposta">
               {(
@@ -338,7 +339,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
 
             {items.length === 0 && (
               <div className="space-y-1 pl-1">
-                {QUICK_PROMPTS.map((prompt) => (
+                {quickPrompts(usesDatabase ? CHAT_QUESTIONS[0] : 'Quais os parâmetros obrigatórios de chunking?').map((prompt) => (
                   <button
                     key={prompt}
                     type="button"

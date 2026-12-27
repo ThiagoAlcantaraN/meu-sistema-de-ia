@@ -4,6 +4,7 @@ import type { CacheEntry } from '../../../../shared/types/pipelineQueue';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type CacheInfo, type StoredAskRun } from '../../api/ragApi';
+import { EXAMPLE_PROFILE, SAME_QUESTION } from '../../data/exampleQuestions';
 import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
 import { LiveAnswer } from '../LiveAnswer';
 import { AnswerCachePanel } from './AnswerCachePanel';
@@ -11,7 +12,6 @@ import { dateTime } from './askRunLabels';
 import { StageSection } from './StageSection';
 
 const MIN_SIMILARITY = 0.6;
-const EXAMPLES = ['Qual o tamanho alvo de um chunk?', 'Qual deve ser o tamanho de cada chunk?'];
 
 const decimal = (n: number) => n.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const seconds = (ms: number) => `${(ms / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} s`;
@@ -67,13 +67,13 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
     if (ready) load().catch((e: Error) => setError(e.message));
   }, [ready, load]);
 
-  const ask = async (text: string) => {
+  const ask = async (text: string, profile: AccessProfile) => {
     if (!text.trim()) return;
     setQuestion(text);
     setLive(LIVE_START);
     setError(null);
     try {
-      const result = await ragApi.ask({ question: text, accessProfile: userProfile, source: 'entendimento' }, setLive);
+      const result = await ragApi.ask({ question: text, accessProfile: profile, source: 'entendimento' }, setLive);
       await load();
       setSelectedId(result.route?.runId ?? null);
     } catch (e) {
@@ -98,7 +98,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            void ask(question);
+            void ask(question, userProfile);
           }}
           className="flex flex-col gap-2 sm:flex-row"
         >
@@ -134,12 +134,15 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
         </form>
         <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
           A mesma pergunta de dois jeitos:
-          {EXAMPLES.map((ex) => (
+          {SAME_QUESTION.map((ex) => (
             <button
               key={ex}
               type="button"
               disabled={disabled}
-              onClick={() => void ask(ex)}
+              onClick={() => {
+                onChangeUserProfile(EXAMPLE_PROFILE);
+                void ask(ex, EXAMPLE_PROFILE);
+              }}
               className="rounded-full border border-slate-300 px-2.5 py-0.5 text-slate-700 hover:border-blue-300 hover:bg-blue-50 disabled:opacity-40"
             >
               {ex}

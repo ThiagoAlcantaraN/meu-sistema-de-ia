@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ExternalLink, Zap } from 'lucide-react';
-import type { AccessProfile } from '../../../../shared/types/domain';
 import { ragApi, type Quota } from '../../api/ragApi';
+import { EXAMPLE_PROFILE, QUEUE_QUESTIONS } from '../../data/exampleQuestions';
 import { questionItem } from '../../engine/queueRounds';
 import { QueueEngine, type Lane } from './QueueEngine';
 import { StageSection } from './StageSection';
@@ -13,16 +13,6 @@ const lanes = (slots: number): Lane[] => [
   { id: 'atendimento', label: 'Em atendimento', caption: `${slots} por vez: busca, resposta e verificação.`, tone: 'work' },
   { id: 'pronto', label: 'Terminou', caption: 'As do cache chegam aqui sem passar pela fila.', tone: 'done' },
 ];
-
-/** Cinco: o navegador abre poucas conexões por site, e uma precisa sobrar para acompanhar a fila. */
-const QUESTIONS = [
-  'Qual o tamanho alvo de um chunk?',
-  'Por quanto tempo precisamos guardar o histórico de conversas com o agente?',
-  'Qual a meta de latência p99 da autorização no Gateway Pix?',
-  'Por quanto tempo a Idempotency-Key fica guardada?',
-  'Quanto tempo um valor contestado fica retido quando há pedido de devolução?',
-];
-const PROFILE: AccessProfile = 'Diretoria & Segurança';
 
 interface QuestionQueueStageProps {
   ready: boolean;
@@ -51,11 +41,11 @@ export const QuestionQueueStage: React.FC<QuestionQueueStageProps> = ({ ready, q
   const sendAll = async () => {
     setSending(true);
     setError(null);
-    const asked = QUESTIONS.map((question) => ragApi.ask({ question, accessProfile: PROFILE, source: 'entendimento', useCache }));
+    const asked = QUEUE_QUESTIONS.map((question) => ragApi.ask({ question, accessProfile: EXAMPLE_PROFILE, source: 'entendimento', useCache }));
     // A fila já tem gente: não espera a próxima consulta de rotina.
     setTimeout(() => void refresh().catch(() => undefined), 150);
     const failed = (await Promise.allSettled(asked)).filter((r) => r.status === 'rejected');
-    if (failed.length > 0) setError(`${failed.length} de ${QUESTIONS.length} falharam: ${(failed[0].reason as Error).message}`);
+    if (failed.length > 0) setError(`${failed.length} de ${QUEUE_QUESTIONS.length} falharam: ${(failed[0].reason as Error).message}`);
     setSending(false);
     await refresh().catch(() => undefined);
     onUsage();
@@ -77,7 +67,7 @@ export const QuestionQueueStage: React.FC<QuestionQueueStageProps> = ({ ready, q
               className="inline-flex items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
             >
               <Zap className="h-3.5 w-3.5" />
-              {sending ? 'Respondendo…' : `Fazer ${QUESTIONS.length} perguntas de uma vez`}
+              {sending ? 'Respondendo…' : `Fazer ${QUEUE_QUESTIONS.length} perguntas de uma vez`}
             </button>
             <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-slate-700">
               <input type="checkbox" checked={useCache} disabled={sending} onChange={(e) => setUseCache(e.target.checked)} className="h-3.5 w-3.5 accent-blue-600" />

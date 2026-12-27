@@ -630,6 +630,7 @@ export default function App() {
         onSelectView={setActiveView}
         activeDocument={activeDocument}
         chunkCount={activeChunks.length}
+        usesDatabase={connectorMode === 'claude-api' && ragDatabaseReady}
         userProfile={userProfile}
         onChangeUserProfile={setUserProfile}
         showLab={labStatus !== null}
@@ -728,6 +729,7 @@ export default function App() {
         connectorMode={connectorMode}
         onChangeConnectorMode={setConnectorMode}
         claudeConfigured={claudeConfigured}
+        ragDatabaseReady={ragDatabaseReady}
         items={homeItems}
         onSendPrompt={handleRobotPrompt}
         onAttachFile={handleRobotAttachFile}
