@@ -17,7 +17,7 @@
 | `components/pipeline/QueueEngine.tsx` | O desenho das duas filas: ao vivo e, depois, o replay de cada rodada. As contas ficam em `engine/queueRounds.ts`. |
 | `components/pipeline/AnswerCachePanel.tsx` | O cache semântico por dentro, com os números de uso, a calibragem e o que protege a resposta guardada. |
 | `components/pipeline/HybridSearchStage.tsx` | Etapa 4: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
-| `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre os 10 primeiros da fusão, com quanto cada trecho subiu ou desceu. |
+| `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre todos os candidatos da fusão (até 40), com quanto cada trecho subiu ou desceu. |
 | `components/pipeline/StreamingStage.tsx` | Etapa 6: a resposta aparecendo enquanto é escrita, e quanto a espera diminuiu. |
 | `components/LiveAnswer.tsx` | O texto ao vivo, com o passo atual e o aviso de rascunho, igual no chat, na TAI e nas etapas. |
 | `components/pipeline/TableParseSection.tsx` | Dentro da etapa 1: o que faço quando o documento tem tabela. |
@@ -80,7 +80,7 @@ Cada etapa da tela traz o `SELECT` pronto (botão **Copiar**) para mostrar o mes
 | Cache | `rag.answer_cache` | Respostas guardadas: pergunta, embedding, perfil, impressão digital da base, fontes, custo evitado por acerto e validade |
 | Chunking | `rag.chunks` | Texto de cada chunk, posições (`char_start`, `char_end`), `token_estimate`, `overlap_chars` e o embedding |
 | Busca híbrida | `rag.queries` | Uma linha por pergunta: `created_at`, `access_profile`, `source` (pipeline, chat ou guardrails) e as listas `lexical`, `semantic` e `fused` |
-| Reranking | `rag.queries.reranked` | Os 10 candidatos reavaliados, com `previousRank` (posição na fusão), `rank` (depois do rerank) e a nota |
+| Reranking | `rag.queries.reranked` | Todos os candidatos reavaliados, com `previousRank` (posição na fusão), `rank` (depois do rerank) e a nota |
 
 As listas são `jsonb`; `jsonb_to_recordset` transforma cada uma em linhas para juntar com `rag.chunks`. O registro guarda o perfil de acesso de quem perguntou (o site não tem login) e a pergunta já com dados pessoais mascarados.
 

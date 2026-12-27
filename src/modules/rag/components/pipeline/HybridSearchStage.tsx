@@ -205,7 +205,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
           <StageSection
             step="4.5"
             title="Fusão das duas buscas (Reciprocal Rank Fusion)"
-            description="As notas das duas buscas estão em escalas diferentes, então escolhi uma fusão que usa só a posição: cada chunk soma 1 / (60 + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Mando os 10 primeiros para o reranking."
+            description="As notas das duas buscas estão em escalas diferentes, então escolhi uma fusão que usa só a posição: cada chunk soma 1 / (60 + posição) em cada lista em que aparece. Quem vai bem nas duas sobe. Mando todos para o reranking, que lê cada um com a pergunta."
             aside={
               <button
                 type="button"

@@ -38,6 +38,9 @@ const Movement: React.FC<{ from: number; to: number }> = ({ from, to }) => {
   );
 };
 
+/** Quantos trechos cada lista mostra antes de pedir para ver todos. */
+const SHORT_LIST = 10;
+
 const rerankSql = (id: string) => `-- Antes (posição na fusão) e depois (posição no rerank) de cada candidato
 SELECT r."previousRank" AS antes, r.rank AS depois,
        d.title AS documento, c.chunk_index + 1 AS chunk, c.section_heading,
@@ -57,9 +60,15 @@ SELECT r."previousRank" AS antes, r.rank AS depois,
 export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, onChangeTopN, onSearchAgain, busy }) => {
   const [hovered, setHovered] = useState<string | null>(null);
   const byId = new Map(result?.hits.map((h) => [h.chunkId, h]) ?? []);
-  const before = result?.hits.slice(0, 10) ?? [];
   const after = (result?.reranked ?? []).filter((r) => byId.has(r.chunkId));
   const kept = after.slice(0, topN);
+  // Todos os candidatos vão para o reranking; nas consultas mais antigas iam só os 10 primeiros.
+  const before = result?.hits.slice(0, Math.max(SHORT_LIST, after.length)) ?? [];
+  const [showAll, setShowAll] = useState(false);
+  const keptIds = new Set(kept.map((k) => k.chunkId));
+  /** Na lista curta, quem foi para o prompt aparece mesmo que tenha vindo de baixo. */
+  const beforeShown = showAll ? before : before.filter((h, i) => i < SHORT_LIST || keptIds.has(h.chunkId));
+  const afterShown = showAll ? after : after.slice(0, SHORT_LIST);
 
   // A história desta consulta: quem virou o 1º e qual foi o maior salto.
   const top = after[0];
@@ -90,12 +99,12 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
       <StageSection
         step="5.1"
         title="Reranking com Cohere"
-        description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. Por isso acrescentei um reranker, um cross-encoder que lê a pergunta e cada candidato juntos e dá uma nota de relevância de 0 a 1, bem mais precisa. Ele reavalia os 10 candidatos da fusão e só os melhores viram contexto do modelo."
+        description="A busca híbrida é rápida porque compara índices já calculados, mas olha a pergunta e o trecho separadamente. Por isso acrescentei um reranker, um cross-encoder que lê a pergunta e cada candidato juntos e dá uma nota de relevância de 0 a 1, bem mais precisa. Ele reavalia todos os candidatos da fusão, porque o trecho certo pode ter chegado lá embaixo, e só os melhores viram contexto do modelo."
       >
         <div className="grid grid-cols-1 gap-3 text-[11px] leading-relaxed text-slate-600 md:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3">
             <p className="font-semibold text-slate-800">Entrada</p>
-            <p>A pergunta e os 10 primeiros candidatos da fusão (RRF).</p>
+            <p>A pergunta e todos os candidatos da fusão (RRF), no máximo 40. A Cohere cobra por busca, não por trecho.</p>
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
             <p className="font-semibold text-slate-800">Cohere Rerank</p>
@@ -107,7 +116,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
           </div>
           <div className="rounded-lg bg-slate-50 p-3">
             <p className="font-semibold text-slate-800">Saída</p>
-            <p>Os 10 reordenados com a nota de cada um. Os {topN} primeiros vão para o prompt; os outros são descartados.</p>
+            <p>Todos reordenados, com a nota de cada um. Os {topN} primeiros vão para o prompt; os outros são descartados.</p>
           </div>
         </div>
       </StageSection>
@@ -166,19 +175,24 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
               <div className="min-w-0">
                 <p className="mb-1.5 text-[11px] font-semibold text-slate-700">Chegaram da busca híbrida (ordem da fusão)</p>
                 <ol className="space-y-0.5">
-                  {before.map((hit) =>
-                    row(
-                      hit,
-                      hit.chunkId,
-                      <>
-                        <span className="w-6 shrink-0 text-right font-mono font-semibold text-slate-400">{hit.fusedRank}º</span>
-                        <span className="shrink-0 font-mono font-semibold text-slate-800">{label(hit)}</span>
-                        <span className="min-w-0 flex-1 truncate text-slate-600">{hit.sectionHeading}</span>
-                        <span className="shrink-0 font-mono tabular-nums text-slate-500">{hit.rrfScore.toFixed(4)}</span>
-                      </>,
-                      false
-                    )
-                  )}
+                  {beforeShown.map((hit, i) => (
+                    <React.Fragment key={hit.chunkId}>
+                      {i > 0 && hit.fusedRank - beforeShown[i - 1].fusedRank > 1 && (
+                        <li className="px-2 text-center text-[10px] text-slate-500">⋯</li>
+                      )}
+                      {row(
+                        hit,
+                        hit.chunkId,
+                        <>
+                          <span className="w-6 shrink-0 text-right font-mono font-semibold text-slate-400">{hit.fusedRank}º</span>
+                          <span className="shrink-0 font-mono font-semibold text-slate-800">{label(hit)}</span>
+                          <span className="min-w-0 flex-1 truncate text-slate-600">{hit.sectionHeading}</span>
+                          <span className="shrink-0 font-mono tabular-nums text-slate-500">{hit.rrfScore.toFixed(4)}</span>
+                        </>,
+                        false
+                      )}
+                    </React.Fragment>
+                  ))}
                 </ol>
               </div>
               <div className="hidden items-center lg:flex" aria-hidden="true">
@@ -187,7 +201,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
               <div className="min-w-0">
                 <p className="mb-1.5 text-[11px] font-semibold text-slate-700">Depois do reranking (nota da Cohere)</p>
                 <ol className="space-y-0.5">
-                  {after.map((item, i) => {
+                  {afterShown.map((item, i) => {
                     const hit = byId.get(item.chunkId)!;
                     return (
                       <React.Fragment key={item.chunkId}>
@@ -225,6 +239,16 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
                 </ol>
               </div>
             </div>
+            {before.length > SHORT_LIST && (
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                aria-expanded={showAll}
+                className="mt-3 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+              >
+                {showAll ? `Mostrar só os ${SHORT_LIST} primeiros` : `Ver os ${before.length} candidatos`}
+              </button>
+            )}
             <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[10px] text-slate-500">
               <span>Passe o mouse num trecho para achá-lo nas duas listas. A seta mostra quantas posições ele subiu ou desceu.</span>
               <span className="inline-flex items-center gap-1 font-mono">

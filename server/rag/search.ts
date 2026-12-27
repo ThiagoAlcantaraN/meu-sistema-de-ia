@@ -21,8 +21,12 @@ import { queryTerms, toOrTsQuery } from '../../src/shared/search/textSearch';
 export const RRF_K = 60;
 /** Quantos resultados cada busca traz antes da fusão. */
 export const CANDIDATES_PER_SEARCH = 20;
-/** Quantos candidatos fundidos vão para o reranker. */
-export const RERANK_CANDIDATES = 10;
+/**
+ * Quantos candidatos fundidos vão para o reranker: todos. Com só 10, as linhas parecidas de uma
+ * tabela ocupavam todas as vagas e deixavam de fora o texto que respondia. A Cohere cobra por
+ * busca (até 100 trechos), então avaliar todos custa o mesmo.
+ */
+export const RERANK_CANDIDATES = CANDIDATES_PER_SEARCH * 2;
 
 /** A consulta da busca híbrida. Fica exportada para a tela mostrar o SQL que roda. */
 export const HYBRID_SEARCH_SQL = `

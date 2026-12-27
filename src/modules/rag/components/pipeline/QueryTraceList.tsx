@@ -11,8 +11,8 @@ const SOURCE_LABELS: Record<QuerySource, string> = {
   entendimento: 'Entendimento',
   respostas: 'Respostas',
 };
-/** Quantos candidatos da fusão seguem para o reranking (igual ao servidor). */
-const RERANK_CANDIDATES = 10;
+/** Quantos candidatos a lista mostra antes de pedir para ver todos. */
+const SHORT_LIST = 10;
 
 const dateTime = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -53,7 +53,10 @@ const Step: React.FC<{ n: number; title: string; children: React.ReactNode }> = 
 /** O caminho de uma pergunta: quem e quando → embedding e termos → candidatos com o motivo → reranking. */
 const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => void }> = ({ result, onOpenInRerank }) => {
   const [showSql, setShowSql] = useState(false);
-  const candidates = result.hits.slice(0, RERANK_CANDIDATES);
+  const [showAll, setShowAll] = useState(false);
+  const candidates = result.hits;
+  /** As consultas mais antigas mandavam só os 10 primeiros. */
+  const sent = Math.min(candidates.length, Math.max(SHORT_LIST, result.reranked.length));
 
   return (
     <div className="border-t border-slate-100 bg-slate-50/50 px-4 py-4">
@@ -95,41 +98,53 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
           {candidates.length === 0 ? (
             <p>Nenhum trecho: não havia documento marcado para consulta que o perfil pudesse ler.</p>
           ) : (
-            <ol className="mt-1.5 space-y-1.5">
-              {candidates.map((hit) => (
-                <li key={hit.chunkId} className="rounded-lg border border-slate-200 bg-white p-2.5">
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <span className="font-mono font-semibold text-slate-400">{hit.fusedRank}º</span>
-                    <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>
-                    <span className="min-w-0 truncate font-medium text-slate-800">{hit.sectionHeading}</span>
-                    <span className="truncate text-[10px] text-slate-400">· {hit.documentTitle}</span>
-                  </div>
-                  {hit.content && <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-500">{hit.content.replace(/\s+/g, ' ')}</p>}
-                  <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
-                    {hit.lexical && (
-                      <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-800 ring-1 ring-violet-200">
-                        Palavras iguais
-                        {hit.matchedTerms?.length ? `: ${hit.matchedTerms.join(', ')}` : ''} · {hit.lexical.rank}º por palavras
-                      </span>
-                    )}
-                    {hit.semantic && (
-                      <span className="rounded bg-sky-50 px-1.5 py-0.5 text-sky-800 ring-1 ring-sky-200">
-                        Significado próximo: similaridade {hit.semantic.score.toFixed(2)} · {hit.semantic.rank}º por embedding
-                      </span>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ol>
+            <>
+              <ol className="mt-1.5 space-y-1.5">
+                {(showAll ? candidates : candidates.slice(0, SHORT_LIST)).map((hit) => (
+                  <li key={hit.chunkId} className="rounded-lg border border-slate-200 bg-white p-2.5">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <span className="font-mono font-semibold text-slate-400">{hit.fusedRank}º</span>
+                      <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>
+                      <span className="min-w-0 truncate font-medium text-slate-800">{hit.sectionHeading}</span>
+                      <span className="truncate text-[10px] text-slate-400">· {hit.documentTitle}</span>
+                    </div>
+                    {hit.content && <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-500">{hit.content.replace(/\s+/g, ' ')}</p>}
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
+                      {hit.lexical && (
+                        <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-800 ring-1 ring-violet-200">
+                          Palavras iguais
+                          {hit.matchedTerms?.length ? `: ${hit.matchedTerms.join(', ')}` : ''} · {hit.lexical.rank}º por palavras
+                        </span>
+                      )}
+                      {hit.semantic && (
+                        <span className="rounded bg-sky-50 px-1.5 py-0.5 text-sky-800 ring-1 ring-sky-200">
+                          Significado próximo: similaridade {hit.semantic.score.toFixed(2)} · {hit.semantic.rank}º por embedding
+                        </span>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+              {candidates.length > SHORT_LIST && (
+                <button
+                  type="button"
+                  onClick={() => setShowAll((v) => !v)}
+                  aria-expanded={showAll}
+                  className="mt-2 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+                >
+                  {showAll ? `Mostrar só os ${SHORT_LIST} primeiros` : `Ver os ${candidates.length} trechos`}
+                </button>
+              )}
+            </>
           )}
         </Step>
 
         {candidates.length > 0 && (
           <Step n={4} title="Seguem para o reranking">
             <p>
-              {candidates.length === 1 ? 'Esse trecho vai' : `Esses ${candidates.length} trechos vão`} para o reranking da
+              {sent === 1 ? 'Esse trecho vai' : sent < candidates.length ? `Os ${sent} primeiros vão` : `Todos os ${sent} vão`} para o reranking da
               Cohere, que lê a pergunta junto com cada um, dá uma nota e manda{' '}
-              {candidates.length > result.topN ? `os ${result.topN} melhores` : 'os que passarem da nota mínima'} para o prompt.
+              {sent > result.topN ? `os ${result.topN} melhores` : 'os que passarem da nota mínima'} para o prompt.
             </p>
             <button
               type="button"
@@ -231,7 +246,7 @@ export const QueryTraceList: React.FC<{
                     <span className="block truncate text-xs font-medium text-slate-900">“{q.query}”</span>
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-slate-500">
-                    {Math.min(q.candidates, RERANK_CANDIDATES)} {q.candidates === 1 ? 'trecho' : 'trechos'}
+                    {q.candidates} {q.candidates === 1 ? 'trecho' : 'trechos'}
                   </span>
                 </button>
                 {isOpen &&
