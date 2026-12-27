@@ -32,6 +32,9 @@ export function buildSystemInstruction(userProfile: string): string {
     '5. Não acrescente conhecimento externo: nada de expandir siglas, definir termos ou dar exemplos que não estejam nos trechos.',
     '6. Não especule ("provavelmente", "possivelmente", "deve haver"). O que não estiver nos trechos, diga apenas que não está.',
     '7. Não comente o perfil de acesso, o pipeline ou a busca; responda só sobre o conteúdo.',
+    ...(userProfile === 'Cliente'
+      ? ['8. Quem pergunta é um cliente, de fora da empresa: trate por "você", com frases curtas e palavras simples, sem mudar nenhum número ou condição dos trechos.']
+      : []),
   ].join('\n');
 }
 

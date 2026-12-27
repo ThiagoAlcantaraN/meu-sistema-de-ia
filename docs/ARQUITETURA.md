@@ -40,7 +40,7 @@ O código segue uma organização **por módulo (feature-first)**: cada módulo 
 - `src/app/`: `App.tsx` (estado global e navegação entre módulos) e `layout/Sidebar.tsx`.
 - `src/shared/`: código usado por vários módulos.
   - `types/domain.ts`: contratos de domínio (`AppView`, `DocumentRecord`, `DocumentChunk`, `AccessProfile`, `PipelineConfig`, `AuditLogEntry`, `TaskItem`...).
-  - `rbac/accessControl.ts`: perfis de acesso, matriz de permissões e `isChunkAuthorized`.
+  - `rbac/accessControl.ts`: perfis de acesso, matriz de permissões e `isChunkAuthorized`. O `Cliente` é a pessoa de fora: só vê o que foi liberado para ele.
   - `components/MarkdownRenderer.tsx`.
   - `specdrive/`: modelo (`types.ts`), backlog real do projeto (`backlog.ts`) e indicadores (`metrics.ts`).
 - `src/modules/`:

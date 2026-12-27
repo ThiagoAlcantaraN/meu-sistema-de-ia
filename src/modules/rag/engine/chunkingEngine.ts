@@ -184,6 +184,7 @@ function normalizeProfileTag(raw?: string): AccessProfile | null {
   if (lower.includes('público') || lower.includes('publico')) {
     return 'Público Interno';
   }
+  if (/^clientes?$/.test(lower.trim())) return 'Cliente';
   return null;
 }
 

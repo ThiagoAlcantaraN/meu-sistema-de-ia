@@ -11,10 +11,11 @@ import { assertLocalDatabase } from '../support/localDatabase';
 
 describe('controle de acesso (RBAC)', () => {
   const expected: Record<AccessProfile, AccessProfile[]> = {
-    'Público Interno': ['Público Interno'],
-    Engenharia: ['Público Interno', 'Engenharia'],
-    'Jurídico & Compliance': ['Público Interno', 'Jurídico & Compliance'],
-    'Diretoria & Segurança': ['Público Interno', 'Engenharia', 'Jurídico & Compliance', 'Diretoria & Segurança'],
+    Cliente: ['Cliente'],
+    'Público Interno': ['Cliente', 'Público Interno'],
+    Engenharia: ['Cliente', 'Público Interno', 'Engenharia'],
+    'Jurídico & Compliance': ['Cliente', 'Público Interno', 'Jurídico & Compliance'],
+    'Diretoria & Segurança': ['Cliente', 'Público Interno', 'Engenharia', 'Jurídico & Compliance', 'Diretoria & Segurança'],
   };
 
   it.each(ACCESS_PROFILES)('%s lê só o que pode', (profile) => {

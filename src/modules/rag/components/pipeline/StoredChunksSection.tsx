@@ -95,9 +95,16 @@ export const StoredChunksSection: React.FC<Props> = ({ documentId, chunks, busy,
         </div>
         {sameProfile && chunks.length > 0 && (
           <p className="text-[11px] text-slate-600">
-            Os números estão iguais porque todos os trechos deste documento estão como {chunks[0].access_profile}.
+            {chunks[0].access_profile === 'Cliente'
+              ? 'Os números estão iguais porque o documento inteiro está liberado para o Cliente.'
+              : `Todos os trechos deste documento estão como ${chunks[0].access_profile}.`}
           </p>
         )}
+        <p className="text-[11px] text-slate-600">
+          <strong className="font-medium text-slate-800">Cliente</strong> é a pessoa de fora, que conversa com o agente: só vê o que eu libero
+          para ela. <strong className="font-medium text-slate-800">Público Interno</strong> é qualquer pessoa que trabalha na empresa.
+          {chunks.length > 0 && allowedFor('Cliente').length === 0 && ' Neste documento, ainda não liberei nenhuma seção para o Cliente.'}
+        </p>
         {owner && (
           <details className="rounded-lg border border-slate-200 bg-white">
             <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-blue-800">Definir quem vê cada seção</summary>

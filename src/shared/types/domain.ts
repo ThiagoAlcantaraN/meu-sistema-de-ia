@@ -28,6 +28,7 @@ export type AgentVisualState = 'idle' | 'processing' | 'completed';
  * Aplicados em pré-filtragem antes da etapa de geração do agente.
  */
 export type AccessProfile =
+  | 'Cliente'
   | 'Público Interno'
   | 'Engenharia'
   | 'Jurídico & Compliance'

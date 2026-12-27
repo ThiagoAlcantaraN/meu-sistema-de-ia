@@ -404,7 +404,10 @@ async function buscar(state: State): Promise<Partial<State>> {
       ...common,
       verdict: 'no-context',
       answer:
-        `Não encontrei, nos documentos que o perfil **${state.accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
+        // Para quem é de fora, não digo que existe conteúdo restrito.
+        state.accessProfile === 'Cliente'
+          ? 'Não encontrei essa informação. Você pode perguntar de outro jeito ou falar com o nosso atendimento.'
+          : `Não encontrei, nos documentos que o perfil **${state.accessProfile}** pode ler, um trecho que responda a esta pergunta. ` +
         (blockedByAccess > 0
           ? `${blockedByAccess} trecho(s) da base ficaram fora da busca pelo controle de acesso; se a resposta estiver neles, um perfil com permissão consegue vê-la.`
           : 'Tente reformular a pergunta ou indexar o documento que a responde.'),

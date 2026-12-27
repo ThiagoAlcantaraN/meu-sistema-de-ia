@@ -42,6 +42,22 @@ describe('permissão por seção', () => {
     expect(await finds('Diretoria & Segurança')).toBe(true);
   });
 
+  it('cliente só vê o que foi liberado para ele, e não fica sabendo que existe mais', async () => {
+    const ask = () => request(app).post('/api/rag/ask').send({ question: 'Qual é o prazo?', accessProfile: 'Cliente', useCache: false });
+    const { body: closed } = await ask();
+    expect(closed.guardrails.verdict).toBe('no-context');
+    expect(closed.answer).not.toMatch(/acesso|perfil|trecho/i);
+
+    await asOwner(setAccess('3. Prazos', 'Cliente'));
+    const { hits } = await hybridSearch({ query: 'Qual é o prazo?', accessProfile: 'Cliente', documentId: id, topN: 4 });
+    expect(hits.map((h) => h.sectionHeading)).toEqual(['3. Prazos']);
+    expect((await ask()).body.guardrails.verdict).toBe('passed');
+    // Quem trabalha na empresa também vê o que o cliente vê.
+    const internal = await hybridSearch({ query: 'Qual é o prazo?', accessProfile: 'Público Interno', documentId: id, topN: 4 });
+    expect(internal.hits.map((h) => h.sectionHeading)).toContain('3. Prazos');
+    await asOwner(setAccess('3. Prazos', 'Público Interno'));
+  });
+
   it('continua valendo depois de reindexar, e as outras seções seguem o novo padrão', async () => {
     await reindexDocument(id, { ...params, defaultProfile: 'Engenharia' });
     expect(await profiles()).toEqual({ '1. Objetivo': 'Engenharia', '2. Alçadas': 'Diretoria & Segurança', '3. Prazos': 'Engenharia' });
