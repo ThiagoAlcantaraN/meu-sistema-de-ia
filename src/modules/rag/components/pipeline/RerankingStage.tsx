@@ -6,6 +6,8 @@ import { StageSection } from './StageSection';
 
 interface RerankingStageProps {
   result: SearchResult | null;
+  /** Abrindo a última busca gravada. */
+  restoring: boolean;
   topN: number;
   onChangeTopN: (n: number) => void;
   onSearchAgain: () => void;
@@ -13,6 +15,9 @@ interface RerankingStageProps {
 }
 
 const label = (hit: SearchHit) => (hit.chunkIndex < 0 ? '#??' : `#${String(hit.chunkIndex + 1).padStart(2, '0')}`);
+
+const dateTime = (iso: string) =>
+  new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
 
 const excerpt = (text: string, size = 240) => {
   const clean = text.replace(/\s+/g, ' ').trim();
@@ -57,7 +62,7 @@ SELECT r."previousRank" AS antes, r.rank AS depois,
  * Etapa 5 da pipeline: o Cohere Rerank reavalia os candidatos da busca híbrida
  * lendo a pergunta e cada trecho juntos, e só os melhores seguem para o prompt.
  */
-export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, onChangeTopN, onSearchAgain, busy }) => {
+export const RerankingStage: React.FC<RerankingStageProps> = ({ result, restoring, topN, onChangeTopN, onSearchAgain, busy }) => {
   const [hovered, setHovered] = useState<string | null>(null);
   const byId = new Map(result?.hits.map((h) => [h.chunkId, h]) ?? []);
   const after = (result?.reranked ?? []).filter((r) => byId.has(r.chunkId));
@@ -124,7 +129,7 @@ export const RerankingStage: React.FC<RerankingStageProps> = ({ result, topN, on
       <StageSection
         step="5.2"
         title="Antes e depois do reranking"
-        description={result ? <>Pergunta: “{result.query}” · perfil {result.accessProfile}</> : 'Faça uma busca na etapa Busca híbrida ou abra uma consulta do histórico.'}
+        description={result ? <>Pergunta: “{result.query}” · perfil {result.accessProfile} · {dateTime(result.createdAt)}</> : restoring ? 'Abrindo a última busca gravada…' : 'Faça uma busca na etapa Busca híbrida ou abra uma consulta do histórico.'}
         aside={
           <div className="flex shrink-0 items-center gap-2">
             <label htmlFor="rerank-topn" className="text-2xs text-slate-600">

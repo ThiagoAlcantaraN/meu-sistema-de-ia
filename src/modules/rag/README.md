@@ -17,7 +17,7 @@
 | `components/pipeline/QueueEngine.tsx` | O desenho das duas filas: ao vivo e, depois, o replay de cada rodada. As contas ficam em `engine/queueRounds.ts`. |
 | `components/pipeline/AnswerCachePanel.tsx` | O cache semântico por dentro, com os números de uso, a calibragem e o que protege a resposta guardada. |
 | `components/pipeline/HybridSearchStage.tsx` | Etapa 4: full-text do Postgres (`ts_rank_cd`) + embeddings (pgvector, cosseno) fundidos por RRF, com o SQL na tela. |
-| `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre todos os candidatos da fusão (até 40), com quanto cada trecho subiu ou desceu. |
+| `components/pipeline/RerankingStage.tsx` | Etapa 5: Cohere Rerank sobre todos os candidatos da fusão (até 40), com quanto cada trecho subiu ou desceu. Abre sozinha com a última busca gravada. |
 | `components/pipeline/StreamingStage.tsx` | Etapa 6: a resposta aparecendo enquanto é escrita, e quanto a espera diminuiu. |
 | `components/pipeline/AnswerReplay.tsx` | A cena da etapa 6: a pergunta de exemplo do Entendimento tocada como um vídeo, ligando a resposta ao 1º do reranking. |
 | `components/LiveAnswer.tsx` | O texto ao vivo, com o passo atual e o aviso de rascunho, igual no chat, na TAI e nas etapas. |

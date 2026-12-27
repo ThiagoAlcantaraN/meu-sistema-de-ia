@@ -69,6 +69,12 @@ const ORDER: { id: StageId; name: string; step: number }[] = [
   { id: 'observe', name: 'Observar', step: 8 },
 ];
 
+/** Quantos trechos vão para o prompt, dentro do que o seletor da etapa oferece. */
+const topNOf = (search: SearchResult) => Math.min(5, Math.max(3, search.topN));
+
+/** Depois de reindexar, a busca antiga aponta para trechos que não existem mais. */
+const hasLiveChunks = (search: SearchResult) => search.hits.some((h) => h.documentId);
+
 interface RagPipelineViewProps {
   userProfile: AccessProfile;
   onChangeUserProfile: (profile: AccessProfile) => void;
@@ -242,13 +248,32 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
     });
 
   const [queryHistory, setQueryHistory] = useState<QuerySummary[]>([]);
-  const refreshHistory = () =>
-    ragApi
-      .queries()
-      .then(setQueryHistory)
-      .catch(() => setQueryHistory([]));
+  const refreshHistory = async (): Promise<QuerySummary[]> => {
+    const history = await ragApi.queries().catch(() => []);
+    setQueryHistory(history);
+    return history;
+  };
+  /** Sem busca aberta (a página recarregou, por exemplo), abre a última gravada: só lê o banco. */
+  const [restoring, setRestoring] = useState(false);
   useEffect(() => {
-    if (ready && (stage === 'search' || stage === 'rerank')) refreshHistory();
+    if (!ready || (stage !== 'search' && stage !== 'rerank')) return;
+    const history = refreshHistory();
+    if (searchResult) return;
+    let active = true;
+    setRestoring(true);
+    history
+      .then(async ([latest]) => {
+        const stored = latest && (await ragApi.query(latest.id));
+        if (!active || !stored || !hasLiveChunks(stored)) return;
+        setSearchResult((open) => open ?? stored);
+        setQuery((typed) => typed || stored.query);
+        setTopN(topNOf(stored));
+      })
+      .catch(() => undefined)
+      .finally(() => active && setRestoring(false));
+    return () => {
+      active = false;
+    };
   }, [ready, stage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleSearch = () =>
@@ -264,7 +289,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
       const stored = await ragApi.query(id);
       setSearchResult(stored);
       setQuery(stored.query);
-      setTopN(Math.min(5, Math.max(3, stored.topN)));
+      setTopN(topNOf(stored));
       setStage('rerank');
     });
 
@@ -412,6 +437,7 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
         ) : (
           <RerankingStage
             result={searchResult}
+            restoring={restoring}
             topN={topN}
             onChangeTopN={setTopN}
             onSearchAgain={handleSearch}
