@@ -1318,6 +1318,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('61e8a52'), file('tests/integration/rerank.test.ts', 'rerank.test.ts')],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-55',
+    featureId: 'FT-03.5',
+    title: 'Perfil Cliente, a pessoa de fora da empresa',
+    asA: 'cliente que conversa com o agente',
+    iWant: 'perguntar sobre o meu crédito e receber só o que a empresa liberou para mim',
+    soThat: 'eu tenha a resposta sem que regras internas apareçam',
+    acceptanceCriteria: [
+      'O Cliente só encontra trechos das seções liberadas para ele; os perfis internos também veem essas seções',
+      'Sem trecho liberado, a resposta não menciona perfil nem conteúdo restrito',
+      'As perguntas de exemplo são feitas com o perfil Cliente',
+    ],
+    status: 'done',
+    priority: 'Must',
+    points: 3,
+    split: {
+      me: 'Percebi na Busca híbrida que só havia perfis de quem trabalha na empresa e pedi o perfil do cliente.',
+      ai: 'Criou a regra de acesso, ajustou o tom e a recusa para quem é de fora, refez as perguntas de exemplo e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [commit('2cff5ab'), file('tests/integration/access.test.ts', 'access.test.ts')],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
