@@ -87,4 +87,25 @@ describe('avaliação (evals)', () => {
     expect(run.metrics.relevantCases).toBeGreaterThan(5);
     expect(run.metrics.answers.faithfulness).toBe(1);
   });
+
+  it('com gabarito, o juiz dá a nota e só o dono confere', async () => {
+    fake.claude.answer = (r) => (r.text.includes('12 anos') ? 'O documento não informa [Fonte 1].' : 'Resposta [Fonte 1].');
+    fake.claude.judge = (r) => ({ correct: r.text.includes('12 anos'), reason: 'comparado' });
+    const { body } = await asOwner(request(app).post('/api/rag/evals/runs')).send({ label: 'gabarito', golden: 'v01' }).expect(202);
+    const load = async () => (await request(app).get(`/api/rag/evals/runs/${body.id}`)).body;
+    let run = await load();
+    while (run.status === 'running') {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      run = await load();
+    }
+    expect(run).toMatchObject({ status: 'done', progress: 10, config: { golden: 'v01' }, metrics: { answers: { correct: 1, graded: 10 } } });
+
+    const question = 'Meu carro tem 12 anos. Posso dar ele em garantia?';
+    const review = `/api/rag/evals/runs/${body.id}/review`;
+    await request(app).post(review).send({ question, correct: false }).expect(403);
+    await asOwner(request(app).post(review)).send({ question: 'outra', correct: false }).expect(404);
+    await asOwner(request(app).post(review)).send({ question, correct: false }).expect(204);
+    const reviewed = (await load()).results.find((r: { question: string }) => r.question === question);
+    expect(reviewed.answer.graded).toMatchObject({ human: false, judge: { correct: true }, outOfScope: true });
+  });
 });

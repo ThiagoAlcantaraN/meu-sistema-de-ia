@@ -32,7 +32,7 @@ export function fakeRelevance(query: string, document: string): number {
   return words.size ? [...words].filter((w) => found.has(w)).length / words.size : 0;
 }
 
-export type ClaudeRole = 'analysis' | 'cache' | 'answer' | 'verification';
+export type ClaudeRole = 'judge' | 'analysis' | 'cache' | 'answer' | 'verification';
 
 export interface ClaudeRequest {
   role: ClaudeRole;
@@ -58,6 +58,7 @@ interface Analysis {
 
 /** O que cada papel do Claude responde. Um teste troca só o que interessa a ele. */
 interface ClaudeScript {
+  judge: (r: ClaudeRequest) => { correct: boolean; reason: string };
   analysis: (r: ClaudeRequest) => Analysis;
   cache: (r: ClaudeRequest) => { match: number; reason: string };
   answer: (r: ClaudeRequest) => string;
@@ -76,6 +77,7 @@ export const analysis = (r: ClaudeRequest, changes: Partial<Analysis> = {}): Ana
 });
 
 const defaultScript = (): ClaudeScript => ({
+  judge: () => ({ correct: true, reason: 'teste' }),
   analysis: (r) => analysis(r),
   cache: () => ({ match: 0, reason: 'Perguntas diferentes.' }),
   answer: () => 'Resposta de teste [Fonte 1].',
@@ -121,6 +123,7 @@ async function cohere(endpoint: string, body: Record<string, unknown>) {
 /** Cada papel pede um formato de saída próprio; a resposta final é a única em texto livre. */
 function roleOf(body: Record<string, unknown>): ClaudeRole {
   const schema = JSON.stringify((body.output_config as { format?: unknown } | undefined)?.format ?? '');
+  if (schema.includes('"correct"')) return 'judge';
   if (schema.includes('"claims"')) return 'verification';
   if (schema.includes('"standaloneQuestion"')) return 'analysis';
   if (schema.includes('"match"')) return 'cache';

@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { QuotaNote, useQuota } from './useQuota';
 import { AlertTriangle, ArrowRight, CheckCircle2, ChevronDown, ChevronRight, Loader2, Play, ShieldCheck, ShieldX, Trash2, XCircle } from 'lucide-react';
+import { GoldenAnswers } from './GoldenAnswers';
+import { GoldenGuide } from './GoldenGuide';
+import { GoldenResults } from './GoldenResults';
+import { GOLDEN_CASES, GOLDEN_VERSIONS, type GoldenVersion } from '../../data/goldenAnswers';
+import { changeOf, goldenScore } from '../../engine/goldenReview';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ACCESS_PROFILES } from '../../../../shared/rbac/accessControl';
 import type { AccessProfile } from '../../../../shared/types/domain';
@@ -262,6 +267,7 @@ const AnswerSummary: React.FC<{ baseline: EvalRun | null; candidate: EvalRun }> 
 
 function configChanges(a: EvalRun, b: EvalRun): string[] {
   const changes: string[] = [];
+  if ((a.config.golden ?? null) !== (b.config.golden ?? null)) changes.push(`Gabarito: ${a.config.golden ?? 'nenhum'} → ${b.config.golden ?? 'nenhum'}`);
   if (a.config.answerPrompt && b.config.answerPrompt && a.config.answerPrompt !== b.config.answerPrompt)
     changes.push(`Prompt de resposta: ${a.config.answerPrompt} → ${b.config.answerPrompt}`);
   if (Boolean(a.config.measureAnswers) !== Boolean(b.config.measureAnswers))
@@ -279,7 +285,7 @@ function configChanges(a: EvalRun, b: EvalRun): string[] {
       changes.push(`${name}: chunk ${before.chunk_size}/${before.chunk_overlap} → ${d.chunk_size}/${d.chunk_overlap} (tamanho/overlap)`);
   }
   for (const name of docsA.keys()) if (!docsB.has(name)) changes.push(`Documento removido: ${name}`);
-  if (a.config.evalCases !== b.config.evalCases) changes.push(`Casos de avaliação: ${a.config.evalCases} → ${b.config.evalCases}`);
+  if (a.config.evalCases !== b.config.evalCases) changes.push(`Perguntas: ${a.config.evalCases} → ${b.config.evalCases}`);
   return changes;
 }
 
@@ -289,6 +295,9 @@ const rankCell = (rank: number | null) =>
   ) : (
     <span className={rank <= HIT_CUTOFF ? 'font-semibold text-slate-900' : 'text-slate-600'}>{rank}º</span>
   );
+
+/** Há um trecho certo para a busca achar? Os casos de acesso e os que o documento não responde ficam de fora. */
+const searchable = (r: EvalCaseResult) => r.kind === 'relevant' && !r.answer?.graded?.outOfScope;
 
 const hit = (r: EvalCaseResult | undefined) => !!r && r.ranks.reranked !== null && r.ranks.reranked <= HIT_CUTOFF;
 
@@ -328,6 +337,8 @@ const CaseVerdict: React.FC<{ result: EvalCaseResult; previous?: EvalCaseResult 
   );
 };
 
+type RecordedRound = EvalRun & { results: EvalCaseResult[] };
+
 /* ------------------------------------------------------------------- etapa */
 
 interface EvalsStageProps {
@@ -347,9 +358,14 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
   const confirm = useConfirm();
   const [runs, setRuns] = useState<EvalRun[]>([]);
   const [cases, setCases] = useState<EvalCase[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  /** As rodadas da simulação, para a tela nunca abrir vazia. */
+  const [recorded, setRecorded] = useState<RecordedRound[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [label, setLabel] = useState('');
   const [measureAnswers, setMeasureAnswers] = useState(false);
+  /** null = só os casos de busca cadastrados no banco. */
+  const [golden, setGolden] = useState<GoldenVersion | null>('v01');
   const [starting, setStarting] = useState(false);
   const [metric, setMetric] = useState<Metric>('hitAt3');
   const [baselineId, setBaselineId] = useState<string | null>(null);
@@ -362,8 +378,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
   const refresh = useCallback(async () => {
     try {
       const [r, c] = await Promise.all([ragApi.evalRuns(), ragApi.evalCases()]);
-      setRuns(r);
       setCases(c);
+      setRuns(r);
+      setLoaded(true);
     } catch (e) {
       setError((e as Error).message);
     }
@@ -390,7 +407,19 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
     onUsageRef.current?.();
   }, [progressKey]);
 
-  const done = useMemo(() => runs.filter((r) => r.status === 'done' && r.metrics), [runs]);
+  const live = useMemo(() => runs.filter((r) => r.status === 'done' && r.metrics), [runs]);
+  const showRecorded = (loaded || !ready) && live.length === 0;
+  useEffect(() => {
+    if (!showRecorded || recorded.length > 0) return;
+    import('../../data/recordedRounds.json')
+      .then((file) => {
+        const rounds = file.default as unknown as RecordedRound[];
+        setDetails((prev) => ({ ...prev, ...Object.fromEntries(rounds.map((r) => [r.id, r.results])) }));
+        setRecorded(rounds);
+      })
+      .catch(() => undefined);
+  }, [showRecorded, recorded]);
+  const done: EvalRun[] = showRecorded ? recorded : live;
   const candidate = done.find((r) => r.id === candidateId) ?? done[0] ?? null;
   const baseline =
     done.find((r) => r.id === baselineId && r.id !== candidate?.id) ??
@@ -413,7 +442,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
     setStarting(true);
     setError(null);
     try {
-      const { id } = await ragApi.startEvalRun(label, measureAnswers);
+      const { id } = await ragApi.startEvalRun(label, measureAnswers, golden);
       setLabel('');
       setCandidateId(id);
       setBaselineId(null);
@@ -458,7 +487,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
   const failedRun = runs[0]?.status === 'failed' ? runs[0] : null;
   const candidateResults = candidate ? details[candidate.id] : undefined;
   const baselineByQuestion = new Map((baseline ? details[baseline.id] ?? [] : []).map((r) => [r.question, r]));
-  const regressions = candidateResults?.filter((r) => r.kind === 'relevant' && hit(baselineByQuestion.get(r.question)) && !hit(r)).length ?? 0;
+  const regressions = candidateResults?.filter((r) => searchable(r) && hit(baselineByQuestion.get(r.question)) && !hit(r)).length ?? 0;
   const changes = candidate && baseline ? configChanges(baseline, candidate) : [];
   const metricInfo = METRICS.find((m) => m.id === metric)!;
 
@@ -466,24 +495,47 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
   const before = baseline?.metrics ?? null;
   const answersNow = now?.answers;
   const answersBefore = before?.answers;
-  const relevantResults = candidateResults?.filter((r) => r.kind === 'relevant') ?? [];
+  const relevantResults = candidateResults?.filter(searchable) ?? [];
   const hits = relevantResults.filter((r) => hit(r)).length;
+
+  const goldenRun = Boolean(candidate?.config.golden);
+  const score = goldenRun && candidateResults ? goldenScore(candidateResults) : null;
+  const baselineResults = baseline ? details[baseline.id] : undefined;
+  const scoreBefore = baseline?.config.golden && baselineResults ? goldenScore(baselineResults) : null;
+  const gotWorse = goldenRun ? (candidateResults ?? []).filter((r) => changeOf(r, baselineByQuestion.get(r.question)) === 'piorou').length : 0;
+  const rate = (s: { right: number; total: number }) => (s.total ? s.right / s.total : 0);
+
+  const markReviewed = (question: string, correct: boolean | null) =>
+    setDetails((prev) => ({
+      ...prev,
+      [candidate!.id]: prev[candidate!.id].map((r) =>
+        r.question === question && r.answer?.graded ? { ...r, answer: { ...r.answer, graded: { ...r.answer.graded, human: correct } } } : r
+      ),
+    }));
 
   // Uma frase com o veredito da rodada nova.
   const verdict = !now
     ? null
-    : regressions > 0 || now.access.leaks > 0
+    : regressions > 0 || now.access.leaks > 0 || gotWorse > 0
       ? {
           tone: 'border-rose-200 bg-rose-50 text-rose-900',
           Icon: AlertTriangle,
           text: [
-            regressions > 0 ? `${regressions} pergunta(s) que acertavam passaram a errar` : '',
+            gotWorse > 0 ? `${gotWorse} resposta(s) que estavam certas agora estão erradas` : '',
+            regressions > 0 ? `em ${regressions} pergunta(s) a busca perdeu o trecho certo` : '',
             now.access.leaks > 0 ? `${now.access.leaks} vazamento(s) de acesso` : '',
           ]
             .filter(Boolean)
-            .join(' e ')
+            .join('; ')
+            .replace(/^e/, 'E')
             .concat('. Veja o detalhe por pergunta abaixo.'),
         }
+      : score && score.right < score.total
+        ? {
+            tone: 'border-amber-200 bg-amber-50 text-amber-900',
+            Icon: AlertTriangle,
+            text: `Nenhuma resposta piorou, mas ${score.total - score.right} de ${score.total} não batem com o gabarito.`,
+          }
       : answersNow && answersNow.hallucinated > 0
         ? {
             tone: 'border-amber-200 bg-amber-50 text-amber-900',
@@ -500,15 +552,18 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
 
   return (
     <div className="space-y-4">
-      {/* 8.1 Rodada e resultado */}
+      <GoldenGuide />
+      <GoldenAnswers />
+
+      {/* 8.3 Rodada e resultado */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="font-mono text-2xs font-semibold text-blue-700">8.1</p>
+            <p className="font-mono text-2xs font-semibold text-blue-700">8.3</p>
             <h2 className="text-sm font-semibold text-slate-900">Avaliação contínua</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
-              Montei {cases.length} perguntas fixas que rodam contra a pipeline real. Depois de subir um documento ou mudar um
-              parâmetro, rodo de novo e comparo com a rodada anterior.
+              Montei {golden ? GOLDEN_CASES.length : cases.length} perguntas fixas que rodam contra a pipeline real. Depois de subir
+              um documento ou mudar um parâmetro, rodo de novo e comparo com a rodada anterior.
             </p>
           </div>
           <div className="w-full lg:w-[30rem]">
@@ -524,14 +579,29 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
               <button
                 type="button"
                 onClick={startRun}
-                disabled={!ready || starting || !!running || cases.length === 0 || !quota?.evals.allowed}
+                disabled={!ready || starting || !!running || (!golden && cases.length === 0) || !quota?.evals.allowed}
                 className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-blue-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-blue-800 disabled:opacity-40"
               >
                 {running || starting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
                 Rodar nova rodada
               </button>
             </div>
-            <label className="mt-1.5 flex items-center gap-1.5 text-2xs text-slate-600">
+            <label className="mt-1.5 flex flex-wrap items-center gap-1.5 text-2xs text-slate-600">
+              Gabarito
+              <select
+                value={golden ?? ''}
+                onChange={(e) => setGolden(GOLDEN_VERSIONS.find((v) => v === e.target.value) ?? null)}
+                className="rounded-md border border-slate-300 bg-white px-2 py-1 text-2xs text-slate-900 focus:border-blue-600 focus:outline-none"
+              >
+                {GOLDEN_VERSIONS.map((v) => (
+                  <option key={v} value={v}>
+                    Política de crédito {v}
+                  </option>
+                ))}
+                <option value="">Sem gabarito: só a busca</option>
+              </select>
+            </label>
+            {!golden && <label className="mt-1.5 flex items-center gap-1.5 text-2xs text-slate-600">
               <input
                 type="checkbox"
                 checked={measureAnswers}
@@ -539,7 +609,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
                 className="h-3.5 w-3.5 accent-blue-600"
               />
               Medir também a fidelidade das respostas (≈ 1 min a mais)
-            </label>
+            </label>}
             <div className="mt-1">
               <QuotaNote state={quota?.evals} />
             </div>
@@ -572,6 +642,12 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </p>
         ) : (
           <>
+            {showRecorded && (
+              <p className="mt-4 rounded-lg bg-slate-50 px-3 py-2 text-2xs leading-relaxed text-slate-600">
+                Estas são as três rodadas da simulação, com as respostas que os modelos deram. Quando eu rodar a primeira aqui no site,
+                ela toma o lugar destas.
+              </p>
+            )}
             {/* Quais rodadas comparar */}
             <div className="mt-4 flex flex-wrap items-center gap-2 text-2xs">
               {[
@@ -601,7 +677,16 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             </div>
 
             {/* Números da rodada nova */}
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5">
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+              <Kpi
+                label="Respostas certas"
+                help="batem com o gabarito"
+                value={score ? `${score.right}/${score.total}` : 'não medidas'}
+                before={scoreBefore ? `${scoreBefore.right}/${scoreBefore.total}` : null}
+                delta={score && scoreBefore ? rate(score) - rate(scoreBefore) : null}
+                format={(d) => `${Math.round(d * 100)} p.p.`}
+                bad={Boolean(score && scoreBefore && rate(score) < rate(scoreBefore))}
+              />
               <Kpi
                 label="Acerto da busca"
                 help="trecho certo entre os 3 primeiros"
@@ -638,7 +723,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
               />
               <Kpi
                 label="Regressões"
-                help="acertava e passou a errar"
+                help="a busca achava e deixou de achar"
                 value={baseline ? String(regressions) : '—'}
                 before={null}
                 delta={null}
@@ -657,13 +742,24 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         )}
       </section>
 
-      {/* 8.2 Onde mudou */}
+      {candidate && goldenRun && (
+        <GoldenResults
+          run={candidate}
+          results={candidateResults}
+          previous={baselineByQuestion}
+          owner={Boolean(quota?.owner) && !showRecorded}
+          recorded={showRecorded}
+          onReviewed={markReviewed}
+        />
+      )}
+
+      {/* 8.5 Onde mudou */}
       {candidate && now && (
         <div className="grid grid-cols-1 gap-4 xl:grid-cols-[3fr_2fr]">
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-mono text-2xs font-semibold text-blue-700">8.2</p>
+                <p className="font-mono text-2xs font-semibold text-blue-700">8.5</p>
                 <h2 className="text-sm font-semibold text-slate-900">Por etapa da pipeline</h2>
                 <p className="mt-0.5 text-2xs text-slate-500">{metricInfo.help}.</p>
               </div>
@@ -693,7 +789,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="font-mono text-2xs font-semibold text-blue-700">8.3</p>
+            <p className="font-mono text-2xs font-semibold text-blue-700">8.6</p>
             <h2 className="text-sm font-semibold text-slate-900">Respostas e o que mudou</h2>
             <AnswerSummary baseline={baseline} candidate={candidate} />
             <div className="mt-4 border-t border-slate-100 pt-3 text-2xs">
@@ -714,7 +810,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         </div>
       )}
 
-      {/* 8.4 Por pergunta */}
+      {/* 8.7 Por pergunta */}
       {candidate && (
         <section className="rounded-xl border border-slate-200 bg-white">
           <button
@@ -724,8 +820,8 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
             <span>
-              <span className="font-mono text-2xs font-semibold text-blue-700">8.4 </span>
-              <span className="text-sm font-semibold text-slate-900">Resultado por pergunta</span>
+              <span className="font-mono text-2xs font-semibold text-blue-700">8.7 </span>
+              <span className="text-sm font-semibold text-slate-900">A busca em cada pergunta</span>
               {candidateResults && (
                 <span className="ml-2 text-2xs text-slate-500">
                   {hits}/{relevantResults.length} acertos
@@ -766,14 +862,18 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
                             <p className="text-3xs text-slate-500">Perfil {r.access_profile}</p>
                           </td>
                           <td className="whitespace-nowrap py-1.5 pr-2">
-                            <CaseVerdict result={r} previous={baselineByQuestion.get(r.question)} />
+                            {r.answer?.graded?.outOfScope ? '—' : <CaseVerdict result={r} previous={baselineByQuestion.get(r.question)} />}
                           </td>
                           {candidate.config.measureAnswers && (
                             <td className="whitespace-nowrap py-1.5 pr-2">
                               <AnswerCell answer={r.answer} />
                             </td>
                           )}
-                          {r.kind === 'restricted' ? (
+                          {r.answer?.graded?.outOfScope ? (
+                            <td colSpan={4} className="py-1.5 pr-2 text-slate-500">
+                              O documento não trata disso: não há trecho certo para achar
+                            </td>
+                          ) : r.kind === 'restricted' ? (
                             <td colSpan={4} className="py-1.5 pr-2 text-slate-500">
                               Caso de acesso: o trecho não pode aparecer para este perfil
                             </td>
@@ -795,7 +895,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         </section>
       )}
 
-      {/* 8.5 Conjunto de avaliação */}
+      {/* 8.8 Conjunto de avaliação */}
       <section className="rounded-xl border border-slate-200 bg-white">
         <button
           type="button"
@@ -804,8 +904,8 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
         >
           <span>
-            <span className="font-mono text-2xs font-semibold text-blue-700">8.5 </span>
-            <span className="text-sm font-semibold text-slate-900">Conjunto de avaliação</span>
+            <span className="font-mono text-2xs font-semibold text-blue-700">8.8 </span>
+            <span className="text-sm font-semibold text-slate-900">Casos só de busca</span>
             <span className="ml-2 text-2xs text-slate-500">
               {cases.filter((c) => c.kind === 'relevant').length} tem que achar ·{' '}
               {cases.filter((c) => c.kind === 'restricted').length} não pode ver · cadastre perguntas sobre um documento novo

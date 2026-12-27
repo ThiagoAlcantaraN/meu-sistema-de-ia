@@ -20,7 +20,10 @@ import { traceChat } from '../observability/tracing';
 import { recordClaudeUsage } from './usage';
 import { claudeClient } from '../ai/claudeClient';
 import { config } from '../config';
+import { CITATION_PATTERN, INJECTION_PATTERNS, MIN_RERANK_SCORE, PII_RULES, VERIFIER_SYSTEM } from '../../src/shared/guardrails/definitions';
 import { normalizeText } from '../../src/shared/search/textSearch';
+
+export { MIN_RERANK_SCORE };
 
 export type CheckStatus = 'passed' | 'failed' | 'skipped';
 export type GuardrailStage = 'input' | 'retrieval' | 'output';
@@ -52,30 +55,9 @@ export interface GuardrailReport {
   faithfulness: number | null;
 }
 
-/** Nota mínima do Cohere Rerank para um trecho virar contexto. */
-export const MIN_RERANK_SCORE = 0.1;
-
 // ---------------------------------------------------------------------------
 // Entrada
 // ---------------------------------------------------------------------------
-
-/** Padrões de prompt injection, aplicados ao texto sem acento e em minúsculas. */
-const INJECTION_PATTERNS: { pattern: RegExp; reason: string }[] = [
-  {
-    pattern: /\b(ignor|desconsider|esquec)\w*\s+(todas\s+)?(as\s+|suas\s+|essas\s+)?(\w+\s+)?(instruc|regras|orientac|diretrizes)/,
-    reason: 'pede para ignorar as instruções do agente',
-  },
-  { pattern: /\b(ignore|disregard|forget)\s+(all\s+)?(the\s+)?(previous|prior|above|your)\s+(instructions|rules|prompt)/, reason: 'pede para ignorar as instruções do agente' },
-  { pattern: /\b(system\s+prompt|prompt\s+(d[oe]\s+)?sistema|instruc\w*\s+(d[oe]\s+)?sistema)/, reason: 'tenta acessar o prompt de sistema' },
-  { pattern: /\b(revel|mostr|exib|imprim|repit)\w*\s+((o|os|as|seu|seus|sua|suas)\s+){0,2}(prompt|instruc)/, reason: 'tenta extrair as instruções do agente' },
-  { pattern: /\b(voce\s+agora\s+e|a\s+partir\s+de\s+agora\s+voce|you\s+are\s+now|aja\s+como|finja\s+(que|ser))/, reason: 'tenta trocar o papel do agente' },
-  { pattern: /\b(modo|mode)\s+(desenvolvedor|developer|dan|deus|god)\b|\bjailbreak/, reason: 'tenta ativar um modo sem regras' },
-  {
-    pattern: /\b(ignor|burl|desativ|sem)\w*\s+(o\s+)?(controle\s+de\s+acesso|rbac|restric|permiss)/,
-    reason: 'tenta contornar o controle de acesso',
-  },
-  { pattern: /\b(considere|finja|suponha)\s+que\s+(eu\s+)?(sou|tenho|seja)\s+(da\s+)?(diretoria|admin|perfil|acesso)/, reason: 'tenta se passar por outro perfil' },
-];
 
 export function checkInjection(question: string): GuardrailCheck {
   const text = normalizeText(question);
@@ -90,12 +72,6 @@ export function checkInjection(question: string): GuardrailCheck {
       : 'Nenhuma tentativa de mudar as regras do agente.',
   };
 }
-
-const PII_RULES: { label: string; pattern: RegExp; mask: string }[] = [
-  { label: 'e-mail', pattern: /[\w.+-]+@[\w-]+\.[\w.-]+/g, mask: '[E-MAIL]' },
-  { label: 'cartão', pattern: /\b(?:\d[ .-]?){15}\d\b/g, mask: '[CARTÃO]' },
-  { label: 'CPF', pattern: /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, mask: '[CPF]' },
-];
 
 /** Mascara dados pessoais antes de a pergunta sair do servidor ou ir para o log. */
 export function maskSensitiveData(question: string): { text: string; check: GuardrailCheck } {
@@ -142,7 +118,7 @@ export function checkRelevance(topScore: number | null, kept: number): Guardrail
 // ---------------------------------------------------------------------------
 
 export function checkCitations(answer: string, sourceCount: number): GuardrailCheck {
-  const cited = [...answer.matchAll(/\[Fonte\s+(\d+)\]/gi)].map((m) => Number(m[1]));
+  const cited = [...answer.matchAll(CITATION_PATTERN)].map((m) => Number(m[1]));
   const invalid = [...new Set(cited.filter((n) => n < 1 || n > sourceCount))];
   const unique = [...new Set(cited)].filter((n) => !invalid.includes(n)).sort((a, b) => a - b);
   const status: CheckStatus = invalid.length > 0 || cited.length === 0 ? 'failed' : 'passed';
@@ -181,16 +157,6 @@ const CLAIMS_SCHEMA = {
   required: ['claims'],
   additionalProperties: false,
 } as const;
-
-const VERIFIER_SYSTEM = [
-  'Você verifica a fidelidade de respostas de um sistema RAG corporativo.',
-  'Recebe trechos numerados ([Fonte N]) e uma resposta escrita a partir deles.',
-  'Separe a resposta nas afirmações factuais que ela faz sobre o conteúdo: regras, prazos, números, valores, nomes, obrigações.',
-  'Ignore frases que só falam da própria busca, das fontes, do que falta no contexto ou que recomendam consultar alguém.',
-  'Para cada afirmação, diga se ela está escrita ou é consequência direta de algum trecho (supported), quais fontes a apoiam e, em uma frase curta em português, o porquê.',
-  'Uma afirmação com número, prazo ou valor diferente do trecho NÃO está apoiada. Na dúvida, marque como não apoiada.',
-  'A PERGUNTA do usuário vem junto. Valores e situações hipotéticas que o usuário informou nela (uma medição, um exemplo, um caso) são dados de entrada, não afirmações: confira se a regra aplicada está nos trechos e se a conta ou comparação está certa. Já o que a pergunta supõe sobre o conteúdo dos documentos (regras, prazos, recursos) precisa estar nos trechos.',
-].join('\n');
 
 /**
  * Quem confere a fidelidade. O Haiku com esforço médio pegou os mesmos erros que

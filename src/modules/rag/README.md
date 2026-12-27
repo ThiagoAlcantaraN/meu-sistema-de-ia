@@ -28,6 +28,9 @@
 | `components/pipeline/StoredChunksSection.tsx` | Os chunks como estão em `rag.chunks` (texto, embedding e permissão, em `ChunkTable.tsx`), quantos cada perfil vê e, para o dono, quem vê cada seção. |
 | `components/pipeline/AnswerStage.tsx` | Etapa 7: a resposta com os guardrails de entrada e de saída. |
 | `components/pipeline/EvalsStage.tsx` | Etapa 8: conjunto de avaliação, rodadas, gráfico rodada anterior × nova, regressões e histórico por commit. |
+| `components/pipeline/GoldenGuide.tsx`, `GoldenAnswers.tsx` e `GoldenResults.tsx` | Como o gabarito funciona, o gabarito inteiro e a resposta do agente ao lado dele, com a nota do juiz e o voto Acertou ou Errou. |
+| `components/pipeline/WhatChanged.tsx` | O que a v02 do documento mudou em cada etapa (dados em `data/documentChange.ts`). |
+| `components/pipeline/GuardrailPrompts.tsx` | Os prompts e as regras de código dos guardrails, lidos de `src/shared/guardrails/definitions.ts`, o mesmo arquivo que o servidor usa. |
 | `components/pipeline/ObserveStage.tsx` | Etapa 9: indicadores das perguntas reais, tempo por nó, rastro de uma pergunta (`TraceWaterfall.tsx`) e a lista para revisar, que vira caso dos Evals. |
 | `components/AnswerFeedback.tsx` | "A resposta ajudou?", no chat, na TAI e nas etapas que respondem. |
 | `components/AgentChatView.tsx` | Chat com o agente, citações e alternância Simulador Local / API Claude. |
@@ -38,6 +41,9 @@
 | `data/exampleQuestions.ts` | Todas as perguntas prontas da tela, do chat e da TAI, sobre a política de crédito. Trocou o documento da demonstração, muda só este arquivo. |
 | `data/sampleDocuments.ts` | Documentos de exemplo com marcações de classificação (`<!-- rbac: Perfil -->`). |
 | `data/sampleEvalCases.ts` | Perguntas de avaliação dos exemplos, com o trecho que as responde. |
+| `data/goldenAnswers.ts` | O gabarito da política de crédito: 10 perguntas com a resposta certa na v01 e na v02. |
+| `data/recordedRounds.json` | As três rodadas da simulação, mostradas enquanto não há rodada feita no site. |
+| `engine/goldenReview.ts` | Quem acertou, o que piorou ou melhorou entre rodadas e quanto o juiz concorda com a pessoa. |
 
 O lado do servidor está em [`server/rag/`](../../../server/rag) e o banco em [`db/`](../../../db).
 
@@ -160,6 +166,12 @@ Rodam em toda pergunta real, no chat e na etapa **Guardrails** da pipeline (`ser
 | Saída | Fidelidade: um segundo Claude (Haiku) recebe a pergunta, a resposta e os trechos e confere cada afirmação. A escolha do modelo está medida em `scripts/calibrate-verifier.ts` | O texto sai da tela e entra um aviso |
 
 Os Evals podem medir a fidelidade (opção "Medir também a fidelidade das respostas") e gravam a impressão digital do prompt de resposta, para mostrar quando ele mudou entre duas rodadas.
+
+Com o gabarito, a rodada também mede se a resposta está **certa**. Fidelidade e acerto são coisas diferentes: uma resposta pode estar apoiada num trecho da versão antiga e, ainda assim, estar errada.
+
+- **Juiz:** `server/rag/judge.ts` compara a resposta com o gabarito.
+- **Pessoa:** o dono do site marca Acertou ou Errou, e o voto dele vale mais que o do juiz.
+- **Onde fica:** o gabarito fica no código; a resposta, a nota e o voto, em `rag.eval_results.answer`.
 
 ## Testes e evals
 

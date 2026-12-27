@@ -28,6 +28,7 @@ import { RerankingStage } from './pipeline/RerankingStage';
 import { SetupPanel } from './pipeline/SetupPanel';
 import { StreamingStage } from './pipeline/StreamingStage';
 import { UnderstandingStage } from './pipeline/UnderstandingStage';
+import { WhatChanged } from './pipeline/WhatChanged';
 import { useQueueState } from './pipeline/useQueueState';
 
 type StepId = 'ingest' | 'chunking' | 'understand' | 'search' | 'rerank' | 'streaming' | 'answer' | 'evals' | 'observe';
@@ -338,6 +339,8 @@ export const RagPipelineView: React.FC<RagPipelineViewProps> = ({ userProfile, o
           {busy ?? error ?? notice}
         </div>
       )}
+
+      <WhatChanged stage={stage} documents={documents} owner={quota?.owner ?? false} />
 
       <div role="region" aria-label={`Etapa: ${ORDER[index].name}`}>
         {stage === 'ingest' ? (

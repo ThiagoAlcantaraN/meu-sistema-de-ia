@@ -11,6 +11,10 @@
  * - Vazamentos: casos "restricted" em que a evidência chegou a um perfil que
  *   não pode vê-la (o esperado é zero).
  *
+ * Com o gabarito (goldenAnswers.ts), a rodada também mede se a resposta está
+ * certa: um juiz compara com a resposta escrita por uma pessoa, e o dono do site
+ * confere o juiz marcando acertou ou errou.
+ *
  * Cada rodada guarda a configuração da pipeline e o commit do código, para
  * comparar uma "release" com a anterior.
  */
@@ -20,13 +24,15 @@ import path from 'path';
 import { metered } from './usage';
 import { RBAC_PERMISSIONS } from '../../src/shared/rbac/accessControl';
 import { SAMPLE_EVAL_CASES } from '../../src/modules/rag/data/sampleEvalCases';
+import { GOLDEN_CASES, GOLDEN_PROFILE, type GoldenVersion } from '../../src/modules/rag/data/goldenAnswers';
 import type { AccessProfile } from '../../src/shared/types/domain';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
 import { embedTexts } from '../ai/cohere';
-import { buildSystemInstruction } from '../ai/ragPrompt';
+import { buildSystemInstruction } from '../../src/shared/guardrails/definitions';
 import { config } from '../config';
 import { pool } from '../db/pool';
 import { MIN_RERANK_SCORE, VERIFIER_MODEL, checkCitations, verifyFaithfulness } from './guardrails';
+import { JUDGE_MODEL, judgeAnswer, type Judgement } from './judge';
 import { CANDIDATES_PER_SEARCH, RERANK_CANDIDATES, RRF_K, rerankHits, runHybridQuery, since, type SearchHit } from './search';
 import { normalizeText, queryTerms, toOrTsQuery } from '../../src/shared/search/textSearch';
 
@@ -60,6 +66,20 @@ export interface CaseAnswer {
   answerMs: number;
   verificationMs: number;
   error?: string;
+  /** Só nas rodadas com gabarito. */
+  graded?: GradedAnswer;
+}
+
+/** A resposta do agente ao lado do gabarito, com a nota do juiz e a da pessoa. */
+export interface GradedAnswer {
+  /** O que o agente escreveu (vazio quando nenhum trecho passou da nota mínima). */
+  text: string;
+  golden: string;
+  judge: Judgement;
+  /** O voto do dono do site: null enquanto ele não olhou. */
+  human: boolean | null;
+  /** O documento não trata do assunto: não há trecho certo para a busca achar. */
+  outOfScope: boolean;
 }
 
 export interface AnswerMetrics {
@@ -75,15 +95,23 @@ export interface AnswerMetrics {
   noContext: number;
   errors: number;
   avgAnswerMs: number;
+  /** Só nas rodadas com gabarito: respostas que o juiz considerou certas. */
+  correct?: number;
+  graded?: number;
 }
 
 interface EvalCaseRow {
-  id: string;
+  /** null nos casos do gabarito, que ficam no código. */
+  id: string | null;
   question: string;
   access_profile: AccessProfile;
   expected_evidence: string;
   kind: 'relevant' | 'restricted';
+  golden?: { answer: string; evidence: string[] };
 }
+
+/** Quantas perguntas do gabarito rodam ao mesmo tempo. */
+const GOLDEN_PARALLEL = 3;
 
 /** Uma rodada parada há mais que isso é considerada perdida (ex.: o servidor reiniciou). */
 const STALE_RUN_MINUTES = 15;
@@ -122,14 +150,18 @@ export function stageMetrics(ranks: (number | null)[]): StageMetrics {
   };
 }
 
-/** Posição (1-based) do primeiro item cujo texto contém a evidência. */
-export function firstMatch<T>(items: T[], text: (item: T) => string, evidence: string): number | null {
-  const index = items.findIndex((item) => normalizeText(text(item)).includes(evidence));
+/** Posição (1-based) do primeiro item cujo texto contém a evidência (todas as partes dela, se houver mais de uma). */
+export function firstMatch<T>(items: T[], text: (item: T) => string, evidence: string | string[]): number | null {
+  const parts = [evidence].flat();
+  const index = items.findIndex((item) => {
+    const content = normalizeText(text(item));
+    return parts.every((part) => content.includes(part));
+  });
   return index === -1 ? null : index + 1;
 }
 
 
-async function snapshotConfig(measureAnswers: boolean) {
+async function snapshotConfig(measureAnswers: boolean, golden: GoldenVersion | null) {
   const { rows } = await pool!.query(
     `SELECT d.file_name, d.chunk_size, d.chunk_overlap, d.embedding_model, count(c.id)::int AS chunks
        FROM rag.documents d LEFT JOIN rag.chunks c ON c.document_id = d.id
@@ -145,7 +177,9 @@ async function snapshotConfig(measureAnswers: boolean) {
     candidatesPerSearch: CANDIDATES_PER_SEARCH,
     rerankCandidates: RERANK_CANDIDATES,
     documents: rows,
-    evalCases: Number(cases.rows[0].n),
+    evalCases: golden ? GOLDEN_CASES.length : Number(cases.rows[0].n),
+    golden,
+    judgeModel: golden ? JUDGE_MODEL : null,
     measureAnswers,
     answerModel: measureAnswers ? config.claudeModel : null,
     verifierModel: measureAnswers ? VERIFIER_MODEL : null,
@@ -172,7 +206,7 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
   const answers: CaseAnswer[] = [];
 
   // Uma chamada de embedding para todas as perguntas da rodada.
-  let t = performance.now();
+  const t = performance.now();
   const vectors = await metered({ operation: 'eval', source: 'evals', baseline: false }, () =>
     embedTexts(
       cases.map((c) => c.question),
@@ -181,15 +215,16 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
   );
   const embeddingPerCase = since(t) / Math.max(1, cases.length);
 
-  for (const [i, evalCase] of cases.entries()) {
-    const evidence = normalizeText(evalCase.expected_evidence);
+  let progress = 0;
+  const measureCase = async (evalCase: EvalCaseRow, i: number) => {
+    const evidence = evalCase.golden ? evalCase.golden.evidence.map(normalizeText) : normalizeText(evalCase.expected_evidence);
     const allowedProfiles = RBAC_PERMISSIONS[evalCase.access_profile] ?? ['Público Interno'];
     const ranks: Record<EvalStage, number | null> = { lexical: null, semantic: null, hybrid: null, reranked: null };
     let leaked = false;
     let rerankMs = 0;
     let answer: CaseAnswer | null = null;
 
-    t = performance.now();
+    let t = performance.now();
     const hits: SearchHit[] = await runHybridQuery({
       queryVector: vectors[i],
       tsquery: toOrTsQuery(queryTerms(evalCase.question)),
@@ -198,12 +233,12 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
     });
     const sqlMs = since(t);
 
-    if (!documentTexts.some((text) => text.includes(evidence))) {
+    if (typeof evidence === 'string' && !documentTexts.some((text) => text.includes(evidence))) {
       // O documento com a evidência não está no banco: o caso não mede nada.
       skipped += 1;
     } else if (evalCase.kind === 'restricted') {
       restrictedCases += 1;
-      leaked = hits.some((h) => normalizeText(h.content).includes(evidence));
+      leaked = firstMatch(hits, (h) => h.content, evidence) !== null;
       if (leaked) leaks += 1;
     } else {
       // Cada caso medido vira uma operação de custo (rerank e, se medir, resposta e verificação).
@@ -231,7 +266,9 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
           answers.push(answer);
         }
       });
-      for (const stage of EVAL_STAGES) ranksByStage[stage].push(ranks[stage]);
+      // Sem evidência no gabarito, o documento não trata do assunto: só a resposta conta.
+      if (evidence.length > 0) for (const stage of EVAL_STAGES) ranksByStage[stage].push(ranks[stage]);
+      else for (const stage of EVAL_STAGES) ranks[stage] = null;
       latencies.rerank.push(rerankMs);
     }
     latencies.embedding.push(embeddingPerCase);
@@ -252,7 +289,12 @@ async function executeRun(runId: string, cases: EvalCaseRow[], measureAnswers: b
         answer ? JSON.stringify(answer) : null,
       ]
     );
-    await db.query('UPDATE rag.eval_runs SET progress = $2 WHERE id = $1', [runId, i + 1]);
+    progress += 1;
+    await db.query('UPDATE rag.eval_runs SET progress = greatest(progress, $2) WHERE id = $1', [runId, progress]);
+  };
+  const parallel = cases[0]?.golden ? GOLDEN_PARALLEL : 1;
+  for (let i = 0; i < cases.length; i += parallel) {
+    await Promise.all(cases.slice(i, i + parallel).map((c, j) => measureCase(c, i + j)));
   }
 
   const metrics: RunMetrics = {
@@ -285,7 +327,14 @@ async function measureAnswer(
   titleById: Map<string, string>
 ): Promise<CaseAnswer> {
   const empty = { claims: 0, supported: 0, faithfulness: null, citationsOk: false, answerMs: 0, verificationMs: 0 };
-  if (context.length === 0) return { verdict: 'no-context', ...empty };
+  const { golden } = evalCase;
+  const grade = async (text: string): Promise<Pick<CaseAnswer, 'graded'>> => {
+    if (!golden) return {};
+    const answer = text || 'Não encontrei essa informação nos documentos.';
+    const judge = await judgeAnswer({ question: evalCase.question, golden: golden.answer, answer });
+    return { graded: { text, golden: golden.answer, judge, human: null, outOfScope: golden.evidence.length === 0 } };
+  };
+  if (context.length === 0) return { verdict: 'no-context', ...empty, ...(await grade('')) };
   try {
     let t = performance.now();
     const { answer } = await generateGroundedAnswer({
@@ -306,14 +355,17 @@ async function measureAnswer(
     const answerMs = since(t);
     const citations = checkCitations(answer, context.length);
     t = performance.now();
-    const verification = await verifyFaithfulness({
-      question: evalCase.question,
-      answer,
-      sources: context.map((h) => ({ content: h.content, sectionHeading: h.sectionHeading, documentTitle: titleById.get(h.documentId) ?? '' })),
-    });
+    const [verification, graded] = await Promise.all([
+      verifyFaithfulness({
+        question: evalCase.question,
+        answer,
+        sources: context.map((h) => ({ content: h.content, sectionHeading: h.sectionHeading, documentTitle: titleById.get(h.documentId) ?? '' })),
+      }),
+      grade(answer),
+    ]);
     const verificationMs = since(t);
     if (verification.check.status === 'skipped') {
-      return { verdict: 'error', ...empty, answerMs, verificationMs, error: verification.check.detail };
+      return { verdict: 'error', ...empty, answerMs, verificationMs, error: verification.check.detail, ...graded };
     }
     const supported = verification.claims.filter((c) => c.supported).length;
     const blocked = citations.status === 'failed' || verification.check.status === 'failed';
@@ -325,6 +377,7 @@ async function measureAnswer(
       citationsOk: citations.status === 'passed',
       answerMs,
       verificationMs,
+      ...graded,
     };
   } catch (error) {
     return { verdict: 'error', ...empty, error: error instanceof AnswerError || error instanceof Error ? error.message : 'erro' };
@@ -333,6 +386,7 @@ async function measureAnswer(
 
 export function answerMetrics(answers: CaseAnswer[]): AnswerMetrics {
   const verified = answers.filter((a) => a.faithfulness !== null);
+  const graded = answers.filter((a) => a.graded && a.graded.judge.correct !== null);
   return {
     evaluated: verified.length,
     faithfulness: verified.length ? mean(verified.map((a) => a.faithfulness!)) : 0,
@@ -341,6 +395,7 @@ export function answerMetrics(answers: CaseAnswer[]): AnswerMetrics {
     noContext: answers.filter((a) => a.verdict === 'no-context').length,
     errors: answers.filter((a) => a.verdict === 'error').length,
     avgAnswerMs: Math.round(mean(verified.map((a) => a.answerMs))),
+    ...(graded.length ? { correct: graded.filter((a) => a.graded!.judge.correct).length, graded: graded.length } : {}),
   };
 }
 
@@ -353,20 +408,41 @@ async function failStaleRuns() {
   );
 }
 
+const goldenRows = (version: GoldenVersion): EvalCaseRow[] =>
+  GOLDEN_CASES.map((c) => ({
+    id: null,
+    question: c.question,
+    access_profile: GOLDEN_PROFILE,
+    expected_evidence: '',
+    kind: 'relevant',
+    golden: c.golden[version],
+  }));
+
+/** O voto de quem conferiu a resposta. Devolve false se a rodada não tem essa pergunta com gabarito. */
+export async function reviewAnswer(runId: string, question: string, correct: boolean | null): Promise<boolean> {
+  const { rowCount } = await pool!.query(
+    `UPDATE rag.eval_results SET answer = jsonb_set(answer, '{graded,human}', $3::jsonb)
+      WHERE run_id = $1 AND question = $2 AND answer ? 'graded'`,
+    [runId, question, JSON.stringify(correct)]
+  );
+  return Boolean(rowCount);
+}
+
 /** Inicia uma rodada em segundo plano e devolve o id. A tela acompanha pelo progresso. */
 export async function startEvalRun(
   label: string | null,
-  measureAnswers = false
+  measureAnswers = false,
+  golden: GoldenVersion | null = null
 ): Promise<{ id: string } | { error: string }> {
   const db = pool!;
   await failStaleRuns();
   const running = await db.query("SELECT 1 FROM rag.eval_runs WHERE status = 'running'");
   if (running.rows.length) return { error: 'Já existe uma rodada em andamento.' };
 
-  const cases = await db.query<EvalCaseRow>(
+  const cases = golden ? goldenRows(golden) : (await db.query<EvalCaseRow>(
     'SELECT id, question, access_profile, expected_evidence, kind FROM rag.eval_cases ORDER BY kind, created_at'
-  );
-  if (cases.rows.length === 0) return { error: 'Não há casos de avaliação. Indexe os exemplos ou cadastre um caso.' };
+  )).rows;
+  if (cases.length === 0) return { error: 'Não há casos de avaliação. Indexe os exemplos ou cadastre um caso.' };
 
   const count = await db.query<{ n: string }>('SELECT count(*) AS n FROM rag.eval_runs');
   const { rows } = await db.query<{ id: string }>(
@@ -374,14 +450,14 @@ export async function startEvalRun(
      VALUES ($1, 'running', $2, $3, $4) RETURNING id`,
     [
       label?.trim().slice(0, 80) || `Rodada #${Number(count.rows[0].n) + 1}`,
-      cases.rows.length,
+      cases.length,
       buildCommit(),
-      JSON.stringify(await snapshotConfig(measureAnswers)),
+      JSON.stringify(await snapshotConfig(measureAnswers, golden)),
     ]
   );
   const runId = rows[0].id;
 
-  executeRun(runId, cases.rows, measureAnswers).catch(async (error: Error) => {
+  executeRun(runId, cases, measureAnswers).catch(async (error: Error) => {
     console.error('Erro na rodada de evals:', error.message);
     await db
       .query(`UPDATE rag.eval_runs SET status = 'failed', error = $2, finished_at = now() WHERE id = $1`, [runId, error.message])

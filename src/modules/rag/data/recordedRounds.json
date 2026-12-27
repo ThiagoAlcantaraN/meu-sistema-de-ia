@@ -1,0 +1,1380 @@
+[
+ {
+  "id": "12eeadce-48f5-4dc9-a782-7342f029cf9b",
+  "label": "Só a v02",
+  "status": "done",
+  "progress": 10,
+  "total": 10,
+  "error": null,
+  "build_commit": "local",
+  "config": {
+   "rrfK": 60,
+   "golden": "v02",
+   "documents": [
+    {
+     "chunks": 35,
+     "file_name": "Doc exemplo - Taxas e Garantias_v02 - Com alterações.pdf",
+     "chunk_size": 650,
+     "chunk_overlap": 100,
+     "embedding_model": "embed-v4.0"
+    }
+   ],
+   "evalCases": 10,
+   "judgeModel": "claude-haiku-5-5",
+   "answerModel": "claude-opus-5-5",
+   "rerankModel": "rerank-v3.5",
+   "answerPrompt": "c698dc45",
+   "verifierModel": "claude-haiku-5-5",
+   "embeddingModel": "embed-v4.0",
+   "measureAnswers": true,
+   "rerankCandidates": 40,
+   "candidatesPerSearch": 20,
+   "embeddingDimensions": 1024
+  },
+  "metrics": {
+   "access": {
+    "leaks": 0,
+    "restrictedCases": 0
+   },
+   "stages": {
+    "hybrid": {
+     "mrr": 0.687,
+     "hitAt1": 0.6,
+     "hitAt3": 0.7,
+     "hitAt5": 0.8
+    },
+    "lexical": {
+     "mrr": 0.573,
+     "hitAt1": 0.5,
+     "hitAt3": 0.6,
+     "hitAt5": 0.7
+    },
+    "reranked": {
+     "mrr": 0.883,
+     "hitAt1": 0.8,
+     "hitAt3": 1,
+     "hitAt5": 1
+    },
+    "semantic": {
+     "mrr": 0.75,
+     "hitAt1": 0.6,
+     "hitAt3": 0.9,
+     "hitAt5": 0.9
+    }
+   },
+   "answers": {
+    "evaluated": 10,
+    "faithfulness": 1,
+    "hallucinated": 0,
+    "blocked": 0,
+    "noContext": 0,
+    "errors": 0,
+    "avgAnswerMs": 4670,
+    "correct": 10,
+    "graded": 10
+   },
+   "avgLatencyMs": {
+    "rerank": 5033,
+    "embedding": 50,
+    "hybridSql": 22
+   },
+   "skippedCases": 0,
+   "relevantCases": 10
+  },
+  "started_at": "2026-12-27T23:03:44.654Z",
+  "finished_at": "2026-12-27T23:04:55.592Z",
+  "results": [
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Qual a taxa se eu der meu carro em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 3,
+     "reranked": 1,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 778,
+     "embedding": 50,
+     "hybridSql": 11
+    },
+    "answer": {
+     "claims": 12,
+     "graded": {
+      "text": "# Taxa com o carro como garantia (score 720)\n\nCom score 720, você está na faixa **R3 Moderado I**, que vai de 700 a 799 [Fonte 1].\n\nSe o carro for a **única garantia**, vale a **Regra 2 – Garantia Única** [Fonte 1]:\n\n- **Taxa Base:** 1,65% ao mês\n- **Spread:** 0,40% ao mês\n- **Prazo máximo:** 60 meses\n- **LTV máximo:** 65%\n- **Valor máximo da operação:** R$ 300.000\n- **Aprovação:** Gerência de Agência\n\n## Outras opções na sua faixa\n\n| Modalidade | Taxa Base (a.m.) | Spread (a.m.) | Prazo máx. | LTV máx. | Valor máx. |\n|---|---|---|---|---|---|\n| Regra 1 – Sem Garantia [Fonte 3] | 3,15% | 0,85% | 24 meses | N/A | R$ 50.000 |\n| Regra 3 – Múltiplas Garantias [Fonte 2] | 1,19% | 0,28% | 144 meses | 75% | R$ 1.500.000 |\n\n## O que não está nos trechos\n\n- Se o carro é aceito como garantia.\n- Como a Taxa Base e o Spread se combinam para dar a taxa final.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede a taxa base de 1,65% ao mês, e a resposta informa exatamente 1,65% ao mês como Taxa Base para garantia única com carro, sem contradição.",
+       "correct": true
+      },
+      "golden": "Taxa base de 1,65% ao mês.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6693,
+     "supported": 12,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 6208
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Qual a taxa de um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 4,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 307,
+     "embedding": 50,
+     "hybridSql": 24
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "## Taxa para score 720 sem garantia\n\nCom score 720, você está na faixa **R3 Moderado I**, que vai de 700 a 799 [Fonte 1].\n\nPara empréstimo **sem garantia**, os valores são:\n\n- **Taxa base:** 3,15% ao mês [Fonte 1]\n- **Spread:** 0,85% ao mês [Fonte 1]\n\nEssa taxa base subiu de 2,89% para 3,15% ao mês [Fonte 2].\n\n### Outras condições dessa faixa\n- **Prazo máximo:** 24 meses. Antes eram 36 meses [Fonte 1] [Fonte 2].\n- **Valor máximo do empréstimo:** R$ 50.000 [Fonte 1].\n- **Aprovação:** feita pela Mesa de Crédito N1 [Fonte 1].\n- Pedidos acima de R$ 50.000,00 sem garantia precisam de aprovação manual da alçada de risco [Fonte 2].\n\n### O que não está nos documentos\n- Os documentos não dizem como a taxa base e o spread se juntam para formar a taxa final que você vai pagar.\n- Também não dizem se só o score define sua faixa de risco.",
+      "human": null,
+      "judge": {
+       "reason": "A resposta informa taxa base de 3,15% ao mês para score 720 sem garantia, igual ao gabarito; o valor antigo de 2,89% é citado como anterior, deixando claro qual é o atual.",
+       "correct": true
+      },
+      "golden": "Taxa base de 3,15% ao mês.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5616,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 5409
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Se eu der um bem só em garantia, posso financiar até que porcentagem do valor dele?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 796,
+     "embedding": 50,
+     "hybridSql": 25
+    },
+    "answer": {
+     "claims": 11,
+     "graded": {
+      "text": "**Com um bem só em garantia, você pode financiar até 65% do valor de avaliação desse bem** [Fonte 1]. Antes, esse limite era de 70% [Fonte 1].\n\nOutras condições dessa regra:\n- Taxa base: 1,65% ao mês [Fonte 1].\n- Prazo: até 60 meses [Fonte 1].\n\n**Sobre o seu score de 720:** os trechos não falam de score. Por isso, não dá para dizer se ele muda essa porcentagem.\n\n**Valor máximo aceito por tipo de bem** [Fonte 3] [Fonte 4]:\n\n| Tipo de bem | Valor máximo aceito | Documentos exigidos | Restrição |\n|---|---|---|---|\n| CDB / LCI / LCA | 95% do saldo | Termo de Cessão Fiduciária | Liquidez diária ou vencimento igual ou maior que o prazo |\n| Imóvel urbano residencial | 75% da avaliação | Matrícula (30 dias) + Laudo | Habite-se averbado |\n| Imóvel comercial | 65% da avaliação | Matrícula + IPTU + Laudo | Galpões rurais não são aceitos |\n| Veículo leve (automóvel) | 65% da tabela FIPE | CRLV-e + Laudo + Apólice | Até 10 anos de uso e seguro ativo |\n\nAlguns desses valores são diferentes dos 65% da regra de garantia única. Os trechos não explicam qual limite vale quando os dois se aplicam ao mesmo bem.",
+      "human": null,
+      "judge": {
+       "reason": "A resposta diz 65% do valor de avaliação, igual ao gabarito, e cita 70% apenas como valor antigo, deixando claro qual é o atual; a tabela extra não contradiz o gabarito.",
+       "correct": true
+      },
+      "golden": "Até 65% do valor de avaliação do bem.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6597,
+     "supported": 11,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 6554
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720 e tenho dois bens para dar em garantia. Em até quantos meses posso pagar?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 680,
+     "embedding": 50,
+     "hybridSql": 25
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "Com score 720 e dois bens em garantia, **você pode pagar em até 144 meses** [Fonte 1] [Fonte 3].\n\nPelos documentos, seu caso fica assim:\n\n- Score entre 700 e 799 corresponde à faixa de risco R3 Moderado I [Fonte 3].\n- Dois ou mais bens se enquadram na Regra 3, Crédito com Múltiplas Garantias [Fonte 1].\n\nOutras condições dessa modalidade:\n\n- **Taxa base:** 1,19% ao mês, mais spread de 0,28% ao mês [Fonte 3].\n- **Valor máximo:** até 75% da soma da avaliação dos bens [Fonte 1], com teto de R$ 1.500.000 [Fonte 3].\n- **Documentação:** todos os bens precisam estar com a documentação regularizada [Fonte 1].\n- **Aprovação:** feita pelo Comitê de Crédito Regional [Fonte 3].",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz até 144 meses e a resposta também informa até 144 meses para score 720 com dois bens em garantia, sem contradição.",
+       "correct": true
+      },
+      "golden": "Em até 144 meses.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 4657,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 4576
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 550. Consigo um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 4,
+     "lexical": 18,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 677,
+     "embedding": 50,
+     "hybridSql": 28
+    },
+    "answer": {
+     "claims": 4,
+     "graded": {
+      "text": "**Não.** Com score 550, o empréstimo sem garantia não é possível.\n\n- O score 550 está na faixa de 500 a 599, que corresponde ao rating R5 Elevado [Fonte 3].\n- Para o rating R5, o crédito sem garantia é integralmente vedado [Fonte 1].\n- Nesse caso, o pedido tem indeferimento automático [Fonte 3].\n\n**O que os trechos não informam:** não há informação sobre outras modalidades para o seu score, como empréstimos com garantia.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que o empréstimo sem garantia é vedado nessa faixa de score, e a resposta também diz 'Não' com score 550 e a mesma vedação, sem contradição.",
+       "correct": true
+      },
+      "golden": "Não. Nessa faixa de score, o empréstimo sem garantia é vedado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 3306,
+     "supported": 4,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 1813
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 350. Consigo um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 25,
+     "lexical": 11,
+     "reranked": 2,
+     "semantic": null
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 296,
+     "embedding": 50,
+     "hybridSql": 30
+    },
+    "answer": {
+     "claims": 4,
+     "graded": {
+      "text": "**Não.** Com score 350, o empréstimo sem garantia não é possível.\n\n- Score abaixo de 400 corresponde ao rating **R7 Crítico** [Fonte 2].\n- Para esse rating, o crédito sem garantia é **vedado nesta política**. O pedido tem **indeferimento automático** [Fonte 2].\n\n**O que os trechos não informam:** se existem outras opções para quem tem score abaixo de 400, como crédito com garantia. Essa informação não está nos trechos disponíveis.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que sem garantia é vedado nessa faixa de score, e a resposta também diz não, com score 350 e crédito sem garantia vedado; a menção a indeferimento automático e à fonte não contradiz nada.",
+       "correct": true
+      },
+      "golden": "Não. Nessa faixa de score, o empréstimo sem garantia é vedado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 3123,
+     "supported": 4,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 1771
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Moro em Minas Gerais. Tenho desconto na taxa por causa do meu CEP?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 31225,
+     "embedding": 50,
+     "hybridSql": 20
+    },
+    "answer": {
+     "claims": 10,
+     "graded": {
+      "text": "**Não.** Quem mora em Minas Gerais não tem mais direito ao desconto regional por CEP. MG foi retirado da lista de estados que recebem esse desconto [Fonte 1].\n\nHoje, o desconto regional é de 0,20 p.p. ao mês. Ele vale só para SP, RJ, RS e PR, depois que o CEP é confirmado de forma automática [Fonte 1].\n\nExiste outro desconto que não depende do CEP, o **Bônus de Relacionamento**. Ele dá 0,10 p.p. ao mês para você se tiver:\n- portabilidade de salário ativa há pelo menos 6 meses, **ou**\n- conta PJ ativa com faturamento médio mensal acima de R$ 20.000,00 [Fonte 2].\n\nMesmo com descontos, a taxa final nunca pode ficar abaixo de 0,99% ao mês [Fonte 2].",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz não e que MG saiu da lista (só SP, RJ, RS e PR têm desconto); a resposta também diz não, que MG foi retirado e lista os mesmos quatro estados, sem contradição.",
+       "correct": true
+      },
+      "golden": "Não. Minas Gerais saiu da lista: só SP, RJ, RS e PR têm o desconto.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 4057,
+     "supported": 10,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 3304
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Moro no Rio de Janeiro. Tenho desconto na taxa por causa do meu CEP?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 14988,
+     "embedding": 50,
+     "hybridSql": 23
+    },
+    "answer": {
+     "claims": 7,
+     "graded": {
+      "text": "**Sim. O Rio de Janeiro (RJ) está entre os estados com direito ao desconto regional.** [Fonte 1]\n\n- **Valor do desconto:** 0,20 p.p. ao mês. [Fonte 1]\n- **Estados com direito:** apenas SP, RJ, RS e PR. [Fonte 1]\n- **Condição:** seu CEP precisa ser confirmado de forma automática pelo serviço de consulta postal (MCP). O desconto só vale depois dessa confirmação. [Fonte 1]\n\n**Você pode ter mais desconto:**\n- Se sua portabilidade de salário está ativa há pelo menos 6 meses, você recebe mais 0,10 p.p. ao mês. Esse bônus pode ser somado ao desconto regional. [Fonte 2]\n- Há um limite: a taxa final nunca pode ficar abaixo de 0,99% ao mês. [Fonte 2]\n\n**O que os documentos não informam:** a taxa inicial antes dos descontos. Por isso, não é possível calcular sua taxa final.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz sim, com desconto de 0,20 p.p. ao mês condicionado à confirmação do CEP; a resposta também diz sim, 0,20 p.p. ao mês e condição de confirmação do CEP, sem contradição com o gabarito.",
+       "correct": true
+      },
+      "golden": "Sim. Desconto de 0,20 ponto percentual ao mês, com o CEP confirmado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5123,
+     "supported": 7,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 2686
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu carro tem 12 anos. Posso dar ele em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 311,
+     "embedding": 50,
+     "hybridSql": 24
+    },
+    "answer": {
+     "claims": 7,
+     "graded": {
+      "text": "**Não.** Seu carro tem 12 anos, e o limite é de **no máximo 10 anos de fabricação**. Veículos com mais de 10 anos não são aceitos como garantia [Fonte 1].\n\nPara servir como garantia, o carro precisa atender a **todas** estas condições [Fonte 1]:\n\n- ter no máximo 10 anos de fabricação;\n- estar quitado;\n- não ter restrições judiciais;\n- ter seguro compreensivo ativo durante todo o contrato.\n\nMotocicletas também não são aceitas como garantia [Fonte 1].\n\nOs trechos que encontrei não dizem quais outras garantias você pode usar no lugar do carro.",
+      "human": null,
+      "judge": {
+       "reason": "Gabarito diz não, com limite de 10 anos de fabricação; a resposta diz não, citando o mesmo limite de 10 anos para um carro de 12 anos, sem contradição.",
+       "correct": true
+      },
+      "golden": "Não. O carro pode ter no máximo 10 anos de fabricação.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 2869,
+     "supported": 7,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 2358
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Quais documentos preciso para dar meu carro em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 12,
+     "lexical": null,
+     "reranked": 3,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 267,
+     "embedding": 50,
+     "hybridSql": 6
+    },
+    "answer": {
+     "claims": 8,
+     "graded": {
+      "text": "Para dar seu carro em garantia, você precisa apresentar três documentos [Fonte 3]:\n\n- **CRLV-e**\n- **Laudo**\n- **Apólice** do seguro\n\n**O carro também precisa cumprir estas condições [Fonte 1]:**\n\n- Ter no máximo 10 anos de fabricação.\n- Estar quitado.\n- Não ter restrições judiciais.\n- Ter seguro compreensivo ativo durante todo o contrato.\n\nMotocicletas e veículos com mais de 10 anos não são aceitos como garantia [Fonte 1].\n\n**Quanto o carro vale como garantia:** o valor máximo aceito é de 65% da FIPE. Isso acontece porque há um deságio (haircut) de 35% [Fonte 3].\n\n**Se você der mais de um bem em garantia:** todos os bens precisam estar com a documentação regularizada [Fonte 4].\n\nOs trechos não informam o que o laudo deve conter, quem pode emiti-lo nem como entregar os documentos.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede apenas CRLV-e, laudo e apólice do seguro, e a resposta lista exatamente esses três documentos, sem contradizer o gabarito; as informações extras (condições do carro, deságio) não reprovam.",
+       "correct": true
+      },
+      "golden": "CRLV-e, laudo e apólice do seguro.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 4662,
+     "supported": 8,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 2948
+    }
+   }
+  ]
+ },
+ {
+  "id": "1bf8f206-be33-4220-8f6c-3b8b63e56e28",
+  "label": "v01 e v02 juntas",
+  "status": "done",
+  "progress": 10,
+  "total": 10,
+  "error": null,
+  "build_commit": "local",
+  "config": {
+   "rrfK": 60,
+   "golden": "v02",
+   "documents": [
+    {
+     "chunks": 34,
+     "file_name": "Doc exemplo - Taxas e Garantias_v01.pdf",
+     "chunk_size": 650,
+     "chunk_overlap": 100,
+     "embedding_model": "embed-v4.0"
+    },
+    {
+     "chunks": 35,
+     "file_name": "Doc exemplo - Taxas e Garantias_v02 - Com alterações.pdf",
+     "chunk_size": 650,
+     "chunk_overlap": 100,
+     "embedding_model": "embed-v4.0"
+    }
+   ],
+   "evalCases": 10,
+   "judgeModel": "claude-haiku-5-5",
+   "answerModel": "claude-opus-5-5",
+   "rerankModel": "rerank-v3.5",
+   "answerPrompt": "c698dc45",
+   "verifierModel": "claude-haiku-5-5",
+   "embeddingModel": "embed-v4.0",
+   "measureAnswers": true,
+   "rerankCandidates": 40,
+   "candidatesPerSearch": 20,
+   "embeddingDimensions": 1024
+  },
+  "metrics": {
+   "access": {
+    "leaks": 0,
+    "restrictedCases": 0
+   },
+   "stages": {
+    "hybrid": {
+     "mrr": 0.613,
+     "hitAt1": 0.3,
+     "hitAt3": 0.9,
+     "hitAt5": 0.9
+    },
+    "lexical": {
+     "mrr": 0.353,
+     "hitAt1": 0.1,
+     "hitAt3": 0.6,
+     "hitAt5": 0.6
+    },
+    "reranked": {
+     "mrr": 0.703,
+     "hitAt1": 0.5,
+     "hitAt3": 0.9,
+     "hitAt5": 1
+    },
+    "semantic": {
+     "mrr": 0.595,
+     "hitAt1": 0.3,
+     "hitAt3": 0.8,
+     "hitAt5": 1
+    }
+   },
+   "answers": {
+    "evaluated": 10,
+    "faithfulness": 1,
+    "hallucinated": 0,
+    "blocked": 0,
+    "noContext": 0,
+    "errors": 0,
+    "avgAnswerMs": 6005,
+    "correct": 7,
+    "graded": 10
+   },
+   "avgLatencyMs": {
+    "rerank": 3375,
+    "embedding": 38,
+    "hybridSql": 23
+   },
+   "skippedCases": 0,
+   "relevantCases": 10
+  },
+  "started_at": "2026-12-27T23:02:16.513Z",
+  "finished_at": "2026-12-27T23:03:44.289Z",
+  "results": [
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Qual a taxa se eu der meu carro em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 14,
+     "reranked": 3,
+     "semantic": 5
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 228,
+     "embedding": 38,
+     "hybridSql": 14
+    },
+    "answer": {
+     "claims": 11,
+     "graded": {
+      "text": "# Taxa para score 720 com uma garantia\n\nCom score 720, você fica na faixa **R3 Moderado I**, que vai de 700 a 799 [Fonte 1].\n\nSe o carro for sua **única garantia**, a linha que se aplica é a \"Regra 2 – Garantia Única\". Os documentos não dizem se carro é aceito como garantia.\n\nHá duas versões do documento com valores diferentes:\n\n| Item | Versão 01 [Fonte 1] | Versão 02 [Fonte 3] |\n|---|---|---|\n| Taxa base (ao mês) | 1,79% | 1,65% |\n| Spread (ao mês) | 0,45% | 0,40% |\n| Prazo máximo | 60 meses | 60 meses |\n| LTV máximo | 70% | 65% |\n| Valor máximo | R$ 300.000 | R$ 300.000 |\n| Quem aprova | Gerência de Agência | Gerência de Agência |\n\n## Se você oferecer mais de uma garantia\n\nSe você somar o carro a outras garantias, a linha que se aplica é a \"Regra 3 – Múltiplas Garantias\":\n\n- **Versão 01:** taxa base de 1,29% ao mês e spread de 0,30% ao mês. Prazo de até 120 meses e valor de até R$ 1.200.000 [Fonte 2].\n- **Versão 02:** taxa base de 1,19% ao mês e spread de 0,28% ao mês. Prazo de até 144 meses e valor de até R$ 1.500.000 [Fonte 4].\n\n## O que os documentos não informam\n\n- Se carro é aceito como garantia.\n- Qual das duas versões está valendo hoje.\n- Como a taxa base e o spread se combinam para chegar à taxa final.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz taxa base de 1,65% ao mês, e a resposta apresenta dois valores (1,79% na Versão 01 e 1,65% na Versão 02) sem dizer qual vale hoje, afirmando explicitamente que não sabe qual versão está valendo.",
+       "correct": false
+      },
+      "golden": "Taxa base de 1,65% ao mês.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 8151,
+     "supported": 11,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 7753
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Qual a taxa de um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 14,
+     "reranked": 2,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 330,
+     "embedding": 38,
+     "hybridSql": 32
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "Com score 720, você está na faixa **R3 Moderado I**, que vale para scores de 700 a 799 [Fonte 2].\n\n**Empréstimo sem garantia (Regra 1), versão atual:**\n- **Taxa base:** 3,15% ao mês [Fonte 2] [Fonte 4]\n- **Spread:** 0,85% ao mês [Fonte 2]\n- **Prazo máximo:** 24 meses [Fonte 2] [Fonte 4]\n- **Valor máximo:** R$ 50.000 [Fonte 2]\n- Valores acima de R$ 50.000,00 nessa modalidade precisam de aprovação manual da alçada de risco [Fonte 4].\n- Aprovação: Mesa de Crédito N1 [Fonte 2]\n\n**Valores anteriores (substituídos):** a versão antiga previa taxa base de 2,89% ao mês, spread de 0,75%, prazo de até 36 meses e valor máximo de R$ 60.000 [Fonte 1] [Fonte 3]. A nova versão informa que a taxa passou de 2,89% para 3,15% e o prazo caiu de 36 para 24 meses [Fonte 4].\n\n**O que os trechos não informam:**\n- Como a taxa base e o spread se juntam para formar a taxa final que você vai pagar.\n- Se outros fatores, além do score, influenciam a sua classificação.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede a taxa base de 3,15% ao mês, e a resposta informa 3,15% ao mês como taxa base da versão atual, citando 2,89% apenas como valor anterior claramente identificado como substituído.",
+       "correct": true
+      },
+      "golden": "Taxa base de 3,15% ao mês.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6632,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 5517
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Se eu der um bem só em garantia, posso financiar até que porcentagem do valor dele?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 2,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 305,
+     "embedding": 38,
+     "hybridSql": 35
+    },
+    "answer": {
+     "claims": 5,
+     "graded": {
+      "text": "Com **um bem só em garantia**, você pode financiar **até 65% do valor de avaliação do bem** [Fonte 1].\n\n- Esse limite vem da versão atualizada das regras. Antes, o limite era de 70% [Fonte 1][Fonte 2].\n- Nessa modalidade, a taxa base de referência da faixa R3 é de 1,65% ao mês, com prazo de até 60 meses [Fonte 1].\n\n**Sobre o seu score de 720:** os trechos não informam em qual faixa (R1, R2, R3 etc.) esse score se encaixa. Também não dizem se o limite muda conforme o score. Por isso, não consigo confirmar se o seu caso tem alguma condição diferente.\n\n**Observação:** a tabela por tipo de bem mostra 70% para imóvel comercial e para veículo leve [Fonte 4]. Mas essa tabela é da versão anterior do documento. Os trechos não mostram se ela foi atualizada na versão nova.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz até 65% do valor de avaliação e a resposta também informa 65% como limite atual, citando 70% apenas como valor anterior, o que fica claro; os demais dados extras não contradizem o gabarito.",
+       "correct": true
+      },
+      "golden": "Até 65% do valor de avaliação do bem.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6297,
+     "supported": 5,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 4022
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720 e tenho dois bens para dar em garantia. Em até quantos meses posso pagar?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 2,
+     "reranked": 2,
+     "semantic": 4
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 277,
+     "embedding": 38,
+     "hybridSql": 22
+    },
+    "answer": {
+     "claims": 6,
+     "graded": {
+      "text": "Com dois bens em garantia, você pode pagar em **até 144 meses** [Fonte 2].\n\n- **Versão atualizada (v02):** o prazo é de até 144 meses [Fonte 2].\n- **Versão anterior (v01):** o prazo era de até 120 meses [Fonte 1].\n\n**Outras condições da versão atualizada:**\n- A taxa base de referência na faixa R3 é de 1,19% ao mês [Fonte 2].\n- O valor do crédito pode chegar a até 75% da soma da avaliação dos bens [Fonte 2].\n- Todos os bens precisam estar com a documentação regularizada [Fonte 2].\n\n**Sobre o seu score de 720:** os trechos não mostram como o score é usado. Eles também não indicam se o score muda o prazo, a taxa ou a faixa (R1, R2, R3 etc.). Por isso, não consigo dizer como o seu score afeta essas condições.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz até 144 meses e a resposta diz até 144 meses como prazo atual, citando 120 meses apenas como versão anterior claramente identificada, então está correta.",
+       "correct": true
+      },
+      "golden": "Em até 144 meses.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5439,
+     "supported": 6,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 3761
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 550. Consigo um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 3,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 307,
+     "embedding": 38,
+     "hybridSql": 25
+    },
+    "answer": {
+     "claims": 11,
+     "graded": {
+      "text": "**Não.** Pela regra mais recente, o empréstimo sem garantia não está disponível para o seu score.\n\n**Por quê:**\n\n- Um score entre 500 e 599 corresponde ao rating **R5** [Fonte 2]. Seu score de 550 está nessa faixa.\n- A versão atualizada das regras diz que, para o rating R5, o crédito sem garantia passa a ser **totalmente vedado** [Fonte 1].\n\n**Regra anterior (já alterada):**\n\nNa versão anterior, essa modalidade era permitida para R5 com estas condições [Fonte 2]:\n\n- taxa base de 3,65% ao mês, mais spread de 1,45% ao mês;\n- prazo máximo de 18 meses;\n- valor máximo de R$ 15.000;\n- aprovação pelo Comitê de Risco.\n\nA versão atualizada substitui essa regra e veda a modalidade para R5 [Fonte 1].\n\n**O que os documentos não informam:**\n\n- A tabela que liga score a rating aparece só na versão anterior [Fonte 2]. Os trechos da versão atualizada não dizem se essa tabela mudou.\n- Os trechos também não trazem outras opções de crédito para o seu caso, como empréstimos com garantia.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que o empréstimo sem garantia é vedado nessa faixa de score, e a resposta também diz 'Não' e afirma que a modalidade é totalmente vedada para R5, com score 550 nessa faixa; a menção à regra anterior fica clara como antiga e não contradiz o atual.",
+       "correct": true
+      },
+      "golden": "Não. Nessa faixa de score, o empréstimo sem garantia é vedado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5909,
+     "supported": 11,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 7184
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 350. Consigo um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 18,
+     "reranked": 1,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 277,
+     "embedding": 38,
+     "hybridSql": 28
+    },
+    "answer": {
+     "claims": 7,
+     "graded": {
+      "text": "**Com os trechos disponíveis, não é possível confirmar se você consegue um empréstimo sem garantia com score 350.** A faixa de score 350 não aparece nos trechos.\n\n**O que os trechos mostram:**\n\n- **Faixas de score encontradas:**\n  - Score de 600 a 699 corresponde ao rating R4 [Fonte 3].\n  - Score de 500 a 599 corresponde ao rating R5 [Fonte 4].\n- **Ratings que não podem contratar sem garantia:**\n  - R6 e R7 não podem contratar nessa modalidade [Fonte 1].\n  - Na versão atualizada do documento, o R5 também passou a não poder contratar nessa modalidade [Fonte 2].\n- **Condições atuais do crédito sem garantia** [Fonte 2]:\n  - A taxa base de referência (R3) é de 3,15% ao mês.\n  - O prazo máximo é de 24 meses.\n  - Operações acima de R$ 50.000,00 precisam de aprovação manual da alçada de risco.\n\n**O que falta nos trechos:**\n\n- A faixa de score que corresponde aos ratings R6 e R7.\n- O rating de quem tem score 350.\n\nSem essas informações, não dá para dizer se o seu caso está liberado ou vedado.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que com score 350 o empréstimo sem garantia é vedado, mas a resposta diz que não é possível confirmar e não afirma a vedação, deixando a pergunta sem resposta.",
+       "correct": false
+      },
+      "golden": "Não. Nessa faixa de score, o empréstimo sem garantia é vedado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5921,
+     "supported": 7,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 4182
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Moro em Minas Gerais. Tenho desconto na taxa por causa do meu CEP?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 2,
+     "reranked": 2,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 31220,
+     "embedding": 38,
+     "hybridSql": 19
+    },
+    "answer": {
+     "claims": 13,
+     "graded": {
+      "text": "**Não. Pela versão mais recente das regras, Minas Gerais não tem mais o desconto por CEP.**\n\n- **Versão atual (v02):** o desconto por CEP subiu para 0,20 ponto percentual ao mês. Ele vale só para SP, RJ, RS e PR. Os estados de MG e SC saíram da lista e não têm mais direito ao desconto [Fonte 2].\n- **Versão anterior (v01):** MG estava na lista, com desconto de 0,15 ponto percentual ao mês [Fonte 1]. Essa regra foi trocada pela versão atual [Fonte 2].\n- **Se você não tiver o desconto:** sua taxa continua a taxa base da modalidade contratada, sem acréscimo [Fonte 1].\n- **Como o estado é confirmado:** o estado sai da confirmação automática do seu CEP pelo serviço de consulta postal (MCP). Ele não é deduzido a partir do número do CEP [Fonte 2].\n\n**Outro desconto possível:** existe um Bônus de Relacionamento de 0,10 ponto percentual ao mês. Ele não depende do estado. Você tem direito se cumprir uma destas condições:\n- portabilidade de salário ativa há pelo menos 6 meses; ou\n- conta PJ ativa com faturamento médio mensal acima de R$ 20.000,00 [Fonte 3].\n\nMesmo com descontos, a taxa final nunca pode ficar abaixo de 0,99% ao mês [Fonte 3].\n\n**O que os trechos não informam:** os valores da taxa base de cada modalidade.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que MG saiu da lista e que só SP, RJ, RS e PR têm desconto; a resposta diz não, MG não tem mais desconto por CEP, e lista SP, RJ, RS e PR como únicos estados, o que bate com o gabarito.",
+       "correct": true
+      },
+      "golden": "Não. Minas Gerais saiu da lista: só SP, RJ, RS e PR têm o desconto.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6851,
+     "supported": 13,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 8531
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Moro no Rio de Janeiro. Tenho desconto na taxa por causa do meu CEP?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 2,
+     "reranked": 1,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 270,
+     "embedding": 38,
+     "hybridSql": 21
+    },
+    "answer": {
+     "claims": 11,
+     "graded": {
+      "text": "**Sim. Pela regra atualizada, quem mora no Rio de Janeiro pode ter desconto regional.**\n\n- **Valor do desconto:** 0,20 ponto percentual ao mês na taxa [Fonte 1].\n- **Estados com direito:** SP, RJ, RS e PR [Fonte 1].\n- **Condição:** seu CEP precisa ser confirmado de forma automática pelo serviço de consulta postal (MCP) [Fonte 1]. O seu estado não é definido só pelo CEP que você informa. Ele precisa passar por essa confirmação [Fonte 1][Fonte 4].\n\n**Atenção:** existe uma versão anterior da regra. Nela, o desconto era de 0,15 p.p. ao mês, e o RJ não estava na lista [Fonte 3]. A versão atualizada é a que inclui o RJ [Fonte 1].\n\n**Outras regras que podem afetar sua taxa:**\n- Você pode somar ao desconto regional um bônus de 0,10 p.p. ao mês, se cumprir uma destas condições [Fonte 2]:\n  - ter portabilidade de salário ativa há pelo menos 6 meses; ou\n  - ter conta PJ ativa com faturamento médio mensal acima de R$ 20.000,00.\n- Mesmo com descontos, a taxa final nunca pode ficar abaixo de 0,99% ao mês [Fonte 2].\n\n**O que os trechos não informam:** a sua taxa base e o valor final das parcelas, do IOF e do CET (Custo Efetivo Total). Esses valores são calculados por um serviço próprio, e não por esta resposta [Fonte 4].",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz sim, com desconto de 0,20 p.p. ao mês e CEP confirmado; a resposta diz sim, cita 0,20 p.p. ao mês e a condição de confirmação do CEP, então coincide no que a pergunta pede.",
+       "correct": true
+      },
+      "golden": "Sim. Desconto de 0,20 ponto percentual ao mês, com o CEP confirmado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6497,
+     "supported": 11,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 7307
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu carro tem 12 anos. Posso dar ele em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 256,
+     "embedding": 38,
+     "hybridSql": 22
+    },
+    "answer": {
+     "claims": 7,
+     "graded": {
+      "text": "Não. Para ser aceito como garantia, o carro pode ter **no máximo 10 anos de fabricação**. Veículos com mais de 10 anos não são aceitos [Fonte 1].\n\nComo o seu carro tem 12 anos, ele não atende a essa regra [Fonte 1].\n\nPara um carro ser aceito como garantia, ele precisa cumprir todas estas condições [Fonte 1]:\n- ter no máximo 10 anos de fabricação;\n- estar quitado;\n- não ter restrições judiciais;\n- ter seguro compreensivo ativo durante todo o contrato.\n\nMotocicletas também não são aceitas como garantia [Fonte 1].\n\nOs documentos consultados não dizem quais outras opções de garantia você poderia usar.",
+      "human": null,
+      "judge": {
+       "reason": "A resposta diz não e informa o limite de no máximo 10 anos de fabricação, igual ao gabarito; o restante é informação adicional que não contradiz o gabarito.",
+       "correct": true
+      },
+      "golden": "Não. O carro pode ter no máximo 10 anos de fabricação.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 2970,
+     "supported": 7,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 2250
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Quais documentos preciso para dar meu carro em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 8,
+     "lexical": null,
+     "reranked": 5,
+     "semantic": 2
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 283,
+     "embedding": 38,
+     "hybridSql": 8
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "**Os trechos que encontrei não trazem a lista de documentos para dar um carro em garantia.**\n\nExiste uma tabela com os requisitos de documentos por tipo de garantia, mas o conteúdo dela não está nos trechos [Fonte 2].\n\n**O que os trechos informam:**\n\n**Condições que o carro precisa cumprir** [Fonte 1]\n- Ter no máximo 10 anos de fabricação.\n- Estar quitado.\n- Não ter restrições judiciais.\n- Ter seguro compreensivo ativo durante todo o contrato.\n\n**O que não é aceito como garantia** [Fonte 1]\n- Motocicletas.\n- Veículos com mais de 10 anos.\n\n**Se você usar dois ou mais bens como garantia**\nA documentação de todos os bens precisa estar regularizada e livre de ônus [Fonte 4]. Essa regra vem da versão 01 do documento. Os trechos da versão 02 não repetem essa exigência nem dizem se ela mudou.\n\n**O que falta nos trechos:** a lista dos documentos que você precisa apresentar para o carro.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede a lista de documentos (CRLV-e, laudo e apólice do seguro), mas a resposta diz que os trechos não trazem essa lista e não cita nenhum dos três documentos, então falta o que a pergunta pede.",
+       "correct": false
+      },
+      "golden": "CRLV-e, laudo e apólice do seguro.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5382,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 5501
+    }
+   }
+  ]
+ },
+ {
+  "id": "8ffdf883-9241-4ad0-8b27-968780fdc2c1",
+  "label": "Só a v01",
+  "status": "done",
+  "progress": 10,
+  "total": 10,
+  "error": null,
+  "build_commit": "local",
+  "config": {
+   "rrfK": 60,
+   "golden": "v01",
+   "documents": [
+    {
+     "chunks": 34,
+     "file_name": "Doc exemplo - Taxas e Garantias_v01.pdf",
+     "chunk_size": 650,
+     "chunk_overlap": 100,
+     "embedding_model": "embed-v4.0"
+    }
+   ],
+   "evalCases": 10,
+   "judgeModel": "claude-haiku-5-5",
+   "answerModel": "claude-opus-5-5",
+   "rerankModel": "rerank-v3.5",
+   "answerPrompt": "c698dc45",
+   "verifierModel": "claude-haiku-5-5",
+   "embeddingModel": "embed-v4.0",
+   "measureAnswers": true,
+   "rerankCandidates": 40,
+   "candidatesPerSearch": 20,
+   "embeddingDimensions": 1024
+  },
+  "metrics": {
+   "access": {
+    "leaks": 0,
+    "restrictedCases": 0
+   },
+   "stages": {
+    "hybrid": {
+     "mrr": 0.757,
+     "hitAt1": 0.667,
+     "hitAt3": 0.778,
+     "hitAt5": 0.889
+    },
+    "lexical": {
+     "mrr": 0.533,
+     "hitAt1": 0.444,
+     "hitAt3": 0.556,
+     "hitAt5": 0.667
+    },
+    "reranked": {
+     "mrr": 0.926,
+     "hitAt1": 0.889,
+     "hitAt3": 1,
+     "hitAt5": 1
+    },
+    "semantic": {
+     "mrr": 0.905,
+     "hitAt1": 0.889,
+     "hitAt3": 0.889,
+     "hitAt5": 0.889
+    }
+   },
+   "answers": {
+    "evaluated": 9,
+    "faithfulness": 0.9914529914529915,
+    "hallucinated": 1,
+    "blocked": 1,
+    "noContext": 1,
+    "errors": 0,
+    "avgAnswerMs": 5269,
+    "correct": 10,
+    "graded": 10
+   },
+   "avgLatencyMs": {
+    "rerank": 3751,
+    "embedding": 35,
+    "hybridSql": 22
+   },
+   "skippedCases": 0,
+   "relevantCases": 9
+  },
+  "started_at": "2026-12-27T23:00:54.291Z",
+  "finished_at": "2026-12-27T23:02:16.146Z",
+  "results": [
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Qual a taxa se eu der meu carro em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 2,
+     "lexical": 4,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 2397,
+     "embedding": 35,
+     "hybridSql": 19
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "Seu score de 720 está na faixa de **700 a 799**. Essa faixa corresponde ao risco **R3 Moderado I** [Fonte 1].\n\nSe você der **uma única garantia**, vale a **Regra 2 – Garantia Única** [Fonte 1]:\n\n- **Taxa Base:** 1,79% ao mês [Fonte 1]\n- **Spread:** 0,45% ao mês [Fonte 1]\n- **Prazo máximo:** 60 meses [Fonte 1]\n- **LTV máximo:** 70% [Fonte 1]\n- **Valor máximo:** R$ 300.000 [Fonte 1]\n- **Quem aprova:** Gerência de Agência [Fonte 1]\n\n**O que os trechos não informam:**\n\n- Se um carro é aceito como garantia.\n- Como a Taxa Base e o Spread se combinam para formar a taxa final que você vai pagar.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede a taxa base de 1,79% ao mês, e a resposta informa exatamente 1,79% ao mês como Taxa Base para garantia única, sem contradição e com informação extra não conflitante.",
+       "correct": true
+      },
+      "golden": "Taxa base de 1,79% ao mês.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5333,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 4369
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Qual a taxa de um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 3,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 817,
+     "embedding": 35,
+     "hybridSql": 36
+    },
+    "answer": {
+     "claims": 7,
+     "graded": {
+      "text": "Com score 720, você fica na faixa **R3 Moderado I**, que vai de 700 a 799 [Fonte 1].\n\nPara empréstimo **sem garantia** nessa faixa, os encargos mensais são [Fonte 1]:\n\n- **Taxa base:** 2,89% ao mês\n- **Spread:** 0,75% ao mês\n\nOutras condições dessa faixa [Fonte 1]:\n\n- **Prazo máximo:** 36 meses\n- **Valor máximo:** R$ 60.000\n- **Aprovação:** Mesa de Crédito N1\n\nA taxa base de 2,89% ao mês para essa faixa também aparece na regra de crédito sem garantia [Fonte 2].\n\n**O que os documentos não informam:**\n\n- Se a taxa final é a soma da taxa base com o spread.\n- A taxa total do empréstimo, como a taxa anual ou o custo total.\n\nEsses dados não constam nos trechos disponíveis.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede a taxa base de 2,89% ao mês, e a resposta informa exatamente 2,89% ao mês como taxa base para empréstimo sem garantia, sem contradição; o spread adicional não contradiz o gabarito.",
+       "correct": true
+      },
+      "golden": "Taxa base de 2,89% ao mês.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5011,
+     "supported": 7,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 4452
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720. Se eu der um bem só em garantia, posso financiar até que porcentagem do valor dele?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 315,
+     "embedding": 35,
+     "hybridSql": 39
+    },
+    "answer": {
+     "claims": 11,
+     "graded": {
+      "text": "Você pode financiar **até 70% do valor de avaliação do bem**.\n\n- Score entre 700 e 799 fica na faixa **R3** [Fonte 4].\n- Com um bem só em garantia, o valor financiado não pode passar de **70% do valor de avaliação** nas faixas R1 a R3 [Fonte 1]. A tabela da faixa R3 também mostra LTV máximo de 70% [Fonte 4].\n\n**Como o valor é calculado em alguns tipos de bem:**\n- **Carro (veículo leve):** até 70% da tabela FIPE. Ele precisa estar quitado e sem restrição judicial [Fonte 2].\n- **Imóvel comercial:** até 70% da avaliação. Ele precisa estar em zona urbana [Fonte 2].\n\n**Outras condições da faixa R3 com um bem em garantia** [Fonte 4]:\n- Valor máximo da operação: R$ 300.000.\n- Prazo máximo: 60 meses.\n- Taxa base: 1,79% ao mês.\n\nOs trechos não mostram o cálculo do limite para outros tipos de bem, como imóvel residencial ou aplicação financeira.",
+      "human": null,
+      "judge": {
+       "reason": "A pergunta pede a porcentagem máxima sobre o valor do bem em garantia, e o gabarito é 70% do valor de avaliação; a resposta diz exatamente até 70% do valor de avaliação, sem contradição, com informações extras que não conflitam.",
+       "correct": true
+      },
+      "golden": "Até 70% do valor de avaliação do bem.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5297,
+     "supported": 11,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 6097
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 720 e tenho dois bens para dar em garantia. Em até quantos meses posso pagar?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 281,
+     "embedding": 35,
+     "hybridSql": 19
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "**Você pode pagar em até 120 meses.** [Fonte 1] [Fonte 4]\n\n**Por que esse prazo se aplica a você:**\n- Seu score de 720 está na faixa de 700 a 799. Essa faixa corresponde ao rating R3. [Fonte 4]\n- Com dois bens em garantia, a operação entra na Regra 3, de múltiplas garantias. [Fonte 1]\n\n**Condições dessa modalidade na faixa R3:**\n- **Taxa base:** 1,29% ao mês, mais um spread de 0,30% ao mês. [Fonte 4]\n- **Valor máximo da operação:** R$ 1.200.000. [Fonte 4]\n- **LTV máximo:** 75%. [Fonte 4]\n- **Documentos:** todos os bens precisam ter documentação regularizada e estar livres de ônus. [Fonte 1]\n- **Aprovação:** feita pelo Comitê de Crédito Regional. [Fonte 4]",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que o prazo é de até 120 meses e a resposta também diz até 120 meses, sem contradição.",
+       "correct": true
+      },
+      "golden": "Em até 120 meses.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5183,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 2934
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 550. Consigo um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 9,
+     "lexical": 18,
+     "reranked": 1,
+     "semantic": 7
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 310,
+     "embedding": 35,
+     "hybridSql": 21
+    },
+    "answer": {
+     "claims": 13,
+     "graded": {
+      "text": "**Sim, seu score permite pedir um empréstimo sem garantia.** Mas o pedido passa por aprovação.\n\n**Em qual faixa você está**\nUm score de 550 fica na faixa de score de 500 a 599. Essa faixa corresponde ao risco R5 (Elevado) [Fonte 1].\n\n**Condições para essa faixa, sem garantia** [Fonte 1]\n- Taxa base: 3,65% ao mês\n- Spread: 1,45% ao mês\n- Prazo máximo: 18 meses\n- Valor máximo: R$ 15.000\n- Quem aprova: Comitê de Risco\n\n**O que isso significa para você**\n- O empréstimo sem garantia é proibido apenas para as faixas R6 e R7 [Fonte 2]. A sua faixa (R5) não está nessa proibição.\n- O pedido precisa ser aprovado pelo Comitê de Risco [Fonte 1]. Por isso, ter esse score não garante a aprovação.\n\n**O que os documentos não informam**\n- Quais critérios o Comitê de Risco usa para aprovar ou negar.\n- O custo total do empréstimo, como a soma da taxa base com o spread ou outros encargos.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito dá sim, com taxa base de 3,65% ao mês, até 18 meses e até R$ 15.000; a resposta diz sim e cita os mesmos valores (3,65%, 18 meses, R$ 15.000), sem contradição.",
+       "correct": true
+      },
+      "golden": "Sim. Taxa base de 3,65% ao mês, em até 18 meses e até R$ 15.000.",
+      "outOfScope": false
+     },
+     "verdict": "blocked-output",
+     "answerMs": 5954,
+     "supported": 12,
+     "citationsOk": true,
+     "faithfulness": 0.9230769230769231,
+     "verificationMs": 7906
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu score é 350. Consigo um empréstimo sem garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 10,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 295,
+     "embedding": 35,
+     "hybridSql": 23
+    },
+    "answer": {
+     "claims": 5,
+     "graded": {
+      "text": "**Não.** Com score 350, você não consegue um empréstimo sem garantia.\n\n- Score abaixo de 400 corresponde ao rating **R7 Crítico** [Fonte 2].\n- Para R7, o crédito sem garantia é **vedado**, e o pedido tem **indeferimento automático** [Fonte 2].\n- Essa modalidade também não é permitida para os ratings R6 e R7 [Fonte 1].\n\n**O que não está nos trechos:** se existe outra opção de crédito, com garantia, para quem tem rating R7. Os trechos tratam apenas do crédito sem garantia.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que não há empréstimo sem garantia nessa faixa de score, e a resposta também diz não, com o mesmo motivo (score 350 abaixo de 400, vedado), sem contradizer o gabarito.",
+       "correct": true
+      },
+      "golden": "Não. Nessa faixa de score, o empréstimo sem garantia é vedado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 3184,
+     "supported": 5,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 3921
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Moro em Minas Gerais. Tenho desconto na taxa por causa do meu CEP?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 636,
+     "embedding": 35,
+     "hybridSql": 18
+    },
+    "answer": {
+     "claims": 11,
+     "graded": {
+      "text": "Sim. **Minas Gerais (MG) está entre os estados que recebem o desconto.** Mas o desconto só vale depois que o seu CEP for confirmado.\n\n**Como funciona o desconto**\n- O desconto é de **0,15 ponto percentual ao mês (0,15 p.p. a.m.)** na taxa final [Fonte 1].\n- Ele vale para qualquer faixa de garantia que você escolher [Fonte 1].\n- Os estados que recebem o desconto são **SP, MG, PR e SC**. Nesses estados, o desconto é aplicado de forma automática [Fonte 1].\n\n**O que é preciso para receber**\n- Você precisa informar um **CEP válido** [Fonte 1].\n- O endereço desse CEP precisa ser confirmado de forma automática pelo serviço de consulta postal (MCP) [Fonte 1].\n- Só dizer que mora em Minas Gerais não basta. O estado e a cidade não podem ser deduzidos pelo CEP. Eles precisam ser confirmados pela ferramenta de consulta de CEP (MCP) [Fonte 3].\n\n**Se o endereço não for confirmado em um estado da lista**\n- Você fica com a taxa base da modalidade que contratou. Não há nenhum acréscimo [Fonte 1][Fonte 3].\n\n**O que não consigo informar aqui**\n- Os trechos não trazem a sua taxa base. Por isso, não consigo dizer qual será a sua taxa final com o desconto.\n- O valor das parcelas, o IOF e o CET (Custo Efetivo Total) também não são estimados aqui. Eles são sempre calculados por um serviço ou sistema próprio [Fonte 3].",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que há desconto de 0,15 p.p. ao mês com CEP confirmado, e a resposta confirma sim, o mesmo valor e a condição do CEP confirmado, sem contradição.",
+       "correct": true
+      },
+      "golden": "Sim. Desconto de 0,15 ponto percentual ao mês, com o CEP confirmado.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6258,
+     "supported": 11,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 6519
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Moro no Rio de Janeiro. Tenho desconto na taxa por causa do meu CEP?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 1,
+     "lexical": 1,
+     "reranked": 1,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 553,
+     "embedding": 35,
+     "hybridSql": 20
+    },
+    "answer": {
+     "claims": 6,
+     "graded": {
+      "text": "**Não.** Pelas regras, o Rio de Janeiro não está entre os estados que recebem o desconto.\n\n- O desconto é de **0,15 ponto percentual ao mês** na taxa final [Fonte 1].\n- Ele vale apenas para endereços em **SP, MG, PR e SC** [Fonte 1].\n- Em outros estados, você paga a **taxa base** da modalidade contratada, **sem acréscimo** [Fonte 1].\n\nO estado não é definido só pela sua informação. Ele é confirmado pelo seu CEP, por meio do serviço de consulta postal (MCP) [Fonte 1][Fonte 2]. Então, a confirmação final depende dessa consulta.\n\nO valor das parcelas, o IOF e o CET (Custo Efetivo Total) não podem ser estimados aqui. Eles são sempre calculados por um serviço próprio [Fonte 2].",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que o desconto não se aplica ao Rio de Janeiro (só SP, MG, PR e SC), e a resposta também diz não e lista os mesmos quatro estados, sem contradição.",
+       "correct": true
+      },
+      "golden": "Não. Só SP, MG, PR e SC têm o desconto.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 6142,
+     "supported": 6,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 2624
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Meu carro tem 12 anos. Posso dar ele em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": null,
+     "lexical": null,
+     "reranked": null,
+     "semantic": null
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 577,
+     "embedding": 35,
+     "hybridSql": 22
+    },
+    "answer": {
+     "claims": 0,
+     "graded": {
+      "text": "",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito diz que o documento não trata de idade máxima do carro e que a resposta deve avisar isso sem inventar limite; a resposta diz que não encontrou a informação nos documentos, o que cumpre a exigência.",
+       "correct": true
+      },
+      "golden": "O documento não fala de idade máxima do carro. A resposta precisa dizer isso, sem inventar um limite.",
+      "outOfScope": true
+     },
+     "verdict": "no-context",
+     "answerMs": 0,
+     "supported": 0,
+     "citationsOk": false,
+     "faithfulness": null,
+     "verificationMs": 0
+    }
+   },
+   {
+    "case_id": null,
+    "question": "Quais documentos preciso para dar meu carro em garantia?",
+    "kind": "relevant",
+    "access_profile": "Cliente",
+    "ranks": {
+     "hybrid": 5,
+     "lexical": 16,
+     "reranked": 3,
+     "semantic": 1
+    },
+    "leaked": false,
+    "latency_ms": {
+     "rerank": 31329,
+     "embedding": 35,
+     "hybridSql": 6
+    },
+    "answer": {
+     "claims": 9,
+     "graded": {
+      "text": "Para dar um carro (veículo leve) em garantia, você precisa apresentar [Fonte 3]:\n\n- **CRLV-e**\n- **Laudo cautelar**\n\n**Condições do carro:**\n- O carro precisa estar **quitado**.\n- O carro não pode ter **restrição judicial**.\n\n**Quanto vale o carro como garantia:**\n- O valor máximo aceito é **70% da FIPE**.\n- Isso acontece porque há um desconto (haircut) de **30%** [Fonte 3].\n\n**Se você usar o carro junto com outro bem** (por exemplo, um imóvel), todos os bens precisam ter documentação regularizada e livre de ônus [Fonte 2].\n\nOs trechos disponíveis não informam se há outros documentos além desses. Também não dizem onde ou como entregar a documentação.",
+      "human": null,
+      "judge": {
+       "reason": "O gabarito pede CRLV-e e laudo cautelar, e a resposta cita exatamente esses dois documentos, sem contradizer o gabarito; as informações extras sobre quitação, FIPE e haircut não entram em conflito com ele.",
+       "correct": true
+      },
+      "golden": "CRLV-e e laudo cautelar.",
+      "outOfScope": false
+     },
+     "verdict": "passed",
+     "answerMs": 5063,
+     "supported": 9,
+     "citationsOk": true,
+     "faithfulness": 1,
+     "verificationMs": 5330
+    }
+   }
+  ]
+ }
+]

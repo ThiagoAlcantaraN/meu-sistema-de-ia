@@ -19,6 +19,7 @@ import { ragApi, type AskResult, type GuardrailCheck, type GuardrailStatus, type
 import { LIVE_START, type LiveAsk } from '../../engine/liveAsk';
 import { AnswerFeedback } from '../AnswerFeedback';
 import { LiveAnswer } from '../LiveAnswer';
+import { GuardrailPrompts } from './GuardrailPrompts';
 import { GuardrailsOnExample } from './GuardrailsOnExample';
 
 interface AnswerStageProps {
@@ -141,10 +142,12 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
     <div className="space-y-5">
       <GuardrailsOnExample ready={ready} />
 
-      {/* 7.2 Perguntar */}
+      <GuardrailPrompts />
+
+      {/* 7.3 Perguntar */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header>
-          <p className="font-mono text-2xs font-semibold text-blue-700">7.2</p>
+          <p className="font-mono text-2xs font-semibold text-blue-700">7.3</p>
           <h2 className="text-sm font-semibold text-slate-900">Faça o teste com outra pergunta</h2>
           <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-slate-500">
             Coloquei guardrails em <strong className="font-medium text-slate-700">toda pergunta real</strong>: verificações
@@ -232,10 +235,10 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             <span className="ml-auto shrink-0 font-mono text-2xs tabular-nums">{result.timingsMs.total} ms</span>
           </div>
 
-          {/* 7.3 Trilha */}
+          {/* 7.4 Trilha */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-2xs font-semibold text-blue-700">7.3</p>
+              <p className="font-mono text-2xs font-semibold text-blue-700">7.4</p>
               <h2 className="text-sm font-semibold text-slate-900">O caminho da pergunta</h2>
               <p className="mt-0.5 text-xs text-slate-500">Cada verificação, na ordem em que rodou no servidor.</p>
             </header>
@@ -311,12 +314,12 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             </ol>
           </section>
 
-          {/* 7.4 Afirmações */}
+          {/* 7.5 Afirmações */}
           {g.claims.length > 0 && (
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <header className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="font-mono text-2xs font-semibold text-blue-700">7.4</p>
+                  <p className="font-mono text-2xs font-semibold text-blue-700">7.5</p>
                   <h2 className="text-sm font-semibold text-slate-900">Afirmações conferidas</h2>
                   <p className="mt-0.5 max-w-3xl text-xs text-slate-500">
                     Uso um segundo Claude para separar a resposta em afirmações e conferir cada uma contra os trechos. Tratei
@@ -364,10 +367,10 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             </section>
           )}
 
-          {/* 7.5 Resposta */}
+          {/* 7.6 Resposta */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-2xs font-semibold text-blue-700">{g.claims.length ? '7.5' : '7.4'}</p>
+              <p className="font-mono text-2xs font-semibold text-blue-700">{g.claims.length ? '7.6' : '7.5'}</p>
               <h2 className="text-sm font-semibold text-slate-900">Resposta</h2>
             </header>
             <div className={`mt-3 grid grid-cols-1 gap-3 ${g.draftAnswer && g.verdict === 'blocked-output' ? 'lg:grid-cols-2' : ''}`}>

@@ -31,6 +31,7 @@
  * GET    /api/rag/evals/runs                 rodadas de avaliação, da mais nova para a mais antiga
  * POST   /api/rag/evals/runs                 inicia uma rodada (em segundo plano)
  * GET    /api/rag/evals/runs/:id             rodada com o resultado de cada caso
+ * POST   /api/rag/evals/runs/:id/review      o dono marca se a resposta acertou (true, false ou null)
  *
  * Análises de documento e rodadas de avaliação contam na cota de server/rag/quota.ts.
  */
@@ -44,7 +45,8 @@ import { config } from '../config';
 import { fromVector, pool } from '../db/pool';
 import { rateLimit } from '../http/rateLimit';
 import { AnswerError, generateGroundedAnswer } from '../ai/answer';
-import { getEvalRun, listEvalRuns, seedSampleEvalCases, startEvalRun } from '../rag/evals';
+import { getEvalRun, listEvalRuns, reviewAnswer, seedSampleEvalCases, startEvalRun } from '../rag/evals';
+import { GOLDEN_VERSIONS } from '../../src/modules/rag/data/goldenAnswers';
 import { documentQueueState, enqueueDocuments, pendingDocuments } from '../rag/documentQueue';
 import { sampleInputs, setSectionAccess, type IngestInput } from '../rag/ingest';
 import { questionQueueState } from '../rag/questionQueue';
@@ -537,14 +539,17 @@ ragRouter.get('/rag/evals/runs', async (_req, res) => {
 ragRouter.post('/rag/evals/runs', evalLimit, async (req, res) => {
   if (!requireReady(res)) return;
   try {
-    if (req.body?.measureAnswers === true && !claudeClient) {
-      return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada: não dá para medir a fidelidade.' });
+    const golden = GOLDEN_VERSIONS.find((v) => v === req.body?.golden) ?? null;
+    const measureAnswers = req.body?.measureAnswers === true || golden !== null;
+    if (measureAnswers && !claudeClient) {
+      return res.status(503).json({ error: 'ANTHROPIC_API_KEY não configurada: não dá para medir as respostas.' });
     }
     const quota = await takeQuota('evals', actorOf(req));
     if (!quota.ok) return res.status(429).json({ error: quota.message });
     const result = await startEvalRun(
       typeof req.body?.label === 'string' ? req.body.label : null,
-      req.body?.measureAnswers === true
+      measureAnswers,
+      golden
     ).catch(async (error) => {
       await quota.release();
       throw error;
@@ -568,6 +573,21 @@ ragRouter.get('/rag/evals/runs/:id', async (req, res) => {
     res.json(run);
   } catch (error) {
     fail(res, error, 'GET /api/rag/evals/runs/:id');
+  }
+});
+
+ragRouter.post('/rag/evals/runs/:id/review', searchLimit, requireOwner, async (req, res) => {
+  if (!pool) return res.status(503).json({ error: 'DATABASE_URL não configurada no servidor.' });
+  const { question, correct } = req.body ?? {};
+  if (!UUID.test(req.params.id)) return res.status(404).json({ error: 'Rodada não encontrada.' });
+  if (typeof question !== 'string' || !(correct === null || typeof correct === 'boolean')) {
+    return res.status(400).json({ error: 'Informe a pergunta e se a resposta acertou.' });
+  }
+  try {
+    if (!(await reviewAnswer(req.params.id, question, correct))) return res.status(404).json({ error: 'Essa rodada não tem gabarito para esta pergunta.' });
+    res.status(204).end();
+  } catch (error) {
+    fail(res, error, 'POST /api/rag/evals/runs/:id/review');
   }
 });
 

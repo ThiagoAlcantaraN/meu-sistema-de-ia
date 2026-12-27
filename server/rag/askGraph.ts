@@ -25,6 +25,7 @@
  * A pergunta também é um trace do OpenTelemetry (server/observability/tracing.ts):
  * os spans ficam na mesma linha, inclusive quando a pergunta falha no meio.
  */
+import { ANALYSIS_SYSTEM } from '../../src/shared/guardrails/definitions';
 import Anthropic from '@anthropic-ai/sdk';
 import { betaJSONSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/beta/json-schema';
 import { Annotation, END, START, StateGraph } from '@langchain/langgraph';
@@ -193,15 +194,6 @@ const ANALYSIS_SCHEMA = {
   required: ['ambiguous', 'standaloneQuestion', 'clarification', 'complexity', 'reason'],
   additionalProperties: false,
 } as const;
-
-const ANALYSIS_SYSTEM = [
-  'Você prepara perguntas para a busca de um sistema RAG corporativo em português.',
-  'Recebe a pergunta atual e, se houver, as últimas mensagens da conversa.',
-  '1. standaloneQuestion: reescreva a pergunta para ser entendida sozinha, trocando pronomes e referências ("isso", "e o prazo?") pelo assunto que a conversa deixa claro. Se ela já for completa, repita-a. Não invente assunto que não está na conversa.',
-  '2. ambiguous: true só quando não dá para saber do que a pessoa fala nem com o histórico (ex.: "e o prazo?" sem conversa antes). Nesse caso, clarification é uma pergunta curta e gentil de volta pedindo o assunto; não sugira exemplos de assuntos, porque você não sabe quais documentos existem. Senão, clarification é "".',
-  '3. complexity: "simples" quando a resposta é um fato direto de um trecho (um prazo, um valor, uma regra). "complexa" quando pede comparar, juntar várias partes, calcular, explicar um porquê ou aplicar regras a um caso.',
-  '4. reason: uma frase curta dizendo por que escolheu a complexidade (e a ambiguidade, se for o caso).',
-].join('\n');
 
 /** Modelo pequeno: desambigua, reescreve e classifica a pergunta. */
 async function analisar(state: State): Promise<Partial<State>> {

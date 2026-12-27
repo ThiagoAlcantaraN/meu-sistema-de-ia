@@ -8,7 +8,8 @@ import { config } from '../config';
 import { traceChat } from '../observability/tracing';
 import { recordClaudeUsage, recordSourcesText } from '../rag/usage';
 import { claudeClient } from './claudeClient';
-import { buildPromptInput, buildSystemInstruction, type AgentChunkPayload, type ChatTurn } from './ragPrompt';
+import { buildSystemInstruction } from '../../src/shared/guardrails/definitions';
+import { buildPromptInput, type AgentChunkPayload, type ChatTurn } from './ragPrompt';
 
 export class AnswerError extends Error {
   constructor(

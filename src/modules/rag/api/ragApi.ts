@@ -4,6 +4,7 @@ import type { QuestionAnalysis } from '../../../shared/types/askStream';
  * Tudo o que a tela mostra vem do banco (Postgres + pgvector) e da Cohere.
  */
 import type { AccessProfile } from '../../../shared/types/domain';
+import type { GoldenVersion } from '../data/goldenAnswers';
 import { applyEvent, LIVE_START, readAskStream, type LiveAsk } from '../engine/liveAsk';
 import type { CacheEntry, DocumentQueueState, QuestionQueueState } from '../../../shared/types/pipelineQueue';
 import { studyToken } from '../../study/studyApi';
@@ -187,6 +188,19 @@ export interface AnswerMetrics {
   noContext: number;
   errors: number;
   avgAnswerMs: number;
+  /** Só nas rodadas com gabarito: respostas que o juiz considerou certas. */
+  correct?: number;
+  graded?: number;
+}
+
+/** A resposta do agente ao lado do gabarito, com a nota do juiz e a da pessoa. */
+export interface GradedAnswer {
+  text: string;
+  golden: string;
+  judge: { correct: boolean | null; reason: string };
+  human: boolean | null;
+  /** O documento não trata do assunto: não há trecho certo para a busca achar. */
+  outOfScope: boolean;
 }
 
 export interface CaseAnswer {
@@ -198,6 +212,7 @@ export interface CaseAnswer {
   answerMs: number;
   verificationMs: number;
   error?: string;
+  graded?: GradedAnswer;
 }
 
 export interface EvalRunConfig {
@@ -212,6 +227,8 @@ export interface EvalRunConfig {
   measureAnswers?: boolean;
   answerModel?: string | null;
   answerPrompt?: string;
+  /** Qual gabarito a rodada usou (null = só os casos de busca). */
+  golden?: GoldenVersion | null;
 }
 
 export interface EvalRun {
@@ -525,6 +542,9 @@ export const ragApi = {
     post<{ id: string }>('/evals/cases', payload),
   removeEvalCase: (id: string) => request<void>(`/evals/cases/${id}`, { method: 'DELETE' }),
   evalRuns: () => request<{ runs: EvalRun[] }>('/evals/runs').then((r) => r.runs),
-  startEvalRun: (label: string, measureAnswers: boolean) => post<{ id: string }>('/evals/runs', { label, measureAnswers }),
+  startEvalRun: (label: string, measureAnswers: boolean, golden: GoldenVersion | null) =>
+    post<{ id: string }>('/evals/runs', { label, measureAnswers, golden }),
+  reviewAnswer: (runId: string, question: string, correct: boolean | null) =>
+    post<void>(`/evals/runs/${runId}/review`, { question, correct }),
   evalRun: (id: string) => request<EvalRun & { results: EvalCaseResult[] }>(`/evals/runs/${id}`),
 };

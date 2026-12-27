@@ -7,7 +7,7 @@
 set -euo pipefail
 
 # O que muda a resposta da pipeline.
-RAG_PATHS='^(server/(rag|ai)/|server/config\.ts|db/migrations/|src/modules/rag/(engine|data)/|src/shared/rbac/|evals/|scripts/eval-gate\.ts)'
+RAG_PATHS='^(server/(rag|ai)/|server/config\.ts|db/migrations/|src/modules/rag/(engine|data)/|src/shared/(rbac|guardrails)/|evals/|scripts/eval-gate\.ts)'
 
 decide() { echo "rag=$1" >>"$GITHUB_OUTPUT"; echo "$2"; exit 0; }
 
