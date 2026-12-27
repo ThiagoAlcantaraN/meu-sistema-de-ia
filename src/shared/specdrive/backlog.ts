@@ -1341,6 +1341,29 @@ export const USER_STORIES: UserStory[] = [
     evidence: [commit('2cff5ab'), file('tests/integration/access.test.ts', 'access.test.ts')],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-56',
+    featureId: 'FT-03.5',
+    title: 'Ver a resposta nascer do trecho escolhido',
+    asA: 'pessoa que acompanha as etapas do RAG',
+    iWant: 'assistir à mesma pergunta do Entendimento virar resposta',
+    soThat: 'eu relacione a resposta final com o trecho que ficou em 1º no reranking',
+    acceptanceCriteria: [
+      'A cena toca sozinha: pergunta do cliente, busca, reranking, texto aos poucos e conferência',
+      'O trecho em 1º lugar aparece ao lado, com os números que já saíram na resposta em destaque',
+      'Usa uma pergunta gravada, sem chamar o modelo de novo, e dá para pausar e ver outra vez',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi a cena no lugar do campo de pergunta e defini a sequência: a pergunta do começo, a espera, o texto aos poucos e a ligação com o 1º do reranking.',
+      ai: 'Montou a cena, passou a gravar a resposta junto com o rastro da pergunta e escreveu os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [commit('29e6f9d'), file('src/modules/rag/components/pipeline/AnswerReplay.tsx', 'AnswerReplay.tsx')],
+    completedAt: '2026-12-27',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
