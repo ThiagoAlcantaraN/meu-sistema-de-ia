@@ -216,13 +216,13 @@ export const IngestStage: React.FC<IngestStageProps> = ({
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <p className="font-mono text-[11px] font-semibold text-blue-700">1.1</p>
+            <p className="font-mono text-2xs font-semibold text-blue-700">1.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Receber o documento</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
               O ponto de partida da pipeline. Envie um arquivo (.pdf, .md, .txt, .csv, .json) ou cole um texto: no servidor, faço
               o parse, divido em chunks, gero os embeddings e gravo tudo no Postgres. Se enviar vários, cada um espera a vez na
               fila. Usei marcações como{' '}
-              <code className="font-mono text-[11px] text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> para definir quem
+              <code className="font-mono text-2xs text-slate-700">&lt;!-- rbac: Engenharia --&gt;</code> para definir quem
               pode ler cada trecho.
             </p>
           </div>
@@ -362,7 +362,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
         {/* Documentos gravados no banco */}
         <div className="mt-4 border-t border-slate-100 pt-4">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <h3 className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+            <h3 className="inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wide text-slate-500">
               <Database className="h-3.5 w-3.5" />
               Documentos no banco (rag.documents)
             </h3>
@@ -371,21 +371,21 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                 type="button"
                 onClick={onIndexSamples}
                 disabled={disabled || !canAnalyze}
-                className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900 disabled:opacity-40"
+                className="inline-flex items-center gap-1 text-2xs font-medium text-blue-700 hover:text-blue-900 disabled:opacity-40"
               >
                 <Sparkles className="h-3.5 w-3.5" />
                 Indexar os documentos de exemplo
               </button>
             )}
           </div>
-          <p className="mb-3 max-w-3xl text-[11px] leading-relaxed text-slate-500">
+          <p className="mb-3 max-w-3xl text-2xs leading-relaxed text-slate-500">
             Marque em <strong className="font-medium text-slate-700">Consultar</strong> os documentos que o chat, a busca em
             todos e os Evals usam. Tratei o envio de um arquivo com nome repetido como uma{' '}
             <strong className="font-medium text-slate-700">nova versão</strong>: ela entra na consulta e a anterior sai, mas
             continua no banco para comparar ou voltar. Clique numa linha para ver o parse e os chunks dela.
           </p>
           {documents.length === 0 ? (
-            <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
+            <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-2xs text-slate-500">
               {ready
                 ? 'Nenhum documento indexado ainda. Envie um arquivo ou indexe os exemplos. Sem documentos, o agente responde que não há o que consultar.'
                 : 'Sem conexão com o banco.'}
@@ -393,8 +393,8 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           ) : (
             <>
               <div className="overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full min-w-[720px] text-left text-xs">
-                  <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                <table className="w-full min-w-[860px] text-left text-xs">
+                  <thead className="bg-slate-50 text-3xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th scope="col" className="w-20 px-3 py-2 font-semibold">Consultar</th>
                       <th scope="col" className="px-3 py-2 font-semibold">Documento</th>
@@ -429,7 +429,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                                 aria-label={`Usar ${d.title} v${d.version} na consulta`}
                                 className="h-3.5 w-3.5 accent-blue-600"
                               />
-                              <span className={`text-[10px] font-medium ${d.active ? 'text-emerald-700' : 'text-slate-400'}`}>
+                              <span className={`text-3xs font-medium ${d.active ? 'text-emerald-700' : 'text-slate-400'}`}>
                                 {d.active ? 'Sim' : 'Não'}
                               </span>
                             </label>
@@ -439,7 +439,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                               <FileText className={`h-4 w-4 shrink-0 ${selected ? 'text-blue-600' : 'text-slate-400'}`} />
                               <span className="min-w-0">
                                 <span className="block truncate font-medium text-slate-900">{d.title}</span>
-                                <span className="block truncate font-mono text-[10px] text-slate-500">
+                                <span className="block truncate font-mono text-3xs text-slate-500">
                                   {d.file_name}
                                   {d.is_sample ? ' · exemplo' : ''}
                                 </span>
@@ -447,9 +447,9 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                             </span>
                           </td>
                           <td className="whitespace-nowrap px-3 py-2">
-                            <span className="font-mono text-[11px] text-slate-800">v{d.version}</span>
+                            <span className="font-mono text-2xs text-slate-800">v{d.version}</span>
                             <span
-                              className={`ml-1.5 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                              className={`ml-1.5 rounded px-1.5 py-0.5 text-3xs font-medium ${
                                 isLatest ? 'bg-slate-100 text-slate-700' : 'bg-amber-50 text-amber-800'
                               }`}
                             >
@@ -460,7 +460,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                           <td className="whitespace-nowrap px-3 py-2 text-right font-mono tabular-nums">
                             {(d.size_bytes / 1024).toFixed(1)} KB
                           </td>
-                          <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px]">
+                          <td className="whitespace-nowrap px-3 py-2 font-mono text-2xs">
                             {new Date(d.created_at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}
                           </td>
                           <td className="px-3 py-2 text-right" onClick={(e) => e.stopPropagation()}>
@@ -490,7 +490,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                 </table>
               </div>
               <p
-                className={`mt-2 text-[11px] ${activeCount === 0 ? 'font-medium text-amber-700' : 'text-slate-500'}`}
+                className={`mt-2 text-2xs ${activeCount === 0 ? 'font-medium text-amber-700' : 'text-slate-500'}`}
                 role={activeCount === 0 ? 'alert' : undefined}
               >
                 {activeCount === 0
@@ -505,7 +505,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
       {/* 1.2 Parse */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header>
-          <p className="font-mono text-[11px] font-semibold text-blue-700">1.2</p>
+          <p className="font-mono text-2xs font-semibold text-blue-700">1.2</p>
           <h2 className="text-sm font-semibold text-slate-900">Parse do documento</h2>
           <p className="mt-0.5 max-w-2xl text-xs leading-relaxed text-slate-500">
             Antes de dividir em chunks, converto o documento bruto num formato limpo e previsível. Gravo as duas saídas no
@@ -549,20 +549,20 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                   </span>
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-slate-700">{option.summary}</p>
-                <p className="mt-3 text-[11px] font-semibold text-slate-800">O que pesou na escolha</p>
+                <p className="mt-3 text-2xs font-semibold text-slate-800">O que pesou na escolha</p>
                 <ul className="mt-1 space-y-1">
                   {option.reasons.map((reason) => (
-                    <li key={reason} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">
+                    <li key={reason} className="flex gap-1.5 text-2xs leading-relaxed text-slate-600">
                       <Check className="mt-0.5 h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
                       {reason}
                     </li>
                   ))}
                 </ul>
-                <p className="mt-3 text-[11px] leading-relaxed text-slate-600">
+                <p className="mt-3 text-2xs leading-relaxed text-slate-600">
                   <span className="font-semibold text-slate-800">Melhor para: </span>
                   {option.bestFor}
                 </p>
-                <p className="mt-1 text-[11px] leading-relaxed text-slate-500">
+                <p className="mt-1 text-2xs leading-relaxed text-slate-500">
                   <span className="font-semibold text-slate-700">Custo: </span>
                   {option.tradeOff}
                 </p>
@@ -578,7 +578,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
               <h3 className="text-xs font-semibold text-slate-900">
                 Resultado do parse em {PARSE_OPTIONS[parseFormat].label}
               </h3>
-              <p className="truncate font-mono text-[10px] text-slate-500">
+              <p className="truncate font-mono text-3xs text-slate-500">
                 {doc ? `${doc.file_name} → ${output.length.toLocaleString('pt-BR')} caracteres · gravado em rag.documents.${parseFormat === 'json' ? 'parsed_json' : 'parsed_markdown'}` : 'Nenhum documento selecionado'}
               </p>
             </div>
@@ -589,7 +589,7 @@ export const IngestStage: React.FC<IngestStageProps> = ({
                     key={mode}
                     type="button"
                     onClick={() => setMarkdownView(mode)}
-                    className={`rounded px-2.5 py-1 text-[11px] font-medium ${
+                    className={`rounded px-2.5 py-1 text-2xs font-medium ${
                       markdownView === mode ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'
                     }`}
                   >
@@ -601,14 +601,14 @@ export const IngestStage: React.FC<IngestStageProps> = ({
           </div>
           <div className="max-h-[520px] overflow-y-auto p-4">
             {!doc ? (
-              <p className="text-center text-[11px] text-slate-500">Selecione ou envie um documento para ver o parse.</p>
+              <p className="text-center text-2xs text-slate-500">Selecione ou envie um documento para ver o parse.</p>
             ) : parseFormat === 'markdown' && markdownView === 'rendered' ? (
               <MarkdownRenderer markdown={preview(displayMarkdown)} />
             ) : (
-              <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-relaxed text-slate-700">{preview(output)}</pre>
+              <pre className="whitespace-pre-wrap break-words font-mono text-2xs leading-relaxed text-slate-700">{preview(output)}</pre>
             )}
             {truncated && (
-              <p className="mt-4 border-t border-slate-200 pt-3 text-center text-[11px] text-slate-500">
+              <p className="mt-4 border-t border-slate-200 pt-3 text-center text-2xs text-slate-500">
                 A tela mostra só o começo. O documento inteiro foi indexado.
               </p>
             )}

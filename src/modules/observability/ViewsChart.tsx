@@ -4,7 +4,7 @@ import type { ObservabilityMetrics } from './observabilityApi';
 
 const WIDTH = 560;
 const HEIGHT = 160;
-const PAD = { top: 12, right: 8, bottom: 22, left: 32 };
+const PAD = { top: 12, right: 8, bottom: 26, left: 38 };
 const PLOT_W = WIDTH - PAD.left - PAD.right;
 const PLOT_H = HEIGHT - PAD.top - PAD.bottom;
 const BASE = PAD.top + PLOT_H;
@@ -34,7 +34,7 @@ export const ViewsChart: React.FC<{ days: ObservabilityMetrics['days'] }> = ({ d
         {[0, top / 2, top].map((value) => (
           <g key={value}>
             <line x1={PAD.left} x2={WIDTH - PAD.right} y1={y(value)} y2={y(value)} stroke={value ? '#e2e8f0' : '#cbd5e1'} />
-            <text x={PAD.left - 6} y={y(value) + 3} textAnchor="end" className="fill-slate-500" fontSize={9}>
+            <text x={PAD.left - 6} y={y(value) + 4} textAnchor="end" className="fill-slate-500" fontSize={12}>
               {value.toLocaleString('pt-BR')}
             </text>
           </g>
@@ -52,7 +52,7 @@ export const ViewsChart: React.FC<{ days: ObservabilityMetrics['days'] }> = ({ d
                 />
               )}
               {(days.length - 1 - i) % labelEvery === 0 && (
-                <text x={center(i)} y={HEIGHT - 6} textAnchor="middle" className="fill-slate-500" fontSize={9}>
+                <text x={center(i)} y={HEIGHT - 6} textAnchor="middle" className="fill-slate-500" fontSize={12}>
                   {shortDate(d.day)}
                 </text>
               )}
@@ -77,7 +77,7 @@ export const ViewsChart: React.FC<{ days: ObservabilityMetrics['days'] }> = ({ d
       </svg>
       {active && hover !== null && (
         <div
-          className="pointer-events-none absolute top-0 whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] text-white shadow"
+          className="pointer-events-none absolute top-0 whitespace-nowrap rounded-md bg-slate-900 px-2.5 py-1.5 text-2xs text-white shadow"
           style={{
             left: `${(center(hover) / WIDTH) * 100}%`,
             // Nas pontas o balão encosta na borda em vez de sair do cartão.

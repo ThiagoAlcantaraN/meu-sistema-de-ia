@@ -168,7 +168,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
       <SpecDriveMethodSection onOpenBoard={onOpenTasks} />
 
       <div className="border-t border-slate-200 pt-6">
-        <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+        <div className="text-2xs font-semibold uppercase tracking-wide text-slate-500">
           Pipeline de IA e governança
         </div>
       </div>
@@ -217,7 +217,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
                   {stage.title}
                 </div>
                 <div
-                  className={`text-[11px] mt-0.5 leading-tight ${
+                  className={`text-2xs mt-0.5 leading-tight ${
                     active ? 'text-slate-300' : 'text-slate-500'
                   }`}
                 >
@@ -239,7 +239,7 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
                 {selectedStage.summary}
               </p>
             </div>
-            <code className="font-mono text-[11px] text-slate-600 bg-slate-100 px-2.5 py-1 rounded self-start sm:self-center whitespace-nowrap">
+            <code className="font-mono text-2xs text-slate-600 bg-slate-100 px-2.5 py-1 rounded self-start sm:self-center whitespace-nowrap">
               {selectedStage.modulePath}
             </code>
           </div>
@@ -429,14 +429,14 @@ export const ArchitectureGovernanceView: React.FC<ArchitectureGovernanceViewProp
                     className="px-4 py-2.5 text-xs flex flex-col gap-1 hover:bg-slate-50/60"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 font-mono text-[11px]">
+                      <div className="flex items-center gap-1.5 font-mono text-2xs">
                         <span className="font-semibold text-slate-900">
                           {entry.action}
                         </span>
                         <span aria-hidden="true">·</span>
                         <span className="text-blue-700">{entry.userProfile}</span>
                       </div>
-                      <span className="font-mono text-[11px] tabular-nums text-slate-400">
+                      <span className="font-mono text-2xs tabular-nums text-slate-400">
                         {new Date(entry.timestamp).toLocaleTimeString('pt-BR')}
                       </span>
                     </div>

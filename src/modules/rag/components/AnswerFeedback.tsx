@@ -39,7 +39,7 @@ export const AnswerFeedback: React.FC<{ runId: string }> = ({ runId }) => {
   );
 
   return (
-    <div className="mt-1.5 flex items-center gap-1 text-[11px] text-slate-500">
+    <div className="mt-1.5 flex items-center gap-1 text-2xs text-slate-500">
       <span role="status">
         {failed ? 'O voto não foi gravado. Tente de novo.' : vote === null ? 'A resposta ajudou?' : 'Voto gravado, obrigado.'}
       </span>

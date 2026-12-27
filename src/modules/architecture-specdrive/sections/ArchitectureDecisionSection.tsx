@@ -13,10 +13,10 @@ export const ArchitectureDecisionSection: React.FC = () => (
     <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
       <div className="flex flex-col gap-2 border-b border-slate-200 bg-slate-900 px-5 py-4 text-white sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <div className="font-mono text-[11px] text-slate-400">{ADR.id}</div>
+          <div className="font-mono text-2xs text-slate-400">{ADR.id}</div>
           <div className="text-lg font-semibold">{ADR.title}</div>
         </div>
-        <span className="inline-flex items-center gap-1 self-start rounded bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300 sm:self-center">
+        <span className="inline-flex items-center gap-1 self-start rounded bg-emerald-500/15 px-2 py-0.5 text-2xs font-medium text-emerald-300 sm:self-center">
           <CheckCircle2 className="h-3 w-3" />
           Decisão {ADR.status.toLowerCase()}
         </span>
@@ -82,7 +82,7 @@ export const ArchitectureDecisionSection: React.FC = () => (
                 <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
                   {alt.option}
                   {alt.chosen && (
-                    <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-medium text-emerald-800">
+                    <span className="ml-2 rounded bg-emerald-100 px-1.5 py-0.5 text-3xs font-medium text-emerald-800">
                       escolhida
                     </span>
                   )}

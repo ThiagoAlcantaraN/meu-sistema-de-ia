@@ -115,7 +115,7 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
           {STEPS.map((s) => (
             <li key={s.title} className="rounded-lg border border-slate-200 p-3">
               <p className="text-xs font-semibold text-slate-900">{s.title}</p>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{s.text}</p>
+              <p className="mt-1 text-2xs leading-relaxed text-slate-600">{s.text}</p>
             </li>
           ))}
         </ol>
@@ -159,7 +159,7 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
             Perguntar
           </button>
         </form>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-slate-600">
           Exemplos:
           {STREAMING_QUESTIONS.map((ex) => (
             <button
@@ -178,7 +178,7 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
           ))}
         </div>
         {error && (
-          <p role="alert" className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+          <p role="alert" className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-2xs text-rose-800">
             {error}
           </p>
         )}
@@ -211,7 +211,7 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
         title="Quanto a espera diminuiu"
         description="As últimas perguntas de verdade, desta tela, do chat ou da TAI. As que saíram do cache não aparecem: elas já chegam prontas e conferidas."
       >
-        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-2xs text-slate-600">
           <span className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" /> esperando a primeira palavra
           </span>
@@ -227,12 +227,12 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
         ) : (
           <ul className="mt-3 space-y-2">
             {measured.map(({ run, times: t }) => (
-              <li key={run.id} className="grid items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,16rem)_1fr_14rem]">
-                <span className="truncate text-[11px] text-slate-800" title={`${dateTime(run.createdAt)} · ${run.question}`}>
+              <li key={run.id} className="grid items-center gap-x-3 gap-y-0.5 sm:grid-cols-[minmax(0,17rem)_1fr_17rem]">
+                <span className="truncate text-2xs text-slate-800" title={`${dateTime(run.createdAt)} · ${run.question}`}>
                   {run.question}
                 </span>
                 <TimeBar times={t} scale={scale} />
-                <span className="text-[11px] tabular-nums text-slate-600">
+                <span className="text-2xs tabular-nums text-slate-600">
                   1ª palavra em {seconds(t.firstMs)}, pronta em {seconds(t.totalMs)}
                 </span>
               </li>
@@ -250,7 +250,7 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
             href="https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/blob/main/server/http/eventStream.ts"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900"
+            className="inline-flex shrink-0 items-center gap-1 text-2xs text-slate-600 hover:text-slate-900"
           >
             server/http/eventStream.ts <ExternalLink className="h-3 w-3" />
           </a>
@@ -271,8 +271,8 @@ export const StreamingStage: React.FC<StreamingStageProps> = ({ ready, claudeRea
           </div>
         </dl>
         <details className="mt-4">
-          <summary className="cursor-pointer text-[11px] text-slate-600 hover:text-slate-900">Ver o que passa pela conexão</summary>
-          <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100">{EVENTS}</pre>
+          <summary className="cursor-pointer text-2xs text-slate-600 hover:text-slate-900">Ver o que passa pela conexão</summary>
+          <pre className="mt-2 overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-2xs leading-relaxed text-slate-100">{EVENTS}</pre>
         </details>
       </StageSection>
     </div>

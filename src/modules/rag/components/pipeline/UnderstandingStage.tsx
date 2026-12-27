@@ -18,56 +18,50 @@ const REPO = 'https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/blob/main';
 // ---------------------------------------------------------------------------
 
 type Box = { x: number; y: number; sub: string };
-const W = 104;
-const H = 44;
+const W = 128;
+const H = 50;
+const TOP = 104;
+/** Posição da coluna: a distância deixa espaço para o rótulo da seta. */
+const col = (i: number) => 8 + 174 * i;
 const BOXES: Record<GraphNode, Box> = {
-  entrada: { x: 8, y: 98, sub: 'guardrails' },
-  analisar: { x: 148, y: 98, sub: 'Haiku' },
-  esclarecer: { x: 288, y: 12, sub: 'pergunta de volta' },
-  cache: { x: 288, y: 98, sub: 'já respondida?' },
-  fila: { x: 428, y: 98, sub: 'espera a vez' },
-  buscar: { x: 568, y: 98, sub: 'híbrida + rerank' },
-  responder: { x: 708, y: 98, sub: 'Haiku ou Opus' },
-  verificar: { x: 848, y: 98, sub: 'Haiku' },
+  entrada: { x: col(0), y: TOP, sub: 'guardrails' },
+  analisar: { x: col(1), y: TOP, sub: 'Haiku' },
+  esclarecer: { x: col(2), y: 8, sub: 'pergunta de volta' },
+  cache: { x: col(2), y: TOP, sub: 'já respondida?' },
+  fila: { x: col(3), y: TOP, sub: 'espera a vez' },
+  buscar: { x: col(4), y: TOP, sub: 'híbrida + rerank' },
+  responder: { x: col(5), y: TOP, sub: 'Haiku ou Opus' },
+  verificar: { x: col(6), y: TOP, sub: 'Haiku' },
 };
-const END_X = 992;
-const MID = 98 + H / 2;
+const END_X = col(7);
+const MID = TOP + H / 2;
+const BOTTOM = TOP + H;
+const FLOOR = 240;
+const center = (i: number) => col(i) + W / 2;
+const between = (i: number) => `M${col(i) + W} ${MID} H${col(i + 1)}`;
+const toEnd = (i: number) => `M${center(i)} ${BOTTOM} V${FLOOR} H${END_X + 18} V${MID + 16}`;
 
 /** Cada aresta do grafo: o caminho em SVG e onde fica o rótulo. */
 const EDGES: { key: string; d: string; /** Caminho até o fim, quando percorrido. */ dOn?: string; label?: string; lx?: number; ly?: number }[] = [
-  { key: 'entrada>analisar', d: `M${8 + W} ${MID} H148` },
-  { key: 'analisar>cache', d: `M${148 + W} ${MID} H288`, label: 'clara', lx: 254, ly: MID - 6 },
-  { key: 'analisar>esclarecer', d: `M200 98 V${12 + H / 2} H288`, label: 'ambígua', lx: 206, ly: 52 },
-  { key: 'esclarecer>fim', d: `M${288 + W} ${12 + H / 2} H${END_X + 18} V${MID - 14}` },
-  { key: 'cache>fila', d: `M${288 + W} ${MID} H428`, label: 'nova', lx: 395, ly: MID - 6 },
-  { key: 'fila>buscar', d: `M${428 + W} ${MID} H568` },
-  { key: 'buscar>responder', d: `M${568 + W} ${MID} H708` },
-  { key: 'responder>verificar', d: `M${708 + W} ${MID} H848` },
-  { key: 'verificar>fim', d: `M${848 + W} ${MID} H${END_X + 4}` },
+  { key: 'entrada>analisar', d: between(0) },
+  { key: 'analisar>cache', d: between(1), label: 'clara', lx: col(2) - 41, ly: MID - 7 },
+  { key: 'analisar>esclarecer', d: `M${center(1)} ${TOP} V${8 + H / 2} H${col(2)}`, label: 'ambígua', lx: center(1) + 7, ly: 54 },
+  { key: 'esclarecer>fim', d: `M${col(2) + W} ${8 + H / 2} H${END_X + 18} V${MID - 16}` },
+  { key: 'cache>fila', d: between(2), label: 'nova', lx: col(3) - 41, ly: MID - 7 },
+  { key: 'fila>buscar', d: between(3) },
+  { key: 'buscar>responder', d: between(4) },
+  { key: 'responder>verificar', d: between(5) },
+  { key: 'verificar>fim', d: `M${col(6) + W} ${MID} H${END_X + 2}` },
   {
     key: 'verificar>responder',
-    d: `M900 ${98 + H} V176 H760 V${98 + H}`,
+    d: `M${center(6)} ${BOTTOM} V192 H${center(5)} V${BOTTOM}`,
     label: 'reprovou no Haiku: tenta no Opus',
-    lx: 766,
-    ly: 192,
+    lx: center(5) + 4,
+    ly: 211,
   },
-  { key: 'entrada>fim', d: `M60 ${98 + H} V212 H${END_X + 18} V${MID + 14}`, label: 'bloqueada', lx: 66, ly: 206 },
-  {
-    key: 'cache>fim',
-    d: `M340 ${98 + H} V212`,
-    dOn: `M340 ${98 + H} V212 H${END_X + 18} V${MID + 14}`,
-    label: 'já respondida',
-    lx: 346,
-    ly: 170,
-  },
-  {
-    key: 'buscar>fim',
-    d: `M620 ${98 + H} V212`,
-    dOn: `M620 ${98 + H} V212 H${END_X + 18} V${MID + 14}`,
-    label: 'sem trechos',
-    lx: 626,
-    ly: 170,
-  },
+  { key: 'entrada>fim', d: toEnd(0), label: 'bloqueada', lx: center(0) + 7, ly: FLOOR - 8 },
+  { key: 'cache>fim', d: `M${center(2)} ${BOTTOM} V${FLOOR}`, dOn: toEnd(2), label: 'já respondida', lx: center(2) + 7, ly: 190 },
+  { key: 'buscar>fim', d: `M${center(4)} ${BOTTOM} V${FLOOR}`, dOn: toEnd(4), label: 'sem trechos', lx: center(4) + 7, ly: 190 },
 ];
 
 const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
@@ -75,7 +69,7 @@ const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
   const visitedNodes = new Set(run?.steps.map((s) => s.node) ?? []);
   const reachedEnd = run?.steps.some((s) => s.next === 'fim') ?? false;
   return (
-    <svg viewBox="0 0 1040 224" className="h-auto w-full min-w-[720px]" role="img" aria-label="Grafo da pergunta no LangGraph">
+    <svg viewBox="0 0 1262 252" className="h-auto w-full min-w-[1000px]" role="img" aria-label="Grafo da pergunta no LangGraph">
       <defs>
         <marker id="arr-on" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
           <path d="M0,0 L10,5 L0,10 z" fill="#1d4ed8" />
@@ -97,7 +91,7 @@ const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
               markerEnd={`url(#${on ? 'arr-on' : 'arr-off'})`}
             />
             {e.label && (
-              <text x={e.lx} y={e.ly} fontSize="10.5" fill={on ? '#1d4ed8' : '#64748b'} fontWeight={on ? 600 : 400}>
+              <text x={e.lx} y={e.ly} fontSize="14" fill={on ? '#1d4ed8' : '#64748b'} fontWeight={on ? 600 : 400}>
                 {e.label}
               </text>
             )}
@@ -121,18 +115,18 @@ const GraphDiagram: React.FC<{ run: RunView | null }> = ({ run }) => {
               stroke={on ? '#1d4ed8' : '#cbd5e1'}
               strokeWidth={on ? 2 : 1.25}
             />
-            <text x={b.x + W / 2} y={b.y + 19} textAnchor="middle" fontSize="12.5" fontWeight="600" fill={on ? '#1e3a8a' : '#334155'}>
+            <text x={b.x + W / 2} y={b.y + 21} textAnchor="middle" fontSize="16" fontWeight="600" fill={on ? '#1e3a8a' : '#334155'}>
               {NODE_LABEL[n]}
               {step.length > 1 ? ` ×${step.length}` : ''}
             </text>
-            <text x={b.x + W / 2} y={b.y + 34} textAnchor="middle" fontSize="10" fill={on ? '#1d4ed8' : '#64748b'}>
+            <text x={b.x + W / 2} y={b.y + 39} textAnchor="middle" fontSize="14" fill={on ? '#1d4ed8' : '#64748b'}>
               {on && model.length ? [...new Set(model)].join(' → ') : b.sub}
             </text>
           </g>
         );
       })}
-      <circle cx={END_X + 18} cy={MID} r="14" fill={reachedEnd ? '#1d4ed8' : '#f1f5f9'} stroke={reachedEnd ? '#1d4ed8' : '#cbd5e1'} />
-      <text x={END_X + 18} y={MID + 3.5} textAnchor="middle" fontSize="10" fontWeight="600" fill={reachedEnd ? '#fff' : '#64748b'}>
+      <circle cx={END_X + 18} cy={MID} r="16" fill={reachedEnd ? '#1d4ed8' : '#f1f5f9'} stroke={reachedEnd ? '#1d4ed8' : '#cbd5e1'} />
+      <text x={END_X + 18} y={MID + 4} textAnchor="middle" fontSize="13" fontWeight="600" fill={reachedEnd ? '#fff' : '#64748b'}>
         fim
       </text>
     </svg>
@@ -285,7 +279,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <ShieldCheck className="h-4 w-4 text-emerald-600" /> Conferir se é segura
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+            <p className="mt-1 text-2xs leading-relaxed text-slate-600">
               Barro tentativa de mudar as regras do agente e escondo dados pessoais antes de mandar a pergunta a qualquer modelo.
             </p>
           </div>
@@ -293,7 +287,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <MessageCircleQuestion className="h-4 w-4 text-sky-600" /> Desambiguar
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+            <p className="mt-1 text-2xs leading-relaxed text-slate-600">
               Uso a conversa para completar a pergunta. Se nem assim dá para entender, pergunto de volta em vez de buscar no escuro.
             </p>
           </div>
@@ -301,7 +295,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <DatabaseZap className="h-4 w-4 text-violet-600" /> Olhar o cache
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+            <p className="mt-1 text-2xs leading-relaxed text-slate-600">
               Se já respondi a mesma pergunta, mesmo com outras palavras, entrego a resposta pronta e não pago de novo.
             </p>
           </div>
@@ -309,7 +303,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-900">
               <Route className="h-4 w-4 text-blue-600" /> Escolher o modelo
             </div>
-            <p className="mt-1 text-[11px] leading-relaxed text-slate-600">
+            <p className="mt-1 text-2xs leading-relaxed text-slate-600">
               Um fato direto vai para o modelo menor, mais rápido e barato. Comparar ou calcular vai para o maior.
             </p>
           </div>
@@ -338,7 +332,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
                 exampleId === e.id ? 'border-blue-700 bg-blue-50/60' : 'border-slate-200 bg-white hover:border-blue-300'
               }`}
             >
-              <span className="flex flex-wrap items-center justify-between gap-1 text-[11px]">
+              <span className="flex flex-wrap items-center justify-between gap-1 text-2xs">
                 <span className="font-medium text-blue-800">{e.label}</span>
                 <span className="text-slate-600">{e.ends}</span>
               </span>
@@ -388,14 +382,14 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           </form>
         </details>
 
-        {!ready && <p className="mt-2 text-[11px] text-amber-700">Configure o banco e a Cohere para rodar as perguntas.</p>}
-        {ready && !claudeReady && <p className="mt-2 text-[11px] text-amber-700">Configure a chave da Anthropic para rodar as perguntas.</p>}
+        {!ready && <p className="mt-2 text-2xs text-amber-700">Configure o banco e a Cohere para rodar as perguntas.</p>}
+        {ready && !claudeReady && <p className="mt-2 text-2xs text-amber-700">Configure a chave da Anthropic para rodar as perguntas.</p>}
 
         <div ref={trailRef} className="mt-4 scroll-mt-4 rounded-lg border border-slate-200 bg-slate-50/60 p-3 sm:p-4">
           <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <p className="text-xs leading-relaxed text-slate-700">
               {example ? example.why : 'O caminho que esta pergunta fez.'}
-              {finished?.createdAt && <span className="block text-[11px] text-slate-500">Rodou em {dateTime(finished.createdAt)}</span>}
+              {finished?.createdAt && <span className="block text-2xs text-slate-500">Rodou em {dateTime(finished.createdAt)}</span>}
             </p>
             {example && (
               <button
@@ -409,7 +403,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
               </button>
             )}
           </div>
-          {error && <p className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
+          {error && <p className="mb-3 rounded-md bg-rose-50 px-3 py-2 text-2xs text-rose-800">{error}</p>}
 
           {selected ? (
             <QuestionTrail run={selected} onOpenSearch={(r) => onOpenSearch(r.analysis?.standaloneQuestion ?? r.question, r.accessProfile)} />
@@ -420,14 +414,14 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
                   run={fromLive(LIVE_START, example.question, example.profile, example.history ?? [])}
                   onOpenSearch={() => undefined}
                 />
-                <p className="mt-2 text-center text-[11px] text-slate-600">Esta ainda não rodou. Clique em “Rodar agora” para ver o caminho.</p>
+                <p className="mt-2 text-center text-2xs text-slate-600">Esta ainda não rodou. Clique em “Rodar agora” para ver o caminho.</p>
               </>
             )
           )}
 
-          {priming && <p className="mt-2 text-center text-[11px] text-slate-600">Primeiro respondo a pergunta original, para já ter uma resposta guardada.</p>}
+          {priming && <p className="mt-2 text-center text-2xs text-slate-600">Primeiro respondo a pergunta original, para já ter uma resposta guardada.</p>}
           {live && !priming && (
-            <p role="status" className="mt-2 flex items-center justify-center gap-1.5 text-[11px] text-slate-600">
+            <p role="status" className="mt-2 flex items-center justify-center gap-1.5 text-2xs text-slate-600">
               <LoaderCircle className="h-3.5 w-3.5 animate-spin text-blue-700 motion-reduce:animate-none" aria-hidden="true" />
               {live.steps.some((s) => s.node === 'fila') ? 'A pergunta já chegou à busca. O resto do fluxo segue rodando.' : liveStatus(live)}
             </p>
@@ -445,7 +439,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
         </div>
 
         <h3 className="mt-5 text-xs font-semibold text-slate-900">O mesmo caminho no fluxo completo</h3>
-        <p className="mt-0.5 text-[11px] text-slate-600">
+        <p className="mt-0.5 text-2xs text-slate-600">
           Em azul, por onde esta pergunta passou. Tracejado, os outros caminhos possíveis. Depois de Buscar, cada parte tem a sua etapa na pipeline.
         </p>
         <div className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50/60 p-3">
@@ -462,13 +456,13 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           <button
             type="button"
             onClick={() => void loadRuns()}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-100"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs text-slate-600 hover:bg-slate-100"
           >
             <RefreshCw className="h-3 w-3" /> Atualizar
           </button>
         }
       >
-        <ul className="mb-4 grid gap-3 text-[11px] leading-relaxed text-slate-600 sm:grid-cols-3">
+        <ul className="mb-4 grid gap-3 text-2xs leading-relaxed text-slate-600 sm:grid-cols-3">
           <li>
             <span className="block text-xs font-semibold text-slate-900">Achar onde errou</span>
             Vejo se entendi mal a pergunta, se peguei a resposta errada do cache, se não achei o trecho ou se o modelo errou. Cada caso se corrige
@@ -484,9 +478,9 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           </li>
         </ul>
         <h3 className="mb-1.5 text-xs font-semibold text-slate-900">Últimas perguntas gravadas</h3>
-        <p className="mb-2 text-[11px] text-slate-600">Clique em uma para ver o caminho que ela fez.</p>
+        <p className="mb-2 text-2xs text-slate-600">Clique em uma para ver o caminho que ela fez.</p>
         {runs.length === 0 ? (
-          <p className="text-[11px] text-slate-500">Nada gravado ainda.</p>
+          <p className="text-2xs text-slate-500">Nada gravado ainda.</p>
         ) : (
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {runs.map((r) => (
@@ -503,22 +497,22 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
                     selected?.id === r.id ? 'bg-blue-50/60' : ''
                   }`}
                 >
-                  <span className="shrink-0 font-mono text-[10px] text-slate-400">{dateTime(r.createdAt)}</span>
+                  <span className="shrink-0 font-mono text-3xs text-slate-400">{dateTime(r.createdAt)}</span>
                   <span className="min-w-0 flex-1 truncate text-xs text-slate-800">{r.question}</span>
                   <span className="flex shrink-0 flex-wrap items-center gap-1">
                     {r.complexity && !r.ambiguous && (
-                      <span className="rounded bg-slate-100 px-1.5 py-px text-[10px] text-slate-600">{r.complexity}</span>
+                      <span className="rounded bg-slate-100 px-1.5 py-px text-3xs text-slate-600">{r.complexity}</span>
                     )}
                     {r.cache?.status === 'hit' && (
-                      <span className="rounded bg-violet-50 px-1.5 py-px text-[10px] text-violet-800">do cache</span>
+                      <span className="rounded bg-violet-50 px-1.5 py-px text-3xs text-violet-800">do cache</span>
                     )}
                     {r.answerModel && r.cache?.status !== 'hit' && (
-                      <span className="rounded bg-slate-100 px-1.5 py-px text-[10px] text-slate-600">
+                      <span className="rounded bg-slate-100 px-1.5 py-px text-3xs text-slate-600">
                         {shortModel(r.answerModel)}
                         {r.attempts > 1 ? ' ×2' : ''}
                       </span>
                     )}
-                    <span className={`rounded-full px-1.5 py-px text-[10px] ring-1 ${VERDICT_TEXT[r.verdict].tone}`}>
+                    <span className={`rounded-full px-1.5 py-px text-3xs ring-1 ${VERDICT_TEXT[r.verdict].tone}`}>
                       {VERDICT_TEXT[r.verdict].label}
                     </span>
                   </span>
@@ -528,7 +522,7 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
           </ul>
         )}
         <details className="mt-3">
-          <summary className="cursor-pointer text-[11px] text-slate-600 hover:text-slate-900">Ver no banco</summary>
+          <summary className="cursor-pointer text-2xs text-slate-600 hover:text-slate-900">Ver no banco</summary>
           <div className="mt-2">
             <SqlSnippet title="Últimas perguntas gravadas" sql={RUNS_SQL} />
           </div>
@@ -556,19 +550,19 @@ export const UnderstandingStage: React.FC<UnderstandingStageProps> = ({
             href={`${REPO}/server/rag/askGraph.ts`}
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900"
+            className="inline-flex shrink-0 items-center gap-1 text-2xs text-slate-600 hover:text-slate-900"
           >
             server/rag/askGraph.ts <ExternalLink className="h-3 w-3" />
           </a>
         }
       >
-        <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100">{GRAPH_CODE}</pre>
+        <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-2xs leading-relaxed text-slate-100">{GRAPH_CODE}</pre>
         {graph && (
           <details className="mt-3">
-            <summary className="flex cursor-pointer items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900">
+            <summary className="flex cursor-pointer items-center gap-1 text-2xs text-slate-600 hover:text-slate-900">
               <GitBranch className="h-3.5 w-3.5" /> O grafo como o próprio LangGraph o descreve (Mermaid, gerado no servidor)
             </summary>
-            <pre className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-[10.5px] leading-relaxed text-slate-700">
+            <pre className="mt-2 overflow-x-auto rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-3xs leading-relaxed text-slate-700">
               {graph.mermaid}
             </pre>
           </details>

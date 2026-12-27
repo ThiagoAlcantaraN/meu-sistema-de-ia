@@ -308,7 +308,7 @@ export const StudySessionDialog: React.FC<{
                 }`}
               >
                 <span
-                  className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-semibold ${
+                  className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-2xs font-semibold ${
                     selected === i ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-slate-500'
                   }`}
                 >
@@ -381,7 +381,7 @@ export const StudySessionDialog: React.FC<{
                   <div className="min-w-0 space-y-1.5 text-xs leading-relaxed">
                     <p className="font-medium text-slate-900">{r.question}</p>
                     {!r.correct && retryFixed?.includes(i) && (
-                      <span className="inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-[11px] font-medium text-emerald-800">
+                      <span className="inline-block rounded bg-emerald-100 px-1.5 py-0.5 text-2xs font-medium text-emerald-800">
                         Corrigi na nova tentativa
                       </span>
                     )}
@@ -453,10 +453,10 @@ export const StudySessionDialog: React.FC<{
                     >
                       <span className="flex items-center justify-between text-sm font-semibold">
                         {info.label}
-                        {suggested && <span className="text-[10px] font-medium uppercase tracking-wide">sugerida</span>}
+                        {suggested && <span className="text-3xs font-medium uppercase tracking-wide">sugerida</span>}
                       </span>
-                      <span className="mt-0.5 block text-[11px] leading-snug opacity-80">{info.hint}</span>
-                      <span className="mt-1 block text-[11px] font-medium">Volta {inDaysLabel(grade.daysIfRated[name])}</span>
+                      <span className="mt-0.5 block text-2xs leading-snug opacity-80">{info.hint}</span>
+                      <span className="mt-1 block text-2xs font-medium">Volta {inDaysLabel(grade.daysIfRated[name])}</span>
                     </button>
                   );
                 })}

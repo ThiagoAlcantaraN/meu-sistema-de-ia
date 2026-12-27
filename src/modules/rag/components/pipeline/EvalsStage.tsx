@@ -71,7 +71,7 @@ const HistoryChart: React.FC<{ runs: EvalRun[]; metric: Metric; highlight: strin
         {[0, 0.5, 1].map((t) => (
           <g key={t}>
             <line x1={PAD.left} x2={CHART_W - PAD.right} y1={yy(t)} y2={yy(t)} stroke="#e2e8f0" strokeWidth={1} />
-            <text x={PAD.left - 6} y={yy(t)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-[10px]">
+            <text x={PAD.left - 6} y={yy(t)} dy="0.32em" textAnchor="end" className="fill-slate-500 text-3xs">
               {fmt(metric, t)}
             </text>
           </g>
@@ -88,19 +88,19 @@ const HistoryChart: React.FC<{ runs: EvalRun[]; metric: Metric; highlight: strin
               stroke="#fff"
               strokeWidth={2}
             />
-            <text x={xx(i)} y={H - 8} textAnchor="middle" className="fill-slate-500 font-mono text-[9px]">
+            <text x={xx(i)} y={H - 8} textAnchor="middle" className="fill-slate-500 font-mono text-3xs">
               {when(run.started_at)}
             </text>
           </g>
         ))}
         {values.length > 0 && (
-          <text x={xx(values.length - 1)} y={yy(values[values.length - 1]) - 9} textAnchor="middle" className="fill-slate-700 text-[10px] font-semibold">
+          <text x={xx(values.length - 1)} y={yy(values[values.length - 1]) - 9} textAnchor="middle" className="fill-slate-700 text-3xs font-semibold">
             {fmt(metric, values[values.length - 1])}
           </text>
         )}
       </svg>
       {hover !== null && (
-        <div className="pointer-events-none absolute right-2 top-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-[11px] shadow-md">
+        <div className="pointer-events-none absolute right-2 top-0 rounded-md border border-slate-200 bg-white px-3 py-2 text-2xs shadow-md">
           <p className="font-semibold text-slate-900">{runs[hover].label}</p>
           <p className="text-slate-600">
             {when(runs[hover].started_at)} · commit <span className="font-mono">{runs[hover].build_commit}</span>
@@ -147,9 +147,9 @@ const Kpi: React.FC<{
   const better = delta !== null && (lowerIsBetter ? delta < 0 : delta > 0);
   return (
     <div className="rounded-lg border border-slate-200 p-3">
-      <p className="text-[11px] font-medium text-slate-700">{label}</p>
+      <p className="text-2xs font-medium text-slate-700">{label}</p>
       <p className={`mt-0.5 font-mono text-xl font-semibold tabular-nums ${bad ? 'text-rose-700' : 'text-slate-900'}`}>{value}</p>
-      <p className="text-[10px] leading-snug text-slate-500">
+      <p className="text-3xs leading-snug text-slate-500">
         {before !== null && (
           <>
             antes {before}
@@ -169,7 +169,7 @@ const Kpi: React.FC<{
 /** Barras finas por etapa: rodada anterior (laranja) e nova (azul), com os valores ao lado. */
 const StageBars: React.FC<{ baseline: EvalRun | null; candidate: EvalRun; metric: Metric }> = ({ baseline, candidate, metric }) => (
   <div className="mt-4">
-    <div className="mb-2 flex flex-wrap gap-3 text-[10px] text-slate-600">
+    <div className="mb-2 flex flex-wrap gap-3 text-3xs text-slate-600">
       {baseline && (
         <span className="inline-flex items-center gap-1">
           <span className="h-2 w-2 rounded-sm" style={{ background: BASELINE_COLOR }} /> {baseline.label}
@@ -186,8 +186,8 @@ const StageBars: React.FC<{ baseline: EvalRun | null; candidate: EvalRun; metric
         const delta = before === undefined ? null : now - before;
         const tiny = delta === null || Math.abs(delta) < 0.005;
         return (
-          <li key={stage} className="grid grid-cols-[5.5rem_1fr_auto] items-center gap-3 sm:grid-cols-[7rem_1fr_9rem]">
-            <span className="text-[11px] text-slate-700">{STAGE_LABELS[stage]}</span>
+          <li key={stage} className="grid grid-cols-[6.5rem_1fr_auto] items-center gap-3 sm:grid-cols-[8.5rem_1fr_11rem]">
+            <span className="text-2xs text-slate-700">{STAGE_LABELS[stage]}</span>
             <div className="space-y-[2px]">
               {before !== undefined && (
                 <div className="h-2 rounded-full bg-slate-100" title={`${baseline!.label}: ${fmt(metric, before)}`}>
@@ -198,7 +198,7 @@ const StageBars: React.FC<{ baseline: EvalRun | null; candidate: EvalRun; metric
                 <div className="h-2 rounded-full" style={{ width: `${now * 100}%`, background: CANDIDATE_COLOR }} />
               </div>
             </div>
-            <span className="text-right font-mono text-[11px] tabular-nums">
+            <span className="text-right font-mono text-2xs tabular-nums">
               {before !== undefined && <span className="text-slate-500">{fmt(metric, before)} → </span>}
               <span className="font-semibold text-slate-900">{fmt(metric, now)}</span>
               {!tiny && (
@@ -220,7 +220,7 @@ const AnswerSummary: React.FC<{ baseline: EvalRun | null; candidate: EvalRun }> 
   const before = baseline?.metrics?.answers;
   if (!now && !before) {
     return (
-      <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
+      <p className="mt-2 text-2xs leading-relaxed text-slate-500">
         Estas rodadas mediram só a busca. Marque “Medir também a fidelidade das respostas” para ver se o agente alucina.
       </p>
     );
@@ -234,10 +234,10 @@ const AnswerSummary: React.FC<{ baseline: EvalRun | null; candidate: EvalRun }> 
   ];
   return (
     <>
-      <p className="mt-0.5 text-[11px] text-slate-500">
+      <p className="mt-0.5 text-2xs text-slate-500">
         {now ? `${now.evaluated} respostas conferidas pelos guardrails de saída.` : 'A rodada nova não mediu as respostas.'}
       </p>
-      <dl className="mt-3 divide-y divide-slate-100 text-[11px]">
+      <dl className="mt-3 divide-y divide-slate-100 text-2xs">
         {rows.map((row) => {
           const a = before ? row.get(before) : null;
           const b = now ? row.get(now) : null;
@@ -504,14 +504,14 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
           <div>
-            <p className="font-mono text-[11px] font-semibold text-blue-700">8.1</p>
+            <p className="font-mono text-2xs font-semibold text-blue-700">8.1</p>
             <h2 className="text-sm font-semibold text-slate-900">Avaliação contínua</h2>
             <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-slate-500">
               Montei {cases.length} perguntas fixas que rodam contra a pipeline real. Depois de subir um documento ou mudar um
               parâmetro, rodo de novo e comparo com a rodada anterior.
             </p>
           </div>
-          <div className="w-full lg:w-[26rem]">
+          <div className="w-full lg:w-[30rem]">
             <div className="flex gap-2">
               <input
                 value={label}
@@ -531,7 +531,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
                 Rodar nova rodada
               </button>
             </div>
-            <label className="mt-1.5 flex items-center gap-1.5 text-[11px] text-slate-600">
+            <label className="mt-1.5 flex items-center gap-1.5 text-2xs text-slate-600">
               <input
                 type="checkbox"
                 checked={measureAnswers}
@@ -548,7 +548,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
 
         {running && (
           <div className="mt-3">
-            <div className="flex justify-between text-[11px] text-slate-600">
+            <div className="flex justify-between text-2xs text-slate-600">
               <span>{running.label}: avaliando as perguntas…</span>
               <span className="font-mono tabular-nums">
                 {running.progress}/{running.total}
@@ -560,20 +560,20 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </div>
         )}
         {failedRun && (
-          <p className="mt-3 flex items-center gap-1.5 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+          <p className="mt-3 flex items-center gap-1.5 rounded-md bg-rose-50 px-3 py-2 text-2xs text-rose-800">
             <XCircle className="h-3.5 w-3.5" /> {failedRun.label} falhou: {failedRun.error}
           </p>
         )}
-        {error && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">{error}</p>}
+        {error && <p className="mt-3 rounded-md bg-rose-50 px-3 py-2 text-2xs text-rose-800">{error}</p>}
 
         {!candidate || !now ? (
-          <p className="mt-4 rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
+          <p className="mt-4 rounded-lg border border-dashed border-slate-200 p-4 text-center text-2xs text-slate-500">
             Ainda não há rodadas concluídas. Rode a primeira para ter a linha de base.
           </p>
         ) : (
           <>
             {/* Quais rodadas comparar */}
-            <div className="mt-4 flex flex-wrap items-center gap-2 text-[11px]">
+            <div className="mt-4 flex flex-wrap items-center gap-2 text-2xs">
               {[
                 { color: BASELINE_COLOR, title: 'Anterior', run: baseline, set: setBaselineId },
                 { color: CANDIDATE_COLOR, title: 'Nova', run: candidate, set: setCandidateId },
@@ -663,9 +663,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="font-mono text-[11px] font-semibold text-blue-700">8.2</p>
+                <p className="font-mono text-2xs font-semibold text-blue-700">8.2</p>
                 <h2 className="text-sm font-semibold text-slate-900">Por etapa da pipeline</h2>
-                <p className="mt-0.5 text-[11px] text-slate-500">{metricInfo.help}.</p>
+                <p className="mt-0.5 text-2xs text-slate-500">{metricInfo.help}.</p>
               </div>
               <div className="flex shrink-0 rounded-md border border-slate-200 p-0.5" role="group" aria-label="Métrica">
                 {METRICS.map((m) => (
@@ -674,7 +674,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
                     type="button"
                     onClick={() => setMetric(m.id)}
                     aria-pressed={metric === m.id}
-                    className={`rounded px-2 py-0.5 font-mono text-[11px] ${metric === m.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
+                    className={`rounded px-2 py-0.5 font-mono text-2xs ${metric === m.id ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'}`}
                   >
                     {m.label}
                   </button>
@@ -684,7 +684,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             <StageBars baseline={baseline} candidate={candidate} metric={metric} />
             {done.length > 1 && (
               <div className="mt-4 border-t border-slate-100 pt-3">
-                <p className="text-[11px] font-medium text-slate-700">
+                <p className="text-2xs font-medium text-slate-700">
                   Histórico de {metricInfo.label} depois do reranking ({done.length} rodadas)
                 </p>
                 <HistoryChart runs={[...done].reverse()} metric={metric} highlight={[candidate.id, baseline?.id ?? '']} />
@@ -693,10 +693,10 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </section>
 
           <section className="rounded-xl border border-slate-200 bg-white p-5">
-            <p className="font-mono text-[11px] font-semibold text-blue-700">8.3</p>
+            <p className="font-mono text-2xs font-semibold text-blue-700">8.3</p>
             <h2 className="text-sm font-semibold text-slate-900">Respostas e o que mudou</h2>
             <AnswerSummary baseline={baseline} candidate={candidate} />
-            <div className="mt-4 border-t border-slate-100 pt-3 text-[11px]">
+            <div className="mt-4 border-t border-slate-100 pt-3 text-2xs">
               <p className="font-medium text-slate-700">O que mudou entre as rodadas</p>
               {!baseline ? (
                 <p className="mt-1 text-slate-500">Sem rodada anterior para comparar.</p>
@@ -724,10 +724,10 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
             className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
           >
             <span>
-              <span className="font-mono text-[11px] font-semibold text-blue-700">8.4 </span>
+              <span className="font-mono text-2xs font-semibold text-blue-700">8.4 </span>
               <span className="text-sm font-semibold text-slate-900">Resultado por pergunta</span>
               {candidateResults && (
-                <span className="ml-2 text-[11px] text-slate-500">
+                <span className="ml-2 text-2xs text-slate-500">
                   {hits}/{relevantResults.length} acertos
                   {regressions > 0 ? ` · ${regressions} regressão(ões)` : ''} · rodada “{candidate.label}”
                 </span>
@@ -737,15 +737,15 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           </button>
           {showResults && (
             <div className="border-t border-slate-100 px-5 pb-5 pt-3">
-              <p className="mb-2 text-[11px] text-slate-500">
+              <p className="mb-2 text-2xs text-slate-500">
                 Posição do trecho certo em cada etapa. Acerto é o trecho entre os {HIT_CUTOFF} primeiros depois do reranking,
                 que é o que vai para o prompt.
               </p>
               {!candidateResults ? (
-                <p className="text-[11px] text-slate-500">Carregando…</p>
+                <p className="text-2xs text-slate-500">Carregando…</p>
               ) : (
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[720px] text-left text-[11px]">
+                  <table className="w-full min-w-[860px] text-left text-2xs">
                     <thead className="border-b border-slate-200 text-slate-500">
                       <tr>
                         <th className="py-1.5 pr-2 font-medium">Pergunta</th>
@@ -763,7 +763,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
                         <tr key={r.question}>
                           <td className="max-w-[22rem] py-1.5 pr-2">
                             <p className="text-slate-800">{r.question}</p>
-                            <p className="text-[10px] text-slate-500">Perfil {r.access_profile}</p>
+                            <p className="text-3xs text-slate-500">Perfil {r.access_profile}</p>
                           </td>
                           <td className="whitespace-nowrap py-1.5 pr-2">
                             <CaseVerdict result={r} previous={baselineByQuestion.get(r.question)} />
@@ -804,9 +804,9 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
           className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
         >
           <span>
-            <span className="font-mono text-[11px] font-semibold text-blue-700">8.5 </span>
+            <span className="font-mono text-2xs font-semibold text-blue-700">8.5 </span>
             <span className="text-sm font-semibold text-slate-900">Conjunto de avaliação</span>
-            <span className="ml-2 text-[11px] text-slate-500">
+            <span className="ml-2 text-2xs text-slate-500">
               {cases.filter((c) => c.kind === 'relevant').length} tem que achar ·{' '}
               {cases.filter((c) => c.kind === 'restricted').length} não pode ver · cadastre perguntas sobre um documento novo
             </span>
@@ -815,18 +815,18 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
         </button>
         {showCases && (
           <div className="space-y-3 border-t border-slate-100 px-5 pb-5 pt-3">
-            <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-600 md:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 text-2xs text-slate-600 md:grid-cols-4">
               {METRICS.map((m) => (
                 <div key={m.id} className="rounded-lg bg-slate-50 p-2">
                   <span className="font-mono font-semibold text-slate-800">{m.label}</span>: {m.help}
                 </div>
               ))}
             </div>
-            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-[11px]">
+            <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 text-2xs">
               {cases.map((c) => (
                 <li key={c.id} className="flex items-start gap-3 px-3 py-2">
                   <span
-                    className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                    className={`mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-3xs font-medium ${
                       c.kind === 'restricted' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-700'
                     }`}
                   >
@@ -835,7 +835,7 @@ export const EvalsStage: React.FC<EvalsStageProps> = ({ ready, onUsage }) => {
                   <div className="min-w-0 flex-1">
                     <p className="text-slate-900">{c.question}</p>
                     <p className="text-slate-500">
-                      Perfil {c.access_profile} · evidência: <q className="font-mono text-[10px]">{c.expected_evidence}</q>
+                      Perfil {c.access_profile} · evidência: <q className="font-mono text-3xs">{c.expected_evidence}</q>
                     </p>
                   </div>
                   {!c.is_sample && (

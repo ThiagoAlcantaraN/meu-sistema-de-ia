@@ -56,7 +56,7 @@ const CareerArc: React.FC = () => (
   <div className="rounded-xl border border-slate-200 bg-white p-5">
     <div className="mb-4 flex items-baseline justify-between gap-2">
       <h3 className="text-sm font-semibold text-slate-900">Linha do tempo da carreira</h3>
-      <span className="font-mono text-[11px] text-slate-500">2006 → hoje</span>
+      <span className="font-mono text-2xs text-slate-500">2006 → hoje</span>
     </div>
 
     <div className="relative">
@@ -76,7 +76,7 @@ const CareerArc: React.FC = () => (
         <span className="h-3 w-3 rounded-full border-2 border-white bg-emerald-500" />
       </span>
 
-      <div className="relative mt-1.5 h-4 font-mono text-[10px] text-slate-400">
+      <div className="relative mt-1.5 h-4 font-mono text-3xs text-slate-400">
         {YEAR_TICKS.map((year) => (
           <span
             key={year}
@@ -91,11 +91,11 @@ const CareerArc: React.FC = () => (
 
     <ul className="mt-3 grid grid-cols-2 gap-x-4 gap-y-1.5 sm:grid-cols-3 lg:grid-cols-5">
       {CAREER_PHASES.map((phase) => (
-        <li key={phase.label} className="flex items-start gap-1.5 text-[11px] leading-tight">
+        <li key={phase.label} className="flex items-start gap-1.5 text-2xs leading-tight">
           <span className={`mt-0.5 h-2.5 w-2.5 shrink-0 rounded-sm ${phase.color}`} aria-hidden="true" />
           <span>
             <span className="block font-medium text-slate-800">{phase.label}</span>
-            <span className="font-mono text-[10px] text-slate-500">
+            <span className="font-mono text-3xs text-slate-500">
               {Math.floor(phase.start)} – {phase.end >= CAREER_END ? 'hoje' : Math.floor(phase.end)}
             </span>
           </span>
@@ -121,13 +121,13 @@ const ExperienceItem: React.FC<{ exp: Experience; onNavigate: (view: AppView) =>
         <div>
           <h3 className="text-base font-semibold tracking-tight text-slate-900">{exp.company}</h3>
           <p className="text-xs text-slate-600">{exp.context}</p>
-          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500">
+          <p className="mt-0.5 flex items-center gap-1 text-2xs text-slate-500">
             <MapPin className="h-3 w-3" />
             {exp.location}
           </p>
         </div>
         {exp.current && (
-          <span className="self-start rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+          <span className="self-start rounded-full bg-emerald-50 px-2 py-0.5 text-2xs font-semibold text-emerald-700 ring-1 ring-inset ring-emerald-200">
             Atual
           </span>
         )}
@@ -138,9 +138,9 @@ const ExperienceItem: React.FC<{ exp: Experience; onNavigate: (view: AppView) =>
         {exp.roles.map((role, index) => (
           <li key={role.title} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
             <span className="font-semibold text-blue-700">{role.title}</span>
-            <span className="font-mono text-[11px] text-slate-500">{role.period}</span>
+            <span className="font-mono text-2xs text-slate-500">{role.period}</span>
             {index === 0 && exp.roles.length > 1 && (
-              <span className="inline-flex items-center gap-0.5 rounded bg-blue-50 px-1.5 py-0.5 text-[10px] font-semibold text-blue-700">
+              <span className="inline-flex items-center gap-0.5 rounded bg-blue-50 px-1.5 py-0.5 text-3xs font-semibold text-blue-700">
                 <ArrowUp className="h-2.5 w-2.5" />
                 Promoção
               </span>
@@ -156,7 +156,7 @@ const ExperienceItem: React.FC<{ exp: Experience; onNavigate: (view: AppView) =>
             <span>
               {h.text}
               {h.metric && (
-                <span className="ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-md bg-emerald-50 px-1.5 py-0.5 align-middle text-[10px] font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
+                <span className="ml-1.5 inline-flex items-center gap-0.5 whitespace-nowrap rounded-md bg-emerald-50 px-1.5 py-0.5 align-middle text-3xs font-bold text-emerald-700 ring-1 ring-inset ring-emerald-200">
                   <TrendingUp className="h-2.5 w-2.5" />
                   {h.metric}
                 </span>
@@ -169,7 +169,7 @@ const ExperienceItem: React.FC<{ exp: Experience; onNavigate: (view: AppView) =>
       <footer className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
         <div className="flex flex-wrap gap-1">
           {exp.tags.map((tag) => (
-            <span key={tag} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-medium text-slate-600">
+            <span key={tag} className="rounded-md bg-slate-100 px-1.5 py-0.5 text-3xs font-medium text-slate-600">
               {tag}
             </span>
           ))}
@@ -178,7 +178,7 @@ const ExperienceItem: React.FC<{ exp: Experience; onNavigate: (view: AppView) =>
           <button
             type="button"
             onClick={() => onNavigate(exp.relatedModule!)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-700 hover:underline"
+            className="inline-flex items-center gap-1 text-2xs font-semibold text-blue-700 hover:underline"
           >
             Ver isso no sistema
             <ArrowRight className="h-3 w-3" />
@@ -276,7 +276,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
           <li className="relative pl-8">
             <span className="absolute left-[3px] top-2 h-3 w-3 rounded-full border-2 border-white bg-slate-400 ring-2 ring-slate-100" aria-hidden="true" />
             <h3 className="text-sm font-semibold text-slate-900">
-              Trajetória anterior <span className="font-mono text-[11px] font-normal text-slate-500">2006 – 2013</span>
+              Trajetória anterior <span className="font-mono text-2xs font-normal text-slate-500">2006 – 2013</span>
             </h3>
             <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-2">
               {EARLIER_ROLES.map((role) => (
@@ -285,9 +285,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
                     <span className="text-xs font-semibold text-slate-900">
                       {role.title} · <span className="font-normal text-slate-600">{role.company}</span>
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-slate-500">{role.period}</span>
+                    <span className="shrink-0 font-mono text-3xs text-slate-500">{role.period}</span>
                   </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{role.text}</p>
+                  <p className="mt-1 text-2xs leading-relaxed text-slate-600">{role.text}</p>
                 </div>
               ))}
             </div>
@@ -304,13 +304,13 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
           <article key={project.name} className="flex flex-col rounded-xl border border-slate-200 bg-white p-5">
             <div className="flex items-start justify-between gap-2">
               <h3 className="text-sm font-semibold leading-snug text-slate-900">{project.name}</h3>
-              <span className="shrink-0 font-mono text-[11px] text-slate-500">{project.period}</span>
+              <span className="shrink-0 font-mono text-2xs text-slate-500">{project.period}</span>
             </div>
             <p className="text-xs font-medium text-blue-700">{project.context}</p>
             <p className="mt-2 flex-1 text-xs leading-relaxed text-slate-700">{project.text}</p>
             <div className="mt-3 flex flex-wrap gap-1">
               {project.stack.map((s) => (
-                <span key={s} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[10px] font-medium text-blue-800">
+                <span key={s} className="rounded-md bg-blue-50 px-1.5 py-0.5 text-3xs font-medium text-blue-800">
                   {s}
                 </span>
               ))}
@@ -331,7 +331,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
               {group.items.map((item) => (
                 <span
                   key={item}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-700"
+                  className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-2xs text-slate-700"
                 >
                   {item}
                 </span>
@@ -355,11 +355,11 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
                 }`}
                 aria-hidden="true"
               />
-              <div className="font-mono text-[11px] text-slate-500">{ed.period}</div>
+              <div className="font-mono text-2xs text-slate-500">{ed.period}</div>
               <div className="text-sm font-semibold leading-snug text-slate-900">
                 {ed.title}
                 {ed.inProgress && (
-                  <span className="ml-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 align-middle text-[10px] font-semibold text-emerald-700">
+                  <span className="ml-1.5 rounded-full bg-emerald-50 px-1.5 py-0.5 align-middle text-3xs font-semibold text-emerald-700">
                     em andamento
                   </span>
                 )}
@@ -380,7 +380,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
                 {group.items.map((item) => (
                   <span
                     key={item}
-                    className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-900 ring-1 ring-inset ring-amber-200"
+                    className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-2xs font-medium text-amber-900 ring-1 ring-inset ring-amber-200"
                   >
                     <Award className="h-3 w-3 text-amber-600" />
                     {item}
@@ -406,9 +406,9 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
           >
             <div>
               <div className="text-xs font-semibold text-slate-900">{skill.title}</div>
-              <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{skill.text}</p>
+              <p className="mt-1 text-2xs leading-relaxed text-slate-600">{skill.text}</p>
             </div>
-            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-blue-700">
+            <span className="inline-flex items-center gap-1 text-2xs font-medium text-blue-700">
               Ver no sistema
               <ArrowRight className="h-3 w-3 transition-transform group-hover:translate-x-0.5" />
             </span>

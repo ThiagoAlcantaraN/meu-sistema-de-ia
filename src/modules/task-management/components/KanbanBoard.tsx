@@ -41,17 +41,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             <header className="border-b border-slate-200 px-3 py-2.5">
               <div className="flex items-center justify-between">
                 <h3 className="text-xs font-semibold text-slate-900">{column.label}</h3>
-                <span className="font-mono text-[11px] tabular-nums text-slate-500">
+                <span className="font-mono text-2xs tabular-nums text-slate-500">
                   {columnStories.length} · {points} pts
                 </span>
               </div>
-              <p className="mt-0.5 text-[11px] leading-tight text-slate-500">{column.hint}</p>
+              <p className="mt-0.5 text-2xs leading-tight text-slate-500">{column.hint}</p>
             </header>
 
             <div className="flex-1 space-y-2 p-2.5">
               {columnStories.length === 0 ? (
                 <div
-                  className={`rounded-lg border border-dashed px-3 py-6 text-center text-[11px] ${
+                  className={`rounded-lg border border-dashed px-3 py-6 text-center text-2xs ${
                     isOver ? 'border-blue-400 text-blue-700' : 'border-slate-300 text-slate-400'
                   }`}
                 >

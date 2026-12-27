@@ -166,7 +166,7 @@ const JobItem: React.FC<{ job: JobRow; open: boolean; onToggle: () => void; onDe
               {job.company}
               {job.role && <span className="font-normal text-slate-600"> · {job.role}</span>}
             </span>
-            <span className="block text-[11px] text-slate-500">Adicionada em {dateLabel(job.createdAt)}</span>
+            <span className="block text-2xs text-slate-500">Adicionada em {dateLabel(job.createdAt)}</span>
           </span>
         </button>
         <div className="flex items-center gap-3">
@@ -221,7 +221,7 @@ const JobDetail: React.FC<{ job: JobRow }> = ({ job }) => {
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {a.requirements.map((r, i) => (
             <li key={i} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:gap-3">
-              <span className={`w-16 shrink-0 rounded border px-1.5 py-0.5 text-center text-[11px] font-medium ${LEVEL[r.level].className}`}>
+              <span className={`w-16 shrink-0 rounded border px-1.5 py-0.5 text-center text-2xs font-medium ${LEVEL[r.level].className}`}>
                 {LEVEL[r.level].label}
               </span>
               <span className="min-w-0">

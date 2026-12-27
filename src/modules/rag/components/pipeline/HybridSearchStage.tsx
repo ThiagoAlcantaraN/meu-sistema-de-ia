@@ -38,7 +38,7 @@ const ScoreBar: React.FC<{ value: number; max: number; color: string }> = ({ val
 );
 
 const Empty: React.FC<{ text: string }> = ({ text }) => (
-  <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">{text}</p>
+  <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-2xs text-slate-500">{text}</p>
 );
 
 /** Lista de uma das buscas (lexical ou semântica), na ordem daquela busca. */
@@ -55,14 +55,14 @@ const RankedList: React.FC<{ hits: SearchHit[]; kind: 'lexical' | 'semantic'; co
     <ol className="space-y-2">
       {ranked.map((hit) => (
         <li key={hit.chunkId} className="rounded-lg border border-slate-200 p-2.5">
-          <div className="flex items-center gap-2 text-[11px]">
+          <div className="flex items-center gap-2 text-2xs">
             <span className="font-mono font-semibold text-slate-400">{hit[kind]!.rank}º</span>
             <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>
             <span className="min-w-0 flex-1 truncate text-slate-600">{hit.sectionHeading}</span>
             <ScoreBar value={hit[kind]!.score} max={max} color={color} />
             <span className="w-12 text-right font-mono tabular-nums text-slate-700">{hit[kind]!.score.toFixed(3)}</span>
           </div>
-          <p className="mt-1 line-clamp-1 text-[10px] text-slate-500">{excerpt(hit.content)}</p>
+          <p className="mt-1 line-clamp-1 text-3xs text-slate-500">{excerpt(hit.content)}</p>
         </li>
       ))}
     </ol>
@@ -107,7 +107,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
             e.preventDefault();
             if (canSearch) onSearch();
           }}
-          className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_220px_auto]"
+          className="grid grid-cols-1 gap-3 md:grid-cols-[1fr_270px_auto]"
         >
           <div className="relative">
             <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
@@ -140,7 +140,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
             Buscar
           </button>
         </form>
-        <div className="mt-2 flex flex-wrap items-center gap-3 text-[11px] text-slate-600">
+        <div className="mt-2 flex flex-wrap items-center gap-3 text-2xs text-slate-600">
           <label className="inline-flex items-center gap-1.5">
             <input type="radio" checked={!searchAll} onChange={() => onChangeSearchAll(false)} />
             Só no documento selecionado{activeDocument ? ` (${activeDocument.file_name})` : ''}
@@ -152,7 +152,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
         </div>
 
         {result && (
-          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-slate-600">
+          <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-2xs text-slate-600">
             <span>
               <span className="font-mono font-semibold tabular-nums text-slate-900">{result.searchable}</span> chunks
               pesquisáveis
@@ -165,9 +165,9 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
               </span>
             )}
             <span>
-              tsquery: <code className="rounded bg-slate-100 px-1 font-mono text-[10px] text-slate-700">{result.tsquery || '(vazia)'}</code>
+              tsquery: <code className="rounded bg-slate-100 px-1 font-mono text-3xs text-slate-700">{result.tsquery || '(vazia)'}</code>
             </span>
-            <span className="inline-flex items-center gap-1 font-mono text-[10px] text-slate-500">
+            <span className="inline-flex items-center gap-1 font-mono text-3xs text-slate-500">
               <Timer className="h-3 w-3" />
               embedding {result.timingsMs.embedding} ms · SQL {result.timingsMs.hybridSql} ms
             </span>
@@ -210,7 +210,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
               <button
                 type="button"
                 onClick={() => setShowSql((v) => !v)}
-                className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+                className="inline-flex shrink-0 items-center gap-1 text-2xs font-medium text-blue-700 hover:text-blue-900"
               >
                 {showSql ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
                 Ver o SQL da busca híbrida
@@ -218,7 +218,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
             }
           >
             {showSql && (
-              <pre className="mb-4 overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-slate-100">
+              <pre className="mb-4 overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-3xs leading-relaxed text-slate-100">
                 {sql}
               </pre>
             )}
@@ -226,7 +226,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
               <Empty text="Sem candidatos para fundir." />
             ) : (
               <div className="overflow-x-auto">
-                <table className="w-full min-w-[560px] text-left text-[11px]">
+                <table className="w-full min-w-[660px] text-left text-2xs">
                   <thead className="border-b border-slate-200 text-slate-500">
                     <tr>
                       <th className="py-1.5 pr-2 font-medium">Posição</th>
@@ -243,7 +243,7 @@ export const HybridSearchStage: React.FC<HybridSearchStageProps> = ({
                         <td className="max-w-[18rem] py-1.5 pr-2">
                           <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>{' '}
                           <span className="text-slate-600">{hit.sectionHeading}</span>
-                          <span className="block truncate text-[10px] text-slate-400">{hit.documentTitle}</span>
+                          <span className="block truncate text-3xs text-slate-400">{hit.documentTitle}</span>
                         </td>
                         <td className="py-1.5 pr-2 font-mono tabular-nums text-violet-700">{hit.lexical ? `${hit.lexical.rank}º` : '—'}</td>
                         <td className="py-1.5 pr-2 font-mono tabular-nums text-sky-700">{hit.semantic ? `${hit.semantic.rank}º` : '—'}</td>

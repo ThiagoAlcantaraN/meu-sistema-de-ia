@@ -174,7 +174,7 @@ export const RetryRound: React.FC<{
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
                   }`}
                 >
-                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-300 text-[11px] font-semibold text-slate-500">
+                  <span className="mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border border-slate-300 text-2xs font-semibold text-slate-500">
                     {String.fromCharCode(65 + i)}
                   </span>
                   {option}

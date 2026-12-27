@@ -40,11 +40,11 @@ SELECT f.rank, f."documentTitle", f."sectionHeading",
 const Step: React.FC<{ n: number; title: string; children: React.ReactNode }> = ({ n, title, children }) => (
   <li className="relative flex gap-3 pb-4 last:pb-0">
     <span className="absolute left-3 top-6 h-[calc(100%-1.5rem)] w-px bg-slate-200 group-last:hidden" aria-hidden="true" />
-    <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[11px] font-semibold text-white">
+    <span className="relative flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-2xs font-semibold text-white">
       {n}
     </span>
-    <div className="min-w-0 flex-1 text-[11px] leading-relaxed text-slate-600">
-      <p className="text-xs font-semibold text-slate-900">{title}</p>
+    <div className="min-w-0 flex-1 text-xs leading-relaxed text-slate-600">
+      <p className="text-sm font-semibold text-slate-900">{title}</p>
       {children}
     </div>
   </li>
@@ -72,7 +72,7 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
           {result.queryEmbeddingPreview ? (
             <p>
               Embedding ({result.embeddingModel}, {result.embeddingDimensions} números):{' '}
-              <code className="break-all rounded bg-white px-1 font-mono text-[10px] text-slate-700 ring-1 ring-slate-200">
+              <code className="break-all rounded bg-white px-1 font-mono text-3xs text-slate-700 ring-1 ring-slate-200">
                 [{result.queryEmbeddingPreview.map((v) => v.toFixed(4)).join(', ')}, … mais{' '}
                 {result.embeddingDimensions - result.queryEmbeddingPreview.length}]
               </code>
@@ -84,7 +84,7 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
             Palavras para a busca lexical:{' '}
             {result.terms.length ? (
               result.terms.map((t) => (
-                <span key={t} className="mr-1 inline-block rounded bg-violet-50 px-1.5 font-mono text-[10px] text-violet-800 ring-1 ring-violet-200">
+                <span key={t} className="mr-1 inline-block rounded bg-violet-50 px-1.5 font-mono text-3xs text-violet-800 ring-1 ring-violet-200">
                   {t}
                 </span>
               ))
@@ -106,10 +106,10 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
                       <span className="font-mono font-semibold text-slate-400">{hit.fusedRank}º</span>
                       <span className="font-mono font-semibold text-slate-800">{label(hit)}</span>
                       <span className="min-w-0 truncate font-medium text-slate-800">{hit.sectionHeading}</span>
-                      <span className="truncate text-[10px] text-slate-400">· {hit.documentTitle}</span>
+                      <span className="truncate text-3xs text-slate-500">· {hit.documentTitle}</span>
                     </div>
-                    {hit.content && <p className="mt-0.5 line-clamp-2 text-[10px] text-slate-500">{hit.content.replace(/\s+/g, ' ')}</p>}
-                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-[10px]">
+                    {hit.content && <p className="mt-0.5 line-clamp-3 text-xs text-slate-600">{hit.content.replace(/\s+/g, ' ')}</p>}
+                    <div className="mt-1.5 flex flex-wrap gap-1.5 text-3xs">
                       {hit.lexical && (
                         <span className="rounded bg-violet-50 px-1.5 py-0.5 text-violet-800 ring-1 ring-violet-200">
                           Palavras iguais
@@ -130,7 +130,7 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
                   type="button"
                   onClick={() => setShowAll((v) => !v)}
                   aria-expanded={showAll}
-                  className="mt-2 text-[11px] font-medium text-blue-700 hover:text-blue-900"
+                  className="mt-2 text-2xs font-medium text-blue-700 hover:text-blue-900"
                 >
                   {showAll ? `Mostrar só os ${SHORT_LIST} primeiros` : `Ver os ${candidates.length} trechos`}
                 </button>
@@ -149,7 +149,7 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
             <button
               type="button"
               onClick={() => onOpenInRerank(result.queryId)}
-              className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1 text-[11px] font-medium text-white hover:bg-blue-800"
+              className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-blue-700 px-2.5 py-1 text-2xs font-medium text-white hover:bg-blue-800"
             >
               Ver o que o reranking fez com eles <ArrowRight className="h-3 w-3" />
             </button>
@@ -161,7 +161,7 @@ const Trace: React.FC<{ result: SearchResult; onOpenInRerank: (id: string) => vo
         type="button"
         onClick={() => setShowSql((v) => !v)}
         aria-expanded={showSql}
-        className="mt-4 inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 hover:text-slate-900"
+        className="mt-4 inline-flex items-center gap-1 text-2xs font-medium text-slate-500 hover:text-slate-900"
       >
         {showSql ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         <Database className="h-3.5 w-3.5" /> Ver no banco (rag.queries)
@@ -217,7 +217,7 @@ export const QueryTraceList: React.FC<{
       description="Gravo toda pergunta em rag.queries, venha ela daqui, do chat ou da etapa Guardrails. Cada uma abre o caminho que fez: quem perguntou e quando, o embedding da pergunta e os trechos que a busca híbrida achou, com o motivo de cada um entrar."
     >
       {history.length === 0 ? (
-        <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">
+        <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-2xs text-slate-500">
           Nenhuma busca gravada ainda. Faça uma pergunta acima.
         </p>
       ) : (
@@ -231,7 +231,7 @@ export const QueryTraceList: React.FC<{
                   type="button"
                   onClick={() => toggle(q.id)}
                   aria-expanded={isOpen}
-                  className={`flex w-full items-start gap-2 px-3 py-2.5 text-left text-[11px] hover:bg-slate-50 ${isOpen ? 'bg-slate-50' : ''}`}
+                  className={`flex w-full items-start gap-2 px-3 py-2.5 text-left text-2xs hover:bg-slate-50 ${isOpen ? 'bg-slate-50' : ''}`}
                 >
                   {isOpen ? (
                     <ChevronDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
@@ -243,7 +243,7 @@ export const QueryTraceList: React.FC<{
                       {dateTime(q.createdAt)} · perfil {q.accessProfile}
                       {q.source ? ` · ${SOURCE_LABELS[q.source]}` : ''}
                     </span>
-                    <span className="block truncate text-xs font-medium text-slate-900">“{q.query}”</span>
+                    <span className="block truncate text-sm font-medium text-slate-900">“{q.query}”</span>
                   </span>
                   <span className="shrink-0 whitespace-nowrap text-slate-500">
                     {q.candidates} {q.candidates === 1 ? 'trecho' : 'trechos'}
@@ -253,11 +253,11 @@ export const QueryTraceList: React.FC<{
                   (result ? (
                     <Trace result={result} onOpenInRerank={onOpenInRerank} />
                   ) : loadingId === q.id ? (
-                    <p className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-3 text-[11px] text-slate-500">
+                    <p className="flex items-center gap-1.5 border-t border-slate-100 px-4 py-3 text-2xs text-slate-500">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" /> Carregando o rastro…
                     </p>
                   ) : (
-                    error && <p className="border-t border-slate-100 px-4 py-3 text-[11px] text-rose-700">{error}</p>
+                    error && <p className="border-t border-slate-100 px-4 py-3 text-2xs text-rose-700">{error}</p>
                   ))}
               </li>
             );

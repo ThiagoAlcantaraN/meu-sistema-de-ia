@@ -103,7 +103,7 @@ export const DocumentQueueStage: React.FC<DocumentQueueStageProps> = ({ state, o
             href="https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/blob/main/server/rag/documentQueue.ts"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900"
+            className="inline-flex shrink-0 items-center gap-1 text-2xs text-slate-600 hover:text-slate-900"
           >
             server/rag/documentQueue.ts <ExternalLink className="h-3 w-3" />
           </a>
@@ -118,7 +118,7 @@ export const DocumentQueueStage: React.FC<DocumentQueueStageProps> = ({ state, o
           ))}
         </dl>
         <details className="mt-4">
-          <summary className="cursor-pointer text-[11px] text-slate-600 hover:text-slate-900">Ver como o worker pega o próximo</summary>
+          <summary className="cursor-pointer text-2xs text-slate-600 hover:text-slate-900">Ver como o worker pega o próximo</summary>
           <div className="mt-2">
             <SqlSnippet title="Pegar um trabalho" sql={CLAIM_SQL} />
           </div>

@@ -61,7 +61,7 @@ export const ProfilePanel: React.FC = () => {
           <label htmlFor="mentor-profile" className="sr-only">
             Perfil
           </label>
-          <textarea id="mentor-profile" value={text} onChange={(e) => setText(e.target.value)} rows={22} className={`${inputClass} font-mono text-[13px] leading-relaxed`} />
+          <textarea id="mentor-profile" value={text} onChange={(e) => setText(e.target.value)} rows={22} className={`${inputClass} font-mono text-sm leading-relaxed`} />
           <div className="flex flex-wrap items-center gap-3">
             <button type="button" onClick={() => void save()} disabled={busy || !dirty} className={primaryButton}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

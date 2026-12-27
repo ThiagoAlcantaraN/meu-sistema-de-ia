@@ -52,20 +52,20 @@ const CodeBlock: React.FC<{ title: string; code: string; meta?: string }> = ({ t
   return (
     <div className="min-w-0 overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
       <div className="flex items-center justify-between gap-2 border-b border-slate-700 px-3 py-1.5">
-        <span className="min-w-0 truncate text-[11px] font-medium text-slate-200">{title}</span>
+        <span className="min-w-0 truncate text-2xs font-medium text-slate-200">{title}</span>
         <span className="flex shrink-0 items-center gap-2">
-          {meta && <span className="font-mono text-[10px] text-slate-400">{meta}</span>}
+          {meta && <span className="font-mono text-3xs text-slate-400">{meta}</span>}
           <button
             type="button"
             onClick={copy}
-            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] text-slate-300 hover:bg-slate-800 hover:text-white"
+            className="inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-2xs text-slate-300 hover:bg-slate-800 hover:text-white"
           >
             {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
             {copied ? 'Copiado' : 'Copiar'}
           </button>
         </span>
       </div>
-      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-[10px] leading-relaxed text-slate-100">{code}</pre>
+      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words p-3 font-mono text-3xs leading-relaxed text-slate-100">{code}</pre>
     </div>
   );
 };
@@ -112,7 +112,7 @@ const RunButton: React.FC<{ busy: boolean; onClick: () => void; children: React.
 );
 
 const ErrorText: React.FC<{ text: string | null }> = ({ text }) =>
-  text ? <p className="text-[11px] text-rose-700">{text}</p> : null;
+  text ? <p className="text-2xs text-rose-700">{text}</p> : null;
 
 // ---------------------------------------------------------------------------
 // 1. A API pura
@@ -148,12 +148,12 @@ const RawStep: React.FC<{ api: McpApi }> = ({ api }) => {
         </>
       }
     >
-      <p className="break-all rounded-md bg-slate-50 px-3 py-2 font-mono text-[11px] text-slate-700 ring-1 ring-slate-200">{api.request}</p>
+      <p className="break-all rounded-md bg-slate-50 px-3 py-2 font-mono text-2xs text-slate-700 ring-1 ring-slate-200">{api.request}</p>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[2fr_3fr]">
         <div className="min-w-0 space-y-3">
           <div>
-            <label htmlFor={`raw-${api.id}`} className="text-[11px] font-medium text-slate-700">
+            <label htmlFor={`raw-${api.id}`} className="text-2xs font-medium text-slate-700">
               {api.rawInput.label}
             </label>
             <div className="mt-1 flex gap-2">
@@ -169,13 +169,13 @@ const RawStep: React.FC<{ api: McpApi }> = ({ api }) => {
                 Chamar a API
               </RunButton>
             </div>
-            <p className="mt-1 text-[10px] text-slate-500">{api.rawInput.hint}</p>
+            <p className="mt-1 text-3xs text-slate-500">{api.rawInput.hint}</p>
           </div>
           <div>
-            <p className="text-[11px] font-medium text-slate-700">O que encontrei nessa resposta que atrapalha um agente</p>
+            <p className="text-2xs font-medium text-slate-700">O que encontrei nessa resposta que atrapalha um agente</p>
             <ul className="mt-1 space-y-1">
               {api.gotchas.map((g) => (
-                <li key={g} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">
+                <li key={g} className="flex gap-1.5 text-2xs leading-relaxed text-slate-600">
                   <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-amber-500" aria-hidden="true" />
                   {g}
                 </li>
@@ -192,7 +192,7 @@ const RawStep: React.FC<{ api: McpApi }> = ({ api }) => {
               code={typeof call.body === 'string' ? call.body : json(call.body)}
             />
           ) : (
-            <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-[11px] text-slate-500">
+            <p className="rounded-lg border border-dashed border-slate-200 p-6 text-center text-2xs text-slate-500">
               Chame a API para ver a resposta crua, ao vivo.
             </p>
           )}
@@ -217,14 +217,14 @@ const StepLine: React.FC<{ icon: React.ElementType; who: string; tone: string; c
       <Icon className="h-3.5 w-3.5" aria-hidden="true" />
     </span>
     <div className="min-w-0 flex-1">
-      <p className="text-[11px] font-semibold text-slate-800">{who}</p>
-      <div className="mt-0.5 text-[11px] leading-relaxed text-slate-600">{children}</div>
+      <p className="text-2xs font-semibold text-slate-800">{who}</p>
+      <div className="mt-0.5 text-2xs leading-relaxed text-slate-600">{children}</div>
     </div>
   </li>
 );
 
 const Payload: React.FC<{ value: unknown }> = ({ value }) => (
-  <pre className="mt-1 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 font-mono text-[10px] text-slate-700 ring-1 ring-slate-200">{json(value)}</pre>
+  <pre className="mt-1 whitespace-pre-wrap break-words rounded-md bg-slate-50 p-2 font-mono text-3xs text-slate-700 ring-1 ring-slate-200">{json(value)}</pre>
 );
 
 const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigured: boolean }> = ({ api, tool, claudeConfigured }) => {
@@ -262,8 +262,8 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
     >
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-medium text-slate-700">a) A definição: o que o modelo lê</p>
-          <p className="text-[10px] leading-relaxed text-slate-500">
+          <p className="text-2xs font-medium text-slate-700">a) A definição: o que o modelo lê</p>
+          <p className="text-3xs leading-relaxed text-slate-500">
             Mando no campo <code className="font-mono">tools</code> de cada chamada à API do Claude. Escrevi a{' '}
             <code className="font-mono">description</code> para o modelo decidir quando usar a tool; o{' '}
             <code className="font-mono">input_schema</code> (JSON Schema) diz que argumentos mandar.
@@ -271,12 +271,12 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
           {tool ? (
             <CodeBlock title="Definição enviada ao Claude (ao vivo)" code={json(tool)} />
           ) : (
-            <p className="text-[11px] text-slate-500">Carregando a definição…</p>
+            <p className="text-2xs text-slate-500">Carregando a definição…</p>
           )}
         </div>
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-medium text-slate-700">b) O adaptador: o código que roda no app</p>
-          <p className="text-[10px] leading-relaxed text-slate-500">
+          <p className="text-2xs font-medium text-slate-700">b) O adaptador: o código que roda no app</p>
+          <p className="text-3xs leading-relaxed text-slate-500">
             Nele resolvi o que atrapalhava na etapa 1. Versão resumida; o código inteiro está em{' '}
             <code className="font-mono">server/mcp/tools.ts</code>.
           </p>
@@ -285,7 +285,7 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
       </div>
 
       <div className="rounded-lg border border-slate-200 p-4">
-        <p className="text-[11px] font-medium text-slate-700">c) Funcionando: uma conversa com o Claude usando só essa tool</p>
+        <p className="text-2xs font-medium text-slate-700">c) Funcionando: uma conversa com o Claude usando só essa tool</p>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input
             aria-label="Mensagem para o Claude"
@@ -299,7 +299,7 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
             Perguntar ao Claude
           </RunButton>
         </div>
-        {!claudeConfigured && <p className="mt-1 text-[10px] text-amber-700">ANTHROPIC_API_KEY não configurada no servidor.</p>}
+        {!claudeConfigured && <p className="mt-1 text-3xs text-amber-700">ANTHROPIC_API_KEY não configurada no servidor.</p>}
         <ErrorText text={error} />
         {result && (
           <ol className="mt-4 space-y-3">
@@ -324,14 +324,14 @@ const ToolStep: React.FC<{ api: McpApi; tool: ClaudeTool | null; claudeConfigure
                 </StepLine>
               )
             )}
-            <li className="pl-8 text-[10px] text-slate-400">
+            <li className="pl-8 text-3xs text-slate-400">
               {result.model} · {result.usage.input} tokens de entrada, {result.usage.output} de saída, somando as chamadas
             </li>
           </ol>
         )}
       </div>
 
-      <p className="rounded-lg bg-amber-50 px-3 py-2 text-[11px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+      <p className="rounded-lg bg-amber-50 px-3 py-2 text-2xs leading-relaxed text-amber-900 ring-1 ring-amber-200">
         Até aqui, essa tradução vive <strong className="font-semibold">dentro deste app</strong>. Outro agente (outro sistema, o Claude
         Desktop, o Cursor, o agente de um parceiro) não enxerga nada disso: para usar a mesma API, teria que copiar a definição e o
         adaptador para dentro dele, e manter as cópias iguais.
@@ -380,7 +380,7 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
         <CodeBlock title="O servidor MCP responde" code={json(value.response)} meta={`HTTP ${value.status} · ${value.ms} ms`} />
       </div>
     ) : (
-      <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-[11px] text-slate-500">{empty}</p>
+      <p className="rounded-lg border border-dashed border-slate-200 p-4 text-center text-2xs text-slate-500">{empty}</p>
     );
 
   return (
@@ -403,7 +403,7 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
           <RunButton busy={busy === 'list'} onClick={() => send('list')}>
             tools/list
           </RunButton>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-2xs text-slate-500">
             O catálogo: é por ele que um agente descobre as tools. O schema se chama{' '}
             <code className="font-mono">inputSchema</code> aqui e <code className="font-mono">input_schema</code> na API do Claude:
             o cliente MCP de cada agente converte para o formato do seu modelo.
@@ -417,7 +417,7 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
           <RunButton busy={busy === 'call'} onClick={() => send('call')}>
             tools/call · {api.toolName}
           </RunButton>
-          <span className="text-[11px] text-slate-500">
+          <span className="text-2xs text-slate-500">
             O agente pede para rodar a tool; o servidor roda o adaptador e devolve o resultado em{' '}
             <code className="font-mono">content</code> (texto para o modelo) e <code className="font-mono">structuredContent</code>{' '}
             (JSON).
@@ -429,19 +429,19 @@ const McpStep: React.FC<{ api: McpApi }> = ({ api }) => {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <div className="min-w-0 space-y-1.5">
-          <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-700">
+          <p className="flex items-center gap-1.5 text-2xs font-medium text-slate-700">
             <Plug className="h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
             Como outro agente conecta
           </p>
           <CodeBlock title="Claude Code (terminal)" code={command} />
-          <p className="text-[10px] leading-relaxed text-slate-500">
+          <p className="text-3xs leading-relaxed text-slate-500">
             No Claude (site ou app), em Conectores, adicionando um conector personalizado com a URL{' '}
             <code className="break-all font-mono">{endpoint}</code>. Qualquer outro cliente MCP usa a mesma URL.
           </p>
         </div>
         <div className="min-w-0 space-y-1.5">
-          <p className="text-[11px] font-medium text-slate-700">Sem MCP × com MCP</p>
-          <div className="grid grid-cols-2 gap-2 text-[11px] leading-relaxed">
+          <p className="text-2xs font-medium text-slate-700">Sem MCP × com MCP</p>
+          <div className="grid grid-cols-2 gap-2 text-2xs leading-relaxed">
             <div className="rounded-lg bg-slate-50 p-3 ring-1 ring-slate-200">
               <p className="font-semibold text-slate-800">Tool dentro do app</p>
               <p className="mt-1 text-slate-600">Cada agente tem a sua cópia da tradução. 3 agentes × 2 APIs = 6 traduções para manter.</p>
@@ -526,8 +526,8 @@ const WhyMcp: React.FC = () => (
             <Icon className="h-3.5 w-3.5 text-blue-700" aria-hidden="true" />
             {title}
           </p>
-          <p className="mt-1 flex-1 text-[11px] leading-relaxed text-slate-600">{text}</p>
-          <p className={`mt-2 border-t border-slate-100 pt-2 text-[10px] leading-relaxed ${here ? 'text-slate-500' : 'text-slate-400'}`}>
+          <p className="mt-1 flex-1 text-2xs leading-relaxed text-slate-600">{text}</p>
+          <p className={`mt-2 border-t border-slate-100 pt-2 text-3xs leading-relaxed ${here ? 'text-slate-500' : 'text-slate-400'}`}>
             <span className="font-medium">Nesta tela:</span> {here ?? 'é uma razão de organização, não aparece numa demonstração.'}
           </p>
         </li>
@@ -537,7 +537,7 @@ const WhyMcp: React.FC = () => (
           <CircleAlert className="h-3.5 w-3.5" aria-hidden="true" />
           Quando não vale a pena
         </p>
-        <p className="mt-1 text-[11px] leading-relaxed text-amber-900/80">
+        <p className="mt-1 text-2xs leading-relaxed text-amber-900/80">
           Com um agente só, uma API só, ou num protótipo, eu ficaria com a tool dentro do app (etapa 2). O MCP acrescenta um servidor
           para manter, um salto de rede a mais e um ponto a proteger. E conectar um servidor MCP de terceiros é confiar nele: o que
           as tools devolvem entra no contexto do modelo e pode trazer instruções maliciosas (prompt injection).
@@ -589,7 +589,7 @@ export const McpModuleView: React.FC<McpModuleViewProps> = ({ onBackHome }) => {
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
         <nav aria-label="APIs" className="lg:sticky lg:top-28 lg:self-start">
-          <p className="mb-2 text-[11px] font-medium uppercase tracking-wide text-slate-500">APIs</p>
+          <p className="mb-2 text-2xs font-medium uppercase tracking-wide text-slate-500">APIs</p>
           <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-1">
             {MCP_APIS.map((a) => {
               const Icon = API_ICONS[a.id];
@@ -608,8 +608,8 @@ export const McpModuleView: React.FC<McpModuleViewProps> = ({ onBackHome }) => {
                       <Icon className="h-4 w-4" aria-hidden="true" />
                       {a.name}
                     </span>
-                    <span className={`mt-0.5 block text-[11px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>{a.provider}</span>
-                    <span className={`mt-1.5 inline-flex items-center gap-1 font-mono text-[10px] ${active ? 'text-slate-300' : 'text-slate-500'}`}>
+                    <span className={`mt-0.5 block text-2xs ${active ? 'text-slate-300' : 'text-slate-500'}`}>{a.provider}</span>
+                    <span className={`mt-1.5 inline-flex items-center gap-1 font-mono text-3xs ${active ? 'text-slate-300' : 'text-slate-500'}`}>
                       <Wrench className="h-3 w-3" aria-hidden="true" />
                       {a.toolName}
                     </span>
@@ -622,11 +622,11 @@ export const McpModuleView: React.FC<McpModuleViewProps> = ({ onBackHome }) => {
             href={api.docsUrl}
             target="_blank"
             rel="noreferrer"
-            className="mt-3 inline-flex items-center gap-1 text-[11px] text-blue-700 hover:underline"
+            className="mt-3 inline-flex items-center gap-1 text-2xs text-blue-700 hover:underline"
           >
             Documentação do {api.provider.split(' (')[0]} <ExternalLink className="h-3 w-3" />
           </a>
-          <div className="mt-4 hidden items-center gap-1 text-[10px] text-slate-400 lg:flex">
+          <div className="mt-4 hidden items-center gap-1 text-3xs text-slate-400 lg:flex">
             API pura <ArrowRight className="h-3 w-3" /> tool <ArrowRight className="h-3 w-3" /> servidor MCP
           </div>
         </nav>

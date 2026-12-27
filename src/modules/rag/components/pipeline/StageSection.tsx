@@ -13,7 +13,7 @@ export const StageSection: React.FC<StageSectionProps> = ({ step, title, descrip
   <section className="rounded-xl border border-slate-200 bg-white p-5">
     <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
       <div>
-        <p className="font-mono text-[11px] font-semibold text-blue-700">{step}</p>
+        <p className="font-mono text-2xs font-semibold text-blue-700">{step}</p>
         <h2 className="text-sm font-semibold text-slate-900">{title}</h2>
         <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-slate-500">{description}</p>
       </div>

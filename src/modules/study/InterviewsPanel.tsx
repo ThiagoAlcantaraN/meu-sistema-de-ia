@@ -201,7 +201,7 @@ const InterviewItem: React.FC<{
           <ChevronDown className={`h-4 w-4 shrink-0 text-slate-400 transition-transform ${open ? '' : '-rotate-90'}`} aria-hidden="true" />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium text-slate-900">{interview.company}</span>
-            <span className="block text-[11px] text-slate-500">
+            <span className="block text-2xs text-slate-500">
               {dateLabel(interview.createdAt)} · {interview.words.toLocaleString('pt-BR')} palavras{jobName ? ` · vaga ${jobName}` : ''}
             </span>
           </span>
@@ -235,7 +235,7 @@ const InterviewDetail: React.FC<{ interview: InterviewRow }> = ({ interview }) =
         <SubTitle>Notas</SubTitle>
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {a.scores.map((s) => (
-            <li key={s.dimension} className="grid gap-1 px-3 py-2 sm:grid-cols-[180px_110px_1fr] sm:items-center sm:gap-3">
+            <li key={s.dimension} className="grid gap-1 px-3 py-2 sm:grid-cols-[220px_135px_1fr] sm:items-center sm:gap-3">
               <span className="text-sm font-medium text-slate-900">{s.dimension}</span>
               <ScoreDots score={s.score} label={`${s.dimension}: ${s.score} de 5`} />
               <span className="text-xs text-slate-600">{s.comment}</span>
@@ -260,7 +260,7 @@ const InterviewDetail: React.FC<{ interview: InterviewRow }> = ({ interview }) =
         <ol className="space-y-3">
           {a.moments.map((m, i) => (
             <li key={i} className="space-y-2 rounded-lg border border-slate-200 p-3">
-              <span className={`inline-block rounded border px-1.5 py-0.5 text-[11px] font-medium ${KIND_STYLE[m.kind] ?? 'border-slate-200 bg-slate-50 text-slate-700'}`}>
+              <span className={`inline-block rounded border px-1.5 py-0.5 text-2xs font-medium ${KIND_STYLE[m.kind] ?? 'border-slate-200 bg-slate-50 text-slate-700'}`}>
                 {m.kind}
               </span>
               <blockquote className="border-l-2 border-slate-300 pl-3 text-sm italic text-slate-600">“{m.quote}”</blockquote>
@@ -289,7 +289,7 @@ const InterviewDetail: React.FC<{ interview: InterviewRow }> = ({ interview }) =
           <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
             {a.topics.map((t, i) => (
               <li key={i} className="flex flex-col gap-1 px-3 py-2 sm:flex-row sm:items-start sm:gap-3">
-                <span className={`w-16 shrink-0 rounded border px-1.5 py-0.5 text-center text-[11px] font-medium ${PERFORMANCE[t.performance].className}`}>
+                <span className={`w-16 shrink-0 rounded border px-1.5 py-0.5 text-center text-2xs font-medium ${PERFORMANCE[t.performance].className}`}>
                   {PERFORMANCE[t.performance].label}
                 </span>
                 <span className="min-w-0">

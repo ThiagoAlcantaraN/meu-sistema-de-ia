@@ -21,7 +21,7 @@ const Stop: React.FC<{ Icon: LucideIcon; title: string; note?: string; highlight
       <div className="flex flex-wrap items-center gap-1.5">
         <Icon className="h-4 w-4 shrink-0 text-blue-700" aria-hidden="true" />
         <h3 className="text-xs font-semibold text-slate-900">{title}</h3>
-        {note && <span className="ml-auto text-[11px] text-slate-500">{note}</span>}
+        {note && <span className="ml-auto text-2xs text-slate-500">{note}</span>}
       </div>
       <div className="mt-1.5 space-y-1.5 text-xs leading-relaxed text-slate-700">{children}</div>
     </div>
@@ -30,7 +30,7 @@ const Stop: React.FC<{ Icon: LucideIcon; title: string; note?: string; highlight
 
 const Quote: React.FC<{ label: string; children: React.ReactNode; strong?: boolean }> = ({ label, children, strong }) => (
   <div className={`rounded-md border px-3 py-2 ${strong ? 'border-blue-300 bg-blue-50' : 'border-slate-200 bg-slate-50'}`}>
-    <p className="text-[11px] text-slate-600">{label}</p>
+    <p className="text-2xs text-slate-600">{label}</p>
     <p className={strong ? 'font-medium text-blue-900' : 'text-slate-900'}>{children}</p>
   </div>
 );
@@ -114,17 +114,17 @@ export const QuestionTrail: React.FC<{ run: RunView; onOpenSearch: (run: RunView
           </Quote>
           <div className="grid gap-1.5 sm:grid-cols-2">
             <div className="rounded-md border border-slate-200 bg-white px-3 py-2">
-              <p className="text-[11px] text-slate-600">Para a busca por palavras: só os termos que importam</p>
+              <p className="text-2xs text-slate-600">Para a busca por palavras: só os termos que importam</p>
               <p className="mt-1 flex flex-wrap gap-1">
                 {queryTerms(searched).map((term) => (
-                  <span key={term} className="rounded bg-slate-100 px-1.5 py-px font-mono text-[11px] text-slate-800">
+                  <span key={term} className="rounded bg-slate-100 px-1.5 py-px font-mono text-2xs text-slate-800">
                     {term}
                   </span>
                 ))}
               </p>
             </div>
             <div className="rounded-md border border-slate-200 bg-white px-3 py-2">
-              <p className="text-[11px] text-slate-600">Para a busca por significado: o embedding da pergunta</p>
+              <p className="text-2xs text-slate-600">Para a busca por significado: o embedding da pergunta</p>
               <p className="mt-1">1024 números, gerados pelo mesmo modelo dos chunks, para eu poder comparar os dois.</p>
             </div>
           </div>

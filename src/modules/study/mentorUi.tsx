@@ -157,7 +157,7 @@ export const CoverageNote: React.FC<{ coverage: Coverage | undefined }> = ({ cov
   };
   return (
     <span className="mt-1 block text-xs text-slate-600">
-      <span className={`mr-1.5 inline-block rounded border px-1.5 py-0.5 text-[11px] font-medium ${className}`}>{text}</span>
+      <span className={`mr-1.5 inline-block rounded border px-1.5 py-0.5 text-2xs font-medium ${className}`}>{text}</span>
       {added.length > 0 && <span>Entrou: {names(added)}. </span>}
       {known.length > 0 && <span>{added.length ? 'Já tinha' : 'Cards'}: {names(known)}.</span>}
     </span>
@@ -237,7 +237,7 @@ export const DrillBox: React.FC<{
         {(error ?? speech.error) && <span className="text-xs text-rose-700">{error ?? speech.error}</span>}
       </div>
       {speech.supported && (
-        <p className="text-[11px] text-slate-500">
+        <p className="text-2xs text-slate-500">
           O ditado é do navegador: no Chrome, o áudio é transcrito pelo Google. Não guardo a gravação.
         </p>
       )}

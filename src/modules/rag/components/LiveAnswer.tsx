@@ -11,16 +11,16 @@ export const LiveAnswer: React.FC<{ live: LiveAsk }> = ({ live }) => (
         <MarkdownRenderer markdown={live.text} />
       </div>
     )}
-    <p role="status" className="inline-flex items-center gap-1.5 text-[11px] text-slate-600">
+    <p role="status" className="inline-flex items-center gap-1.5 text-2xs text-slate-600">
       <LoaderCircle className="h-3.5 w-3.5 shrink-0 animate-spin text-blue-700 motion-reduce:animate-none" aria-hidden="true" />
       {liveStatus(live)}
     </p>
-    {live.text && <p className="mt-1 text-[11px] text-amber-800">Rascunho: some da tela se a conferência reprovar.</p>}
+    {live.text && <p className="mt-1 text-2xs text-amber-800">Rascunho: some da tela se a conferência reprovar.</p>}
   </div>
 );
 
 export const VerifiedBadge: React.FC = () => (
-  <p className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-medium text-emerald-800">
+  <p className="mt-1.5 inline-flex items-center gap-1 text-2xs font-medium text-emerald-800">
     <BadgeCheck className="h-3.5 w-3.5" aria-hidden="true" /> Conferida com as fontes
   </p>
 );

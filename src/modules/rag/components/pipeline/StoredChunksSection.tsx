@@ -94,13 +94,13 @@ export const StoredChunksSection: React.FC<Props> = ({ documentId, chunks, busy,
           ))}
         </div>
         {sameProfile && chunks.length > 0 && (
-          <p className="text-[11px] text-slate-600">
+          <p className="text-2xs text-slate-600">
             {chunks[0].access_profile === 'Cliente'
               ? 'Os números estão iguais porque o documento inteiro está liberado para o Cliente.'
               : `Todos os trechos deste documento estão como ${chunks[0].access_profile}.`}
           </p>
         )}
-        <p className="text-[11px] text-slate-600">
+        <p className="text-2xs text-slate-600">
           <strong className="font-medium text-slate-800">Cliente</strong> é a pessoa de fora, que conversa com o agente: só vê o que eu libero
           para ela. <strong className="font-medium text-slate-800">Público Interno</strong> é qualquer pessoa que trabalha na empresa.
           {chunks.length > 0 && allowedFor('Cliente').length === 0 && ' Neste documento, ainda não liberei nenhuma seção para o Cliente.'}
@@ -108,7 +108,7 @@ export const StoredChunksSection: React.FC<Props> = ({ documentId, chunks, busy,
         {owner && (
           <details className="rounded-lg border border-slate-200 bg-white">
             <summary className="cursor-pointer px-3 py-2 text-xs font-medium text-blue-800">Definir quem vê cada seção</summary>
-            <p className="px-3 text-[11px] text-slate-600">
+            <p className="px-3 text-2xs text-slate-600">
               Vale na hora, para todos os chunks da seção, e continua valendo se eu reindexar. Não gera embedding de novo.
             </p>
             <ul className="mt-2 max-h-72 divide-y divide-slate-100 overflow-y-auto border-t border-slate-100">

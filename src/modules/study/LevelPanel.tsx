@@ -15,7 +15,7 @@ const TONE: Record<Level, string> = {
 };
 
 export const LevelBadge: React.FC<{ level: Level; label: string }> = ({ level, label }) => (
-  <span className={`inline-block shrink-0 rounded border px-1.5 py-0.5 text-[11px] font-semibold ${TONE[level]}`}>{label}</span>
+  <span className={`inline-block shrink-0 rounded border px-1.5 py-0.5 text-2xs font-semibold ${TONE[level]}`}>{label}</span>
 );
 
 /** O nível que uma resposta mostrou, por quê, e o que diria para soar um nível acima. */
@@ -86,7 +86,7 @@ const LevelScale: React.FC<{ report: LevelReport; standing: LevelStanding }> = (
       {report.scale.map((s, i) => (
         <span
           key={s.level}
-          className={`min-w-0 truncate text-[11px] ${s.level === standing.level ? 'font-semibold text-slate-900' : 'text-slate-500'}`}
+          className={`min-w-0 truncate text-2xs ${s.level === standing.level ? 'font-semibold text-slate-900' : 'text-slate-500'}`}
           style={{ flexGrow: (report.scale[i + 1]?.from ?? 100) - s.from, flexBasis: 0 }}
         >
           <span className="hidden sm:inline">{s.label}</span>

@@ -135,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <div className="min-w-0">
               <div className="text-sm font-semibold leading-snug">Quem sou eu</div>
               <div
-                className={`truncate text-xs leading-tight ${
+                className={`truncate text-2xs leading-tight ${
                   activeView === 'profile' ? 'text-slate-300' : 'text-slate-500'
                 }`}
               >
@@ -171,7 +171,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     {item.label}
                   </div>
                   <div
-                    className={`text-xs leading-tight mt-0.5 truncate ${
+                    className={`text-2xs leading-tight mt-0.5 truncate ${
                       isActive ? 'text-slate-300' : 'text-slate-500'
                     }`}
                   >
@@ -212,7 +212,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <div className="font-medium text-slate-800 truncate" title={activeDocument.title}>
             {activeDocument.title}
           </div>
-          <div className="flex items-center gap-1.5 font-mono tabular-nums text-[11px] text-slate-500">
+          <div className="flex items-center gap-1.5 font-mono tabular-nums text-2xs text-slate-500">
             <span>{activeDocument.sourceType.toUpperCase()}</span>
             <span aria-hidden="true">·</span>
             <span>{chunkCount} chunks</span>

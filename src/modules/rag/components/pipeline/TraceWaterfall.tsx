@@ -55,13 +55,13 @@ const inTreeOrder = (spans: TraceSpan[]) =>
 /** O rastro de uma pergunta em cascata: o que rodou, quando começou e quanto durou. */
 export const TraceWaterfall: React.FC<{ run: StoredAskRun }> = ({ run }) => {
   if (!run.spans?.length) {
-    return <p className="text-[11px] text-slate-500">Esta pergunta foi gravada antes de o rastreamento existir.</p>;
+    return <p className="text-2xs text-slate-500">Esta pergunta foi gravada antes de o rastreamento existir.</p>;
   }
   const total = Math.max(1, run.totalMs, ...run.spans.map((s) => s.startMs + s.ms));
 
   return (
     <div>
-      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-600">
+      <ul className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-2xs text-slate-600">
         {LEGEND.map((type) => (
           <li key={type} className="inline-flex items-center gap-1.5">
             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: TYPES[type].color }} aria-hidden="true" />
@@ -76,14 +76,14 @@ export const TraceWaterfall: React.FC<{ run: StoredAskRun }> = ({ run }) => {
           return (
             <li
               key={span.id}
-              className="grid grid-cols-[minmax(0,1fr)_3.5rem] items-center gap-x-2 px-3 py-1.5 sm:grid-cols-[minmax(0,15rem)_minmax(0,1fr)_3.5rem]"
+              className="grid grid-cols-[minmax(0,1fr)_4.5rem] items-center gap-x-2 px-3 py-1.5 sm:grid-cols-[minmax(0,17rem)_minmax(0,1fr)_4.5rem]"
             >
               <div className={`min-w-0 ${child ? 'pl-3' : ''}`}>
-                <p className={`text-[11px] ${child ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>
+                <p className={`text-2xs ${child ? 'text-slate-600' : 'font-semibold text-slate-900'}`}>
                   {spanName(span)}
                   {span.error && <span className="ml-1.5 font-semibold text-rose-700">falhou ({span.error})</span>}
                 </p>
-                {detail && <p className="text-[10px] leading-snug text-slate-500">{detail}</p>}
+                {detail && <p className="text-3xs leading-snug text-slate-500">{detail}</p>}
               </div>
               <div className="relative order-last col-span-2 mt-1 h-3 rounded-sm bg-slate-50 sm:order-none sm:col-span-1 sm:mt-0" aria-hidden="true">
                 <span
@@ -95,7 +95,7 @@ export const TraceWaterfall: React.FC<{ run: StoredAskRun }> = ({ run }) => {
                   }}
                 />
               </div>
-              <span className="text-right font-mono text-[10px] tabular-nums text-slate-600">{duration(span.ms)}</span>
+              <span className="text-right font-mono text-3xs tabular-nums text-slate-600">{duration(span.ms)}</span>
             </li>
           );
         })}

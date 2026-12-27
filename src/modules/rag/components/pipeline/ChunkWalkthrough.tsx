@@ -10,10 +10,10 @@ const hasTable = (chunk: StoredChunk) => /(^|\n)Tabela \((\d+ linhas?|linhas? \d
 
 const Step: React.FC<{ n: number; title: string; children: React.ReactNode }> = ({ n, title, children }) => (
   <li className="flex gap-3">
-    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-[11px] font-semibold text-white">
+    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-slate-900 font-mono text-2xs font-semibold text-white">
       {n}
     </span>
-    <div className="min-w-0 text-[11px] leading-relaxed text-slate-600">
+    <div className="min-w-0 text-2xs leading-relaxed text-slate-600">
       <p className="text-xs font-semibold text-slate-900">{title}</p>
       {children}
     </div>
@@ -120,7 +120,7 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
           )}
         </div>
         {withOverlap.length > 0 && !overlapped && (
-          <p className="mt-2 text-[11px] text-slate-600">
+          <p className="mt-2 text-2xs text-slate-600">
             Para ver um overlap neste documento,{' '}
             <button
               type="button"
@@ -135,10 +135,10 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
 
       <div className="space-y-3">
         <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
-          <p className="mb-1.5 font-mono text-[11px] font-semibold text-slate-700">
+          <p className="mb-1.5 font-mono text-2xs font-semibold text-slate-700">
             Chunk {label(chunk)} · {chunk.content.length} chars · ~{chunk.token_estimate} tokens
           </p>
-          <p ref={box} className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">
+          <p ref={box} className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-2xs leading-relaxed text-slate-700">
             {inherited > 0 && <Repeated>{chunk.content.slice(0, inherited)}</Repeated>}
             {chunk.content.slice(inherited, end)}
             {end < chunk.content.length && <Repeated>{chunk.content.slice(end)}</Repeated>}
@@ -146,11 +146,11 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
         </div>
         {next && (
           <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50 p-3">
-            <p className="font-mono text-[11px] font-semibold text-slate-700">
+            <p className="font-mono text-2xs font-semibold text-slate-700">
               Chunk {label(next)}
               {overlapped && ' – Overlap'} · {next.content.length} chars · ~{next.token_estimate} tokens
             </p>
-            <p className="mb-1.5 mt-0.5 text-[11px] text-slate-600">
+            <p className="mb-1.5 mt-0.5 text-2xs text-slate-600">
               {overlapped ? (
                 <>
                   Em <Repeated>âmbar</Repeated>, os {overlapped.overlap_chars} caracteres que ele repete do fim do {label(chunk)}.
@@ -159,7 +159,7 @@ export const ChunkWalkthrough: React.FC<{ documentId: string; chunks: StoredChun
                 <>Sem overlap. {noOverlapReason(chunk, next, chunkOverlap)}</>
               )}
             </p>
-            <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-slate-700">
+            <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words text-2xs leading-relaxed text-slate-700">
               {shared && <Repeated>{shared}</Repeated>}
               {next.content.slice(shared.length)}
             </p>

@@ -239,7 +239,7 @@ const Tile: React.FC<{ icon: typeof Users; label: string; value: string; note: s
       {label}
     </div>
     <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</div>
-    <div className="mt-0.5 text-[11px] text-slate-500">{note}</div>
+    <div className="mt-0.5 text-2xs text-slate-500">{note}</div>
   </div>
 );
 
@@ -268,7 +268,7 @@ const Table: React.FC<{ head: string[]; rows: string[][]; empty: string; mono?: 
                   className={`py-2.5 ${
                     i
                       ? 'whitespace-nowrap pl-4 text-right tabular-nums text-slate-700'
-                      : `min-w-40 break-words font-medium text-slate-900 ${mono ? 'font-mono text-[11px]' : ''}`
+                      : `min-w-40 break-words font-medium text-slate-900 ${mono ? 'font-mono text-2xs' : ''}`
                   }`}
                 >
                   {cell}

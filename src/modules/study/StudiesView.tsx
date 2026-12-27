@@ -157,7 +157,7 @@ export const StudiesView: React.FC = () => {
               Lembrança estimada hoje pelo FSRS, entre os conceitos que já estudei; acertos somam todas as revisões.
             </p>
             <div className="relative mt-4 overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-xs">
+              <table className="w-full min-w-[660px] text-left text-xs">
                 <thead className="text-slate-500">
                   <tr className="border-b border-slate-200">
                     <th className="py-2 pr-3 font-medium">Tema</th>
@@ -175,7 +175,7 @@ export const StudiesView: React.FC = () => {
                     <tr key={p.page}>
                       <td className="py-2.5 pr-3">
                         <div className="font-medium text-slate-900">{p.topic}</div>
-                        <div className="text-[11px] text-slate-500">{p.label}</div>
+                        <div className="text-2xs text-slate-500">{p.label}</div>
                       </td>
                       <td className="py-2.5 pr-3">
                         <Meter value={p.started / p.total} label={`${p.started} de ${p.total}`} />
@@ -189,7 +189,7 @@ export const StudiesView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => openSession(p.page)}
-                          className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                          className="rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-2xs font-medium text-emerald-800 hover:bg-emerald-100"
                         >
                           Estudar
                         </button>
@@ -239,7 +239,7 @@ const Tile: React.FC<{ icon: React.ComponentType<{ className?: string }>; label:
       {label}
     </div>
     <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</div>
-    {note && <div className="mt-0.5 text-[11px] text-slate-500">{note}</div>}
+    {note && <div className="mt-0.5 text-2xs text-slate-500">{note}</div>}
   </div>
 );
 
@@ -257,7 +257,7 @@ const XpChart: React.FC<{ days: StudyStats['days'] }> = ({ days }) => {
   const [hover, setHover] = useState<number | null>(null);
   const width = 560;
   const height = 160;
-  const pad = { top: 12, right: 8, bottom: 22, left: 32 };
+  const pad = { top: 12, right: 8, bottom: 26, left: 38 };
   const max = Math.max(10, ...days.map((d) => d.xp));
   const niceMax = Math.ceil(max / 10) * 10;
   const plotW = width - pad.left - pad.right;
@@ -273,7 +273,7 @@ const XpChart: React.FC<{ days: StudyStats['days'] }> = ({ days }) => {
         {[0, 0.5, 1].map((t) => (
           <g key={t}>
             <line x1={pad.left} x2={width - pad.right} y1={y(niceMax * t)} y2={y(niceMax * t)} stroke="#e2e8f0" strokeWidth={1} />
-            <text x={pad.left - 6} y={y(niceMax * t) + 3} textAnchor="end" className="fill-slate-400" fontSize={9}>
+            <text x={pad.left - 6} y={y(niceMax * t) + 4} textAnchor="end" className="fill-slate-400" fontSize={12}>
               {Math.round(niceMax * t)}
             </text>
           </g>
@@ -307,7 +307,7 @@ const XpChart: React.FC<{ days: StudyStats['days'] }> = ({ days }) => {
                 className="cursor-default focus:outline-none"
               />
               {(i % 2 === 1 || i === days.length - 1) && (
-                <text x={pad.left + slot * i + slot / 2} y={height - 6} textAnchor="middle" className="fill-slate-400" fontSize={9}>
+                <text x={pad.left + slot * i + slot / 2} y={height - 6} textAnchor="middle" className="fill-slate-400" fontSize={12}>
                   {shortDate(d.day)}
                 </text>
               )}
@@ -318,7 +318,7 @@ const XpChart: React.FC<{ days: StudyStats['days'] }> = ({ days }) => {
       </svg>
       {active && hover !== null && (
         <div
-          className="pointer-events-none absolute -translate-x-1/2 rounded-md bg-slate-900 px-2.5 py-1.5 text-[11px] text-white shadow"
+          className="pointer-events-none absolute -translate-x-1/2 rounded-md bg-slate-900 px-2.5 py-1.5 text-2xs text-white shadow"
           style={{ left: `${((pad.left + slot * hover + slot / 2) / width) * 100}%`, top: 0 }}
         >
           <div className="font-medium">{shortDate(active.day)}</div>

@@ -233,7 +233,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
               return (
                 <div key={msg.id} className="flex justify-end">
                   <div className="max-w-2xl rounded-lg bg-slate-900 px-4 py-3 text-xs leading-relaxed text-white space-y-1">
-                    <div className="text-[11px] text-slate-300 font-mono">
+                    <div className="text-2xs text-slate-300 font-mono">
                       Você · {msg.userProfile}
                     </div>
                     <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
@@ -248,7 +248,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
               <div key={msg.id} className="flex justify-start">
                 <div className="w-full max-w-3xl rounded-lg border border-slate-200 bg-slate-50/40 p-4 space-y-3">
                   {/* Metadado discreto da resposta */}
-                  <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-500 font-mono">
+                  <div className="flex flex-wrap items-center gap-2 text-2xs text-slate-500 font-mono">
                     <span className="font-semibold text-slate-800 font-sans text-xs">
                       TAI
                     </span>
@@ -281,7 +281,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                   {/* Fontes / Chunks que embasaram a resposta (exibição discreta e expansível) */}
                   {sources.length > 0 && (
                     <div className="border-t border-slate-200 pt-2.5 space-y-2">
-                      <div className="text-[11px] font-medium text-slate-500">
+                      <div className="text-2xs font-medium text-slate-500">
                         Fontes utilizadas na resposta ({sources.length}):
                       </div>
                       <div className="flex flex-wrap gap-1.5">
@@ -295,7 +295,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                               onClick={() =>
                                 setExpandedSourceKey(isExpanded ? null : sourceKey)
                               }
-                              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-[11px] font-mono transition-colors ${
+                              className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-2xs font-mono transition-colors ${
                                 isExpanded
                                   ? 'border-blue-600 bg-blue-50 text-blue-900'
                                   : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -332,7 +332,7 @@ export const AgentChatView: React.FC<AgentChatViewProps> = ({
                             key={`${sourceKey}-detail`}
                             className="rounded-md border border-slate-200 bg-white p-3 space-y-1.5"
                           >
-                            <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 font-mono">
+                            <div className="flex flex-wrap items-center justify-between gap-2 text-2xs text-slate-500 font-mono">
                               <span>
                                 {src.chunk.metadata.documentTitle} · {src.chunk.metadata.accessProfile}
                               </span>

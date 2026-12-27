@@ -5,6 +5,11 @@
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
+  /* Texto miúdo do site (listas, tabelas, notas): o menor é 13px. Mudou aqui, muda em todas as telas. */
+  --text-3xs: 0.8125rem;
+  --text-2xs: 0.84375rem;
+  --text-xs: 0.875rem;
+
   /* Cores da coruja assistente (mesmo azul-marinho do GSI-Flow: hsl(213 94% 28%)) */
   --color-coruja: #04418b;
   --color-coruja-muted: #eceff4;

@@ -210,7 +210,7 @@ export const ArchitectureMapsSection: React.FC = () => {
           ))}
         </div>
 
-        <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 text-2xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
           <span className="flex items-start gap-1.5">
             <Map className="mt-px h-3.5 w-3.5 shrink-0" />
             <span>

@@ -84,7 +84,7 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
                   >
                     <stage.Icon className="h-4 w-4 sm:h-6 sm:w-6" aria-hidden="true" />
                     <span
-                      className={`absolute -right-1 -top-1.5 flex h-4 w-4 items-center sm:-top-1 sm:h-5 sm:w-5 justify-center rounded-full font-mono text-[10px] font-semibold ring-2 ring-white ${
+                      className={`absolute -right-1 -top-1.5 flex h-4 w-4 items-center sm:-top-1 sm:h-5 sm:w-5 justify-center rounded-full font-mono text-3xs font-semibold ring-2 ring-white ${
                         isActive || isPast ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-600'
                       }`}
                     >
@@ -93,13 +93,13 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
                   </span>
                   {/* No celular só cabe o nome da etapa aberta; os outros ficam para o leitor de tela. */}
                   <span
-                    className={`mt-2 text-[10px] font-semibold leading-tight sm:text-[11px] xl:text-sm ${
+                    className={`mt-2 text-3xs font-semibold leading-tight sm:text-2xs xl:text-sm ${
                       isActive ? 'whitespace-nowrap text-slate-900 sm:whitespace-normal' : 'text-slate-600 max-sm:sr-only'
                     }`}
                   >
                     {stage.label}
                   </span>
-                  <span className="mt-0.5 hidden text-[11px] leading-snug text-slate-500 xl:block">{stage.caption}</span>
+                  <span className="mt-0.5 hidden text-2xs leading-snug text-slate-500 xl:block">{stage.caption}</span>
                 </button>
 
                 {/* Linha que liga esta etapa à próxima */}
@@ -146,9 +146,9 @@ export function PipelineStepper<Id extends string>({ stages, stations, activeId,
                     <s.Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                     {s.label}
                   </span>
-                  <span className={`mt-0.5 text-[11px] leading-tight ${tone.caption}`}>{s.caption}</span>
+                  <span className={`mt-0.5 text-2xs leading-tight ${tone.caption}`}>{s.caption}</span>
                   {Boolean(s.count) && (
-                    <span className="absolute -right-2 -top-2 rounded-full bg-slate-900 px-1.5 py-0.5 text-[10px] font-semibold tabular-nums text-white ring-2 ring-white">
+                    <span className="absolute -right-2 -top-2 rounded-full bg-slate-900 px-1.5 py-0.5 text-3xs font-semibold tabular-nums text-white ring-2 ring-white">
                       {s.count} agora
                     </span>
                   )}

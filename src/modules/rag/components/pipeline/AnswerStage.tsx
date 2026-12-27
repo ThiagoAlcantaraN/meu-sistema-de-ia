@@ -81,9 +81,9 @@ const CheckRow: React.FC<{ check: GuardrailCheck }> = ({ check }) => {
       <s.Icon className={`mt-0.5 h-4 w-4 shrink-0 ${s.className}`} aria-hidden="true" />
       <div className="min-w-0">
         <p className="text-xs font-medium text-slate-900">
-          {check.label} <span className={`text-[10px] font-semibold ${s.className}`}>· {s.label}</span>
+          {check.label} <span className={`text-3xs font-semibold ${s.className}`}>· {s.label}</span>
         </p>
-        <p className="text-[11px] leading-relaxed text-slate-600">{check.detail}</p>
+        <p className="text-2xs leading-relaxed text-slate-600">{check.detail}</p>
       </div>
     </li>
   );
@@ -92,7 +92,7 @@ const CheckRow: React.FC<{ check: GuardrailCheck }> = ({ check }) => {
 const NotRun: React.FC<{ text: string }> = ({ text }) => (
   <li className="flex gap-2">
     <MinusCircle className="mt-0.5 h-4 w-4 shrink-0 text-slate-400" aria-hidden="true" />
-    <p className="text-[11px] leading-relaxed text-slate-500">{text}</p>
+    <p className="text-2xs leading-relaxed text-slate-500">{text}</p>
   </li>
 );
 
@@ -141,7 +141,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
       {/* 7.1 Perguntar */}
       <section className="rounded-xl border border-slate-200 bg-white p-5">
         <header>
-          <p className="font-mono text-[11px] font-semibold text-blue-700">7.1</p>
+          <p className="font-mono text-2xs font-semibold text-blue-700">7.1</p>
           <h2 className="text-sm font-semibold text-slate-900">Resposta com os guardrails ligados</h2>
           <p className="mt-0.5 max-w-3xl text-xs leading-relaxed text-slate-500">
             Coloquei guardrails em <strong className="font-medium text-slate-700">toda pergunta real</strong>: verificações
@@ -189,7 +189,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
         </form>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span className="inline-flex items-center gap-1 text-[11px] text-slate-500">
+          <span className="inline-flex items-center gap-1 text-2xs text-slate-500">
             <Sparkles className="h-3.5 w-3.5" />
             Testar um guardrail:
           </span>
@@ -200,7 +200,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
               disabled={disabled}
               onClick={() => runExample(example.question)}
               title={example.question}
-              className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
+              className="rounded-full border border-slate-300 bg-white px-2.5 py-1 text-2xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-40"
             >
               {example.label}
             </button>
@@ -208,14 +208,14 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
         </div>
 
         {!claudeReady && ready && (
-          <p className="mt-3 text-[11px] text-amber-700">ANTHROPIC_API_KEY não configurada no servidor: a resposta não pode ser gerada.</p>
+          <p className="mt-3 text-2xs text-amber-700">ANTHROPIC_API_KEY não configurada no servidor: a resposta não pode ser gerada.</p>
         )}
         {live && (
           <div className="mt-3 rounded-lg border border-slate-200 p-4 text-sm text-slate-800">
             <LiveAnswer live={live} />
           </div>
         )}
-        {error && <p className="mt-3 text-[11px] font-medium text-rose-700">{error}</p>}
+        {error && <p className="mt-3 text-2xs font-medium text-rose-700">{error}</p>}
       </section>
 
       {result && g && verdict && (
@@ -226,13 +226,13 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
               <p className="text-sm font-semibold">{verdict.title}</p>
               <p className="text-xs leading-relaxed">{verdict.text}</p>
             </div>
-            <span className="ml-auto shrink-0 font-mono text-[11px] tabular-nums">{result.timingsMs.total} ms</span>
+            <span className="ml-auto shrink-0 font-mono text-2xs tabular-nums">{result.timingsMs.total} ms</span>
           </div>
 
           {/* 7.2 Trilha */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-[11px] font-semibold text-blue-700">7.2</p>
+              <p className="font-mono text-2xs font-semibold text-blue-700">7.2</p>
               <h2 className="text-sm font-semibold text-slate-900">O caminho da pergunta</h2>
               <p className="mt-0.5 text-xs text-slate-500">Cada verificação, na ordem em que rodou no servidor.</p>
             </header>
@@ -270,7 +270,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
                       {claudeCalled ? (
                         <li className="flex gap-2">
                           <MessageSquareText className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" aria-hidden="true" />
-                          <p className="text-[11px] leading-relaxed text-slate-600">
+                          <p className="text-2xs leading-relaxed text-slate-600">
                             {result.model} escreveu um rascunho com {result.sources.length} trecho(s) de contexto.
                           </p>
                         </li>
@@ -297,10 +297,10 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
               ].map((step) => (
                 <li key={step.n} className="rounded-lg border border-slate-200 bg-slate-50/60 p-3">
                   <div className="mb-2 flex items-center justify-between">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                    <p className="text-2xs font-semibold uppercase tracking-wide text-slate-500">
                       {step.n}. {step.title}
                     </p>
-                    {step.time ? <span className="font-mono text-[10px] tabular-nums text-slate-500">{step.time} ms</span> : null}
+                    {step.time ? <span className="font-mono text-3xs tabular-nums text-slate-500">{step.time} ms</span> : null}
                   </div>
                   {step.body}
                 </li>
@@ -313,7 +313,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
             <section className="rounded-xl border border-slate-200 bg-white p-5">
               <header className="flex flex-wrap items-end justify-between gap-2">
                 <div>
-                  <p className="font-mono text-[11px] font-semibold text-blue-700">7.3</p>
+                  <p className="font-mono text-2xs font-semibold text-blue-700">7.3</p>
                   <h2 className="text-sm font-semibold text-slate-900">Afirmações conferidas</h2>
                   <p className="mt-0.5 max-w-3xl text-xs text-slate-500">
                     Uso um segundo Claude para separar a resposta em afirmações e conferir cada uma contra os trechos. Tratei
@@ -325,8 +325,8 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
                 </p>
               </header>
               <div className="mt-3 overflow-x-auto rounded-lg border border-slate-200">
-                <table className="w-full min-w-[640px] text-left text-xs">
-                  <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
+                <table className="w-full min-w-[760px] text-left text-xs">
+                  <thead className="bg-slate-50 text-3xs uppercase tracking-wide text-slate-500">
                     <tr>
                       <th scope="col" className="px-3 py-2 font-semibold">Afirmação</th>
                       <th scope="col" className="px-3 py-2 font-semibold">Fontes</th>
@@ -338,7 +338,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
                     {g.claims.map((c, i) => (
                       <tr key={i}>
                         <td className="px-3 py-2 text-slate-900">{c.claim}</td>
-                        <td className="whitespace-nowrap px-3 py-2 font-mono text-[11px] text-slate-600">
+                        <td className="whitespace-nowrap px-3 py-2 font-mono text-2xs text-slate-600">
                           {c.sources.length ? c.sources.map((n) => `Fonte ${n}`).join(', ') : '—'}
                         </td>
                         <td className="whitespace-nowrap px-3 py-2">
@@ -352,7 +352,7 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
                             </span>
                           )}
                         </td>
-                        <td className="px-3 py-2 text-[11px] text-slate-600">{c.reason}</td>
+                        <td className="px-3 py-2 text-2xs text-slate-600">{c.reason}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -364,18 +364,18 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
           {/* 7.4 Resposta */}
           <section className="rounded-xl border border-slate-200 bg-white p-5">
             <header>
-              <p className="font-mono text-[11px] font-semibold text-blue-700">{g.claims.length ? '7.4' : '7.3'}</p>
+              <p className="font-mono text-2xs font-semibold text-blue-700">{g.claims.length ? '7.4' : '7.3'}</p>
               <h2 className="text-sm font-semibold text-slate-900">Resposta</h2>
             </header>
             <div className={`mt-3 grid grid-cols-1 gap-3 ${g.draftAnswer && g.verdict === 'blocked-output' ? 'lg:grid-cols-2' : ''}`}>
               {g.draftAnswer && g.verdict === 'blocked-output' && (
                 <div className="rounded-lg border border-rose-200 bg-rose-50/40 p-4">
-                  <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-rose-700">Rascunho do Claude (reprovado)</p>
+                  <p className="mb-2 text-2xs font-semibold uppercase tracking-wide text-rose-700">Rascunho do Claude (reprovado)</p>
                   <MarkdownRenderer markdown={g.draftAnswer} />
                 </div>
               )}
               <div className="rounded-lg border border-slate-200 p-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">A resposta final</p>
+                <p className="mb-2 text-2xs font-semibold uppercase tracking-wide text-slate-500">A resposta final</p>
                 <MarkdownRenderer markdown={result.answer} />
                 {result.route?.runId && <AnswerFeedback runId={result.route.runId} />}
               </div>
@@ -383,13 +383,13 @@ export const AnswerStage: React.FC<AnswerStageProps> = ({ ready, claudeReady, us
 
             {result.sources.length > 0 && (
               <div className="mt-4">
-                <p className="mb-2 inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                <p className="mb-2 inline-flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wide text-slate-500">
                   <FileSearch className="h-3.5 w-3.5" />
                   Trechos entregues ao Claude
                 </p>
                 <ul className="space-y-1.5">
                   {result.sources.map((s, i) => (
-                    <li key={s.chunkId} className="rounded-md border border-slate-200 px-3 py-2 text-[11px]">
+                    <li key={s.chunkId} className="rounded-md border border-slate-200 px-3 py-2 text-2xs">
                       <span className="font-mono font-semibold text-slate-900">Fonte {i + 1}</span>
                       <span className="text-slate-600">
                         {' '}

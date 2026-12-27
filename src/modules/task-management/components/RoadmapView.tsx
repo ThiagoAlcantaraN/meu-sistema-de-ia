@@ -124,13 +124,13 @@ const MiniStoryCard: React.FC<MiniStoryCardProps> = ({
       />
       <div className="pointer-events-none relative">
         <div className="flex items-center justify-between gap-1">
-          <span className="inline-flex items-center gap-1 font-mono text-[10px] font-semibold text-slate-500">
+          <span className="inline-flex items-center gap-1 font-mono text-3xs font-semibold text-slate-500">
             <span className={`h-1.5 w-1.5 rounded-full ${epicStyle.dot}`} aria-hidden="true" />
             {story.id}
           </span>
-          <span className="font-mono text-[9px] tabular-nums text-slate-400">{story.points} pts</span>
+          <span className="font-mono text-3xs tabular-nums text-slate-400">{story.points} pts</span>
         </div>
-        <p className="mt-0.5 line-clamp-2 text-[11px] font-medium leading-snug text-slate-800">{story.title}</p>
+        <p className="mt-0.5 line-clamp-2 text-2xs font-medium leading-snug text-slate-800">{story.title}</p>
       </div>
       <div className="relative -ml-1 mt-0.5">
         <PrioritizeControl
@@ -165,7 +165,7 @@ const ReleaseSummary: React.FC<ReleaseSummaryProps> = ({ release, epics, stories
         const style = EPIC_STYLES[epic.color];
         return (
           <div key={epic.id}>
-            <div className="flex items-start justify-between gap-2 text-[11px]">
+            <div className="flex items-start justify-between gap-2 text-2xs">
               <span className="font-medium leading-snug text-slate-800">
                 <span className="font-mono text-slate-400">{epic.id}</span> {epic.title}
               </span>
@@ -186,7 +186,7 @@ const ReleaseSummary: React.FC<ReleaseSummaryProps> = ({ release, epics, stories
       {STATUS_COLUMNS.map((column) => (
         <span
           key={column.id}
-          className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600"
+          className="inline-flex items-center gap-1 rounded-md bg-slate-100 px-1.5 py-0.5 text-3xs text-slate-600"
         >
           {column.label}
           <span className={`font-mono font-semibold tabular-nums ${COLUMN_ACCENT[column.id]}`}>
@@ -201,7 +201,7 @@ const ReleaseSummary: React.FC<ReleaseSummaryProps> = ({ release, epics, stories
     <div className={collapsed ? 'grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]' : ''}>
       <div>
         <span
-          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${badge.className}`}
+          className={`inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-3xs font-medium ring-1 ring-inset ${badge.className}`}
         >
           <badge.Icon className="h-3 w-3" />
           {badge.label}
@@ -209,14 +209,14 @@ const ReleaseSummary: React.FC<ReleaseSummaryProps> = ({ release, epics, stories
         <h3 className="mt-1.5 text-sm font-semibold text-slate-900">
           <span className="font-mono text-xs text-slate-400">{release.id}</span> {release.name}
         </h3>
-        <p className="mt-1 text-[11px] leading-relaxed text-slate-600">{release.goal}</p>
+        <p className="mt-1 text-2xs leading-relaxed text-slate-600">{release.goal}</p>
         {collapsed && <div className="mt-2">{statusCounts}</div>}
       </div>
 
       <div className={collapsed ? '' : 'mt-3 border-t border-slate-100 pt-3'}>
         <div className="flex items-baseline gap-1.5">
           <span className="font-mono text-lg font-semibold tabular-nums text-slate-900">{progress.percent}%</span>
-          <span className="text-[10px] text-slate-500">
+          <span className="text-3xs text-slate-500">
             {progress.done}/{progress.total} histórias · {progress.donePoints}/{progress.points} pts
           </span>
         </div>
@@ -296,7 +296,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <button
             type="button"
             onClick={() => setOrder(DEFAULT_ORDER)}
-            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-blue-700 hover:bg-blue-50"
+            className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium text-blue-700 hover:bg-blue-50"
           >
             <RotateCcw className="h-3 w-3" />
             Restaurar ordem original
@@ -305,7 +305,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         <button
           type="button"
           onClick={() => setAllCollapsed(!allCollapsed)}
-          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:border-slate-400"
+          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-2xs font-medium text-slate-700 hover:border-slate-400"
         >
           {allCollapsed ? <ChevronsUpDown className="h-3 w-3" /> : <ChevronsDownUp className="h-3 w-3" />}
           {allCollapsed ? 'Expandir tudo' : 'Recolher tudo'}
@@ -412,14 +412,14 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                       onClick={() => toggleCollapsed(release.id)}
                       aria-expanded={!closed}
                       aria-controls={`roadmap-kanban-${release.id}`}
-                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                      className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                     >
                       {closed ? 'Expandir' : 'Recolher'}
                       <ChevronDown className={`h-3.5 w-3.5 transition-transform ${closed ? '' : 'rotate-180'}`} />
                     </button>
                   </div>
 
-                  <div className={closed ? 'p-4' : 'grid grid-cols-1 lg:grid-cols-[260px_1fr]'}>
+                  <div className={closed ? 'p-4' : 'grid grid-cols-1 lg:grid-cols-[300px_1fr]'}>
                     <div className={closed ? '' : 'border-b border-slate-100 p-4 lg:border-b-0 lg:border-r'}>
                       <ReleaseSummary
                         release={release}
@@ -444,8 +444,8 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                           return (
                             <section key={column.id} aria-label={column.label} className="flex min-w-0 flex-col">
                               <header className="mb-1.5 flex items-center justify-between px-0.5">
-                                <h4 className="text-[11px] font-semibold text-slate-700">{column.label}</h4>
-                                <span className={`font-mono text-[10px] font-semibold tabular-nums ${COLUMN_ACCENT[column.id]}`}>
+                                <h4 className="text-2xs font-semibold text-slate-700">{column.label}</h4>
+                                <span className={`font-mono text-3xs font-semibold tabular-nums ${COLUMN_ACCENT[column.id]}`}>
                                   {columnStories.length}
                                 </span>
                               </header>
@@ -456,7 +456,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                                 }`}
                               >
                                 {columnStories.length === 0 ? (
-                                  <div className={`py-3 text-center text-[10px] ${over ? 'text-blue-700' : 'text-slate-400'}`}>
+                                  <div className={`py-3 text-center text-3xs ${over ? 'text-blue-700' : 'text-slate-400'}`}>
                                     {over ? 'Solte aqui' : '—'}
                                   </div>
                                 ) : (

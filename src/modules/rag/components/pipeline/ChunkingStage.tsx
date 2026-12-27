@@ -128,7 +128,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
 
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-100 px-3 py-2 font-mono text-[11px] tabular-nums text-slate-600">
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-slate-100 px-3 py-2 font-mono text-2xs tabular-nums text-slate-600">
         <span className="max-w-[18rem] truncate font-semibold text-slate-800">{doc.file_name}</span>
         <span aria-hidden="true">·</span>
         <span>{chunks.length} chunks em rag.chunks</span>
@@ -272,7 +272,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
         {embeddingChunk && (
           <>
             <div className="mb-5">
-              <label htmlFor="embedding-chunk" className="mb-1 block text-[11px] font-medium text-slate-700">
+              <label htmlFor="embedding-chunk" className="mb-1 block text-2xs font-medium text-slate-700">
                 Chunk
               </label>
               <select
@@ -291,7 +291,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
                 chunks={chunks.slice(chunks.indexOf(embeddingChunk), chunks.indexOf(embeddingChunk) + 2)}
                 caption="O texto de cada chunk e o embedding gravado ao lado dele"
               />
-              <p className="mt-2 text-[11px] leading-relaxed text-slate-600">
+              <p className="mt-2 text-2xs leading-relaxed text-slate-600">
                 É assim que guardo em rag.chunks: o texto numa coluna e, na mesma linha, os números que a Cohere devolveu para ele. Abaixo,
                 o vetor completo do chunk {label(embeddingChunk)}.
               </p>
@@ -314,13 +314,13 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
                       />
                     ))}
                   </div>
-                  <p className="mt-1.5 text-[10px] text-slate-500">
+                  <p className="mt-1.5 text-3xs text-slate-500">
                     {vector.length} posições · <span className="text-blue-700">azul</span> positivo ·{' '}
                     <span className="text-orange-700">laranja</span> negativo
                   </p>
                 </>
               ) : (
-                <p className="flex h-40 w-64 items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 text-[11px] text-slate-500">
+                <p className="flex h-40 w-64 items-center justify-center gap-2 rounded-md border border-dashed border-slate-200 text-2xs text-slate-500">
                   {embeddingError ?? (
                     <>
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -331,9 +331,9 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
               )}
             </div>
 
-            <div className="min-w-0 space-y-3 text-[11px] leading-relaxed text-slate-600">
+            <div className="min-w-0 space-y-3 text-2xs leading-relaxed text-slate-600">
               {vector.length > 0 && (
-                <p className="break-all font-mono text-[10px] text-slate-500">
+                <p className="break-all font-mono text-3xs text-slate-500">
                   [{vector.slice(0, 6).map((v) => v.toFixed(4)).join(', ')}, … mais {vector.length - 6}]
                 </p>
               )}
@@ -355,7 +355,7 @@ export const ChunkingStage: React.FC<ChunkingStageProps> = ({ ready, busy, detai
               </div>
               <div>
                 <p className="mb-1 font-semibold text-slate-800">Calculado no próprio Postgres</p>
-                <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-slate-100">
+                <pre className="overflow-x-auto rounded-md bg-slate-900 p-3 font-mono text-3xs leading-relaxed text-slate-100">
                   {NEIGHBOURS_SQL}
                 </pre>
               </div>

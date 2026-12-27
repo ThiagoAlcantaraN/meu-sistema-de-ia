@@ -20,12 +20,12 @@ const Box: React.FC<{
       <Icon className={`h-4 w-4 ${tone === 'dark' ? 'text-slate-300' : 'text-slate-500'}`} />
       <span className="text-xs font-semibold">{title}</span>
     </div>
-    <p className={`mt-1 text-[11px] leading-snug ${tone === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>
+    <p className={`mt-1 text-2xs leading-snug ${tone === 'dark' ? 'text-slate-300' : 'text-slate-600'}`}>
       {subtitle}
     </p>
     {path && (
       <code
-        className={`mt-2 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] ${
+        className={`mt-2 inline-block rounded px-1.5 py-0.5 font-mono text-3xs ${
           tone === 'dark' ? 'bg-white/10 text-slate-200' : 'bg-slate-100 text-slate-600'
         }`}
       >
@@ -37,7 +37,7 @@ const Box: React.FC<{
 );
 
 const Arrow: React.FC<{ label: string }> = ({ label }) => (
-  <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-1 py-1 text-[10px] text-slate-500">
+  <div className="flex shrink-0 flex-col items-center justify-center gap-0.5 px-1 py-1 text-3xs text-slate-500">
     <ArrowRight className="hidden h-4 w-4 lg:block" />
     <ArrowDown className="h-4 w-4 lg:hidden" />
     <span className="font-mono">{label}</span>
@@ -53,12 +53,12 @@ export const SystemOverviewSection: React.FC = () => (
     </div>
 
     <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4">
-      <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Em execução</div>
+      <div className="text-2xs font-semibold uppercase tracking-wide text-slate-500">Em execução</div>
       <div className="flex flex-col items-stretch lg:flex-row">
         <Box icon={Globe} title="Navegador (SPA React)" subtitle="Interface com um módulo por tela" path="src/modules/*">
           <div className="mt-2 flex flex-wrap gap-1">
             {MODULES.map((m) => (
-              <span key={m} className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] text-slate-600">
+              <span key={m} className="rounded bg-slate-100 px-1.5 py-0.5 text-3xs text-slate-600">
                 {m}
               </span>
             ))}
@@ -76,7 +76,7 @@ export const SystemOverviewSection: React.FC = () => (
         <Box icon={Sparkles} title="Claude (Anthropic)" subtitle="Geração com base só nos trechos autorizados" path="server/ai/" />
       </div>
 
-      <div className="pt-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Entrega contínua</div>
+      <div className="pt-2 text-2xs font-semibold uppercase tracking-wide text-slate-500">Entrega contínua</div>
       <div className="flex flex-col items-stretch lg:flex-row">
         <Box icon={GitBranch} title="GitHub" subtitle="Push na main dispara o pipeline" path=".github/workflows/" />
         <Arrow label="CI: tsc + build" />

@@ -67,11 +67,11 @@ export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({
       >
         <Flag className={`mt-px shrink-0 ${compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} ${style ? 'fill-current' : ''}`} />
         <span className="leading-tight">
-          <span className={`block font-semibold ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+          <span className={`block font-semibold ${compact ? 'text-3xs' : 'text-2xs'}`}>
             {style ? 'Priorizado' : 'Priorizar'}
           </span>
           {style && (
-            <span className={`block font-mono font-semibold ${compact ? 'text-[10px]' : 'text-[11px]'}`}>
+            <span className={`block font-mono font-semibold ${compact ? 'text-3xs' : 'text-2xs'}`}>
               {style.hashtag}
             </span>
           )}
@@ -87,7 +87,7 @@ export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({
             menuAlign === 'right' ? 'right-0' : 'left-0'
           }`}
         >
-          <div className="px-3 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+          <div className="px-3 pb-1 pt-1.5 text-3xs font-semibold uppercase tracking-wide text-slate-400">
             Priorizar por objetivo
           </div>
           {DRIVER_ORDER.map((option) => {
@@ -105,7 +105,7 @@ export const PrioritizeControl: React.FC<PrioritizeControlProps> = ({
                 <span className={`mt-1 h-2.5 w-2.5 shrink-0 rounded-full ${optionStyle.dot}`} aria-hidden="true" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-xs font-medium text-slate-900">{optionStyle.label}</span>
-                  <span className="block text-[11px] text-slate-500">{optionStyle.description}</span>
+                  <span className="block text-2xs text-slate-500">{optionStyle.description}</span>
                 </span>
                 {selected && <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-700" />}
               </button>

@@ -16,8 +16,8 @@ export const TechStackSection: React.FC = () => (
           <dl className="space-y-2">
             {layer.items.map((item) => (
               <div key={item.name}>
-                <dt className="font-mono text-[11px] font-semibold text-blue-700">{item.name}</dt>
-                <dd className="text-[11px] leading-relaxed text-slate-600">{item.why}</dd>
+                <dt className="font-mono text-2xs font-semibold text-blue-700">{item.name}</dt>
+                <dd className="text-2xs leading-relaxed text-slate-600">{item.why}</dd>
               </div>
             ))}
           </dl>

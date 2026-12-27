@@ -64,7 +64,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({
 
       <div className="pointer-events-none relative">
         <div className="flex items-center justify-between gap-2">
-          <span className="inline-flex items-center gap-0.5 font-mono text-[11px] font-semibold text-slate-500">
+          <span className="inline-flex items-center gap-0.5 font-mono text-2xs font-semibold text-slate-500">
             {onDragStart && (
               <GripVertical
                 className="-ml-1 h-3.5 w-3.5 text-slate-300 transition-colors group-hover:text-slate-500"
@@ -74,7 +74,7 @@ export const StoryCard: React.FC<StoryCardProps> = ({
             {story.id}
           </span>
           <span
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ring-1 ring-inset ${epicStyle.badge}`}
+            className={`rounded px-1.5 py-0.5 text-3xs font-medium ring-1 ring-inset ${epicStyle.badge}`}
             title={epic.title}
           >
             {epic.id}
@@ -82,11 +82,11 @@ export const StoryCard: React.FC<StoryCardProps> = ({
         </div>
 
         <div className="mt-1.5 text-xs font-semibold leading-snug text-slate-900">{story.title}</div>
-        <div className="mt-0.5 text-[11px] leading-tight text-slate-500">
+        <div className="mt-0.5 text-2xs leading-tight text-slate-500">
           {feature.id} · {feature.title}
         </div>
 
-        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-3xs">
           <span className={`rounded px-1.5 py-0.5 font-medium ${priority.pill}`}>{priority.label}</span>
           <span className="rounded bg-white/70 px-1.5 py-0.5 font-mono font-medium text-slate-600 ring-1 ring-inset ring-slate-200">
             {story.points} pts

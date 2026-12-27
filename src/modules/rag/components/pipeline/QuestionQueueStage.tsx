@@ -73,13 +73,13 @@ export const QuestionQueueStage: React.FC<QuestionQueueStageProps> = ({ ready, q
               <input type="checkbox" checked={useCache} disabled={sending} onChange={(e) => setUseCache(e.target.checked)} className="h-3.5 w-3.5 accent-blue-600" />
               Consultar o cache antes
             </label>
-            <p className="w-full text-[11px] leading-relaxed text-slate-600">
+            <p className="w-full text-2xs leading-relaxed text-slate-600">
               Na primeira vez a fila enche. Repita com o cache ligado: as respostas já estão guardadas e ninguém espera. Desligue o cache para encher a
               fila de novo. São chamadas de verdade ao Claude e à Cohere
               {avgUsd ? `, em média ${avgUsd.toLocaleString('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 3 })} por pergunta` : ''}.
             </p>
             {error && (
-              <p role="alert" className="w-full text-[11px] text-rose-800">
+              <p role="alert" className="w-full text-2xs text-rose-800">
                 {error}
               </p>
             )}
@@ -107,7 +107,7 @@ export const QuestionQueueStage: React.FC<QuestionQueueStageProps> = ({ ready, q
             href="https://github.com/ThiagoAlcantaraN/meu-sistema-de-ia/blob/main/server/rag/questionQueue.ts"
             target="_blank"
             rel="noreferrer"
-            className="inline-flex shrink-0 items-center gap-1 text-[11px] text-slate-600 hover:text-slate-900"
+            className="inline-flex shrink-0 items-center gap-1 text-2xs text-slate-600 hover:text-slate-900"
           >
             server/rag/questionQueue.ts <ExternalLink className="h-3 w-3" />
           </a>

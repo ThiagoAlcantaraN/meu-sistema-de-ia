@@ -9,11 +9,11 @@ export const ChatBubbles: React.FC<{ turns: Turn[]; current: number }> = ({ turn
       return (
         <li key={i} className={`flex ${person ? 'justify-end' : 'justify-start'}`}>
           <div
-            className={`max-w-[85%] rounded-xl px-3 py-1.5 text-[13px] leading-snug text-slate-900 shadow-sm sm:max-w-[70%] ${
+            className={`max-w-[85%] rounded-xl px-3 py-1.5 text-sm leading-snug text-slate-900 shadow-sm sm:max-w-[70%] ${
               person ? 'rounded-tr-none bg-[#d9fdd3]' : 'rounded-tl-none bg-white'
             } ${i === current ? 'ring-2 ring-blue-600' : ''}`}
           >
-            <p className={`text-[11px] font-semibold ${person ? 'text-emerald-800' : 'text-blue-800'}`}>
+            <p className={`text-2xs font-semibold ${person ? 'text-emerald-800' : 'text-blue-800'}`}>
               {person ? 'Pessoa' : 'Agente'}
               {i === current && turns.length > 1 && <span className="font-normal text-slate-600"> · agora</span>}
             </p>

@@ -31,7 +31,7 @@ export const DefensePanel: React.FC = () => {
         <ol className="grid gap-3 text-sm text-slate-700 sm:grid-cols-2">
           {STEPS.map((step, i) => (
             <li key={step} className="flex gap-2.5">
-              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-[11px] font-semibold text-emerald-800">
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-2xs font-semibold text-emerald-800">
                 {i + 1}
               </span>
               {step}

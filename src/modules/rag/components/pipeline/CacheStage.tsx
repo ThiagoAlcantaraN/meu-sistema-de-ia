@@ -132,7 +132,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
             {busy ? 'Perguntando…' : 'Perguntar'}
           </button>
         </form>
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-600">
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-slate-600">
           A mesma pergunta de dois jeitos:
           {SAME_QUESTION.map((ex) => (
             <button
@@ -150,7 +150,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
           ))}
         </div>
         {error && (
-          <p role="alert" className="mt-2 rounded-md bg-rose-50 px-3 py-2 text-[11px] text-rose-800">
+          <p role="alert" className="mt-2 rounded-md bg-rose-50 px-3 py-2 text-2xs text-rose-800">
             {error}
           </p>
         )}
@@ -163,7 +163,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
 
         {run && cache ? (
           <div className="mt-4">
-            <label className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+            <label className="flex flex-wrap items-center gap-2 text-2xs text-slate-600">
               Pergunta
               <select
                 value={run.id}
@@ -187,7 +187,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
                       <p className="mt-1 inline-flex items-center gap-1 text-sm font-semibold">
                         <Icon className="h-4 w-4" aria-hidden="true" /> {ANSWER[r.result]}
                       </p>
-                      <p className="mt-1 break-words text-[11px] leading-relaxed">{r.text}</p>
+                      <p className="mt-1 break-words text-2xs leading-relaxed">{r.text}</p>
                     </li>
                     <li aria-hidden="true" className="hidden items-center text-slate-400 lg:flex">
                       <ArrowRight className="h-4 w-4" />
@@ -198,7 +198,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
               <li className={`rounded-lg border p-3 ${cache.status === 'hit' ? 'border-emerald-600 bg-emerald-700 text-white' : 'border-amber-300 bg-amber-50 text-amber-950'}`}>
                 <p className="text-xs font-semibold">{cache.status === 'hit' ? 'Saiu do cache' : 'Foi para a fila'}</p>
                 <p className="mt-1 text-sm font-semibold tabular-nums">{seconds(run.totalMs)}</p>
-                <p className="mt-1 text-[11px] leading-relaxed">
+                <p className="mt-1 text-2xs leading-relaxed">
                   {cache.status === 'hit'
                     ? `Evitou ${(cache.savedUsd ?? 0).toLocaleString('pt-BR', { style: 'currency', currency: 'USD', maximumFractionDigits: 4 })} e ${seconds(cache.savedMs ?? 0)} de busca, resposta e verificação.`
                     : cache.stored
@@ -206,7 +206,7 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
                       : 'A resposta não foi guardada: só entra a aprovada na verificação e feita sem conversa antes.'}
                 </p>
                 {cache.status !== 'hit' && (
-                  <button type="button" onClick={onOpenQueue} className="mt-1 text-[11px] font-semibold underline underline-offset-2">
+                  <button type="button" onClick={onOpenQueue} className="mt-1 text-2xs font-semibold underline underline-offset-2">
                     Ver a fila de perguntas
                   </button>
                 )}
@@ -227,8 +227,8 @@ export const CacheStage: React.FC<CacheStageProps> = ({ ready, claudeReady, user
           <p className="text-xs text-slate-600">Vazio. A primeira resposta aprovada entra aqui.</p>
         ) : (
           <div className="overflow-x-auto rounded-lg border border-slate-200">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] text-slate-600">
+            <table className="w-full min-w-[760px] text-left text-xs">
+              <thead className="bg-slate-50 text-2xs text-slate-600">
                 <tr>
                   <th scope="col" className="px-3 py-2 font-semibold">Pergunta</th>
                   <th scope="col" className="px-3 py-2 font-semibold">Perfil</th>

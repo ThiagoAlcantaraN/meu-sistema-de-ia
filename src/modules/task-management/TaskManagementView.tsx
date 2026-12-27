@@ -110,9 +110,9 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {metrics.map((m) => (
           <div key={m.label} className="rounded-lg border border-slate-200 bg-white px-3 py-2.5">
-            <div className="text-[11px] text-slate-500">{m.label}</div>
+            <div className="text-2xs text-slate-500">{m.label}</div>
             <div className="font-mono text-lg font-semibold tabular-nums text-slate-900">{m.value}</div>
-            {m.hint && <div className="text-[10px] text-slate-400">{m.hint}</div>}
+            {m.hint && <div className="text-3xs text-slate-400">{m.hint}</div>}
           </div>
         ))}
       </div>
@@ -169,7 +169,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
           <button
             type="button"
             onClick={() => setEpicFilter('all')}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+            className={`rounded-full px-2.5 py-1 text-2xs font-medium ring-1 ring-inset transition-colors ${
               epicFilter === 'all' ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
             }`}
           >
@@ -181,7 +181,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
               type="button"
               onClick={() => setEpicFilter(epic.id)}
               title={epic.title}
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-2xs font-medium ring-1 ring-inset transition-colors ${
                 epicFilter === epic.id ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-600 ring-slate-200 hover:ring-slate-300'
               }`}
             >
@@ -201,7 +201,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
                 <Flag className="h-3.5 w-3.5" />
                 Priorização por objetivo de negócio
               </div>
-              <p className="mt-0.5 text-[11px] text-slate-500">
+              <p className="mt-0.5 text-2xs text-slate-500">
                 Use o botão Priorizar de cada cartão para dizer qual objetivo ele atende.
               </p>
             </div>
@@ -213,7 +213,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
                   <span
                     key={driver}
                     title={style.description}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-semibold ring-1 ring-inset ${style.chip}`}
+                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-2xs font-semibold ring-1 ring-inset ${style.chip}`}
                   >
                     {style.hashtag}
                     <span className="tabular-nums opacity-70">{count}</span>
@@ -222,7 +222,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
               })}
             </div>
           </div>
-          <div className="flex flex-col gap-1 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 text-2xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <span>
               Arraste os cartões entre as colunas, ou abra um cartão e use "Mover para". As mudanças valem
               para esta visita e voltam ao histórico real ao recarregar.
@@ -247,7 +247,7 @@ export const TaskManagementView: React.FC<TaskManagementViewProps> = ({ onBackHo
       )}
       {tab === 'roadmap' && (
         <>
-          <div className="flex flex-col gap-1 text-[11px] text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-col gap-1 text-2xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
             <span>
               Cada release mostra as histórias dela em cada fase. Arraste os cartões entre as colunas, priorize
               ou clique para ver o detalhe. Arraste a alça de uma release para mudar a ordem do roadmap.

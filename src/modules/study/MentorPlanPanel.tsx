@@ -80,7 +80,7 @@ export const MentorPlanPanel: React.FC<{ trackTopics: Map<string, string> }> = (
                       <button
                         type="button"
                         onClick={() => openSession(p.track)}
-                        className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-medium text-emerald-800 hover:bg-emerald-100"
+                        className="mt-1 inline-flex items-center gap-1.5 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-2xs font-medium text-emerald-800 hover:bg-emerald-100"
                       >
                         <GraduationCap className="h-3.5 w-3.5" />
                         Estudar {trackTopics.get(p.track) ?? 'a trilha'}
@@ -97,7 +97,7 @@ export const MentorPlanPanel: React.FC<{ trackTopics: Map<string, string> }> = (
               <SubTitle>A semana</SubTitle>
               <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
                 {data.plan.week.map((d, i) => (
-                  <li key={i} className="grid grid-cols-[72px_1fr] gap-2 px-3 py-2 text-sm">
+                  <li key={i} className="grid grid-cols-[88px_1fr] gap-2 px-3 py-2 text-sm">
                     <span className="font-medium text-slate-900">{d.day}</span>
                     <span className="text-slate-700">{d.task}</span>
                   </li>

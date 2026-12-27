@@ -168,7 +168,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
                   <div className="flex items-center justify-between text-xs mb-1">
                     <span className="font-semibold">{sample.domain}</span>
                     <span
-                      className={`font-mono text-[11px] ${
+                      className={`font-mono text-2xs ${
                         active ? 'text-slate-300' : 'text-slate-500'
                       }`}
                     >
@@ -207,7 +207,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
                 Instrução de Sistema + Entrada do Usuário
               </div>
               <div className="rounded-md border border-slate-200 bg-slate-50 p-3 space-y-1.5 text-slate-800">
-                <div className="font-mono text-[11px] text-slate-500">
+                <div className="font-mono text-2xs text-slate-500">
                   system: {selectedSample.systemPrompt}
                 </div>
                 <div>user: {selectedSample.userInput}</div>
@@ -228,7 +228,7 @@ export const FineTuningModuleView: React.FC<FineTuningModuleViewProps> = ({
                 <div className="font-medium text-slate-900 mb-1.5">
                   Modelo Ajustado (Alvo JSONL / SFT)
                 </div>
-                <pre className="rounded-md border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100 whitespace-pre-wrap min-h-[110px]">
+                <pre className="rounded-md border border-slate-200 bg-slate-900 p-3 font-mono text-2xs leading-relaxed text-slate-100 whitespace-pre-wrap [overflow-wrap:anywhere] min-h-[110px]">
                   {selectedSample.fineTunedOutput}
                 </pre>
               </div>

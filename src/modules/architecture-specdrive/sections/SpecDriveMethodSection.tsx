@@ -43,7 +43,7 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
             {LEVELS.map(({ icon: Icon, name, text }, i) => (
               <li key={name} className="flex gap-2.5" style={{ paddingLeft: `${i * 8}px` }}>
                 <Icon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
-                <div className="text-[11px] leading-relaxed">
+                <div className="text-2xs leading-relaxed">
                   <span className="font-semibold text-slate-900">{name}:</span>{' '}
                   <span className="text-slate-600">{text}</span>
                 </div>
@@ -55,7 +55,7 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
         {/* Exemplo real */}
         <div className="rounded-lg border border-slate-200 bg-white p-4 xl:col-span-4">
           <h3 className="mb-3 text-xs font-semibold text-slate-900">Exemplo real deste projeto</h3>
-          <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-[11px] leading-relaxed text-slate-700">
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-2xs leading-relaxed text-slate-700">
             <div className="mb-1 font-mono font-semibold text-slate-500">
               {example.id} · {example.title}
             </div>
@@ -78,7 +78,7 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
           <h3 className="mb-3 text-xs font-semibold text-slate-900">Fluxo de trabalho entre mim e a IA</h3>
           <ol className="space-y-2">
             {WORKFLOW.map(({ who, step }, i) => (
-              <li key={step} className="flex gap-2 text-[11px] leading-relaxed">
+              <li key={step} className="flex gap-2 text-2xs leading-relaxed">
                 <span className="font-mono text-slate-400">{i + 1}.</span>
                 <span>
                   <span className="font-semibold text-slate-900">{who}:</span>{' '}
@@ -87,10 +87,10 @@ export const SpecDriveMethodSection: React.FC<SpecDriveMethodSectionProps> = ({ 
               </li>
             ))}
           </ol>
-          <h4 className="mb-1.5 mt-4 text-[11px] font-semibold text-slate-900">Definição de pronto</h4>
+          <h4 className="mb-1.5 mt-4 text-2xs font-semibold text-slate-900">Definição de pronto</h4>
           <ul className="space-y-1">
             {DEFINITION_OF_DONE.map((item) => (
-              <li key={item} className="flex items-start gap-1.5 text-[11px] text-slate-600">
+              <li key={item} className="flex items-start gap-1.5 text-2xs text-slate-600">
                 <CheckCircle2 className="mt-0.5 h-3 w-3 shrink-0 text-slate-400" />
                 {item}
               </li>

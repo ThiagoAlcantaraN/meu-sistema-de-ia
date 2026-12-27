@@ -40,7 +40,7 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
       >
         <header className="sticky top-0 flex items-start justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+            <div className="flex flex-wrap items-center gap-1.5 text-2xs text-slate-500">
               <span className={`rounded px-1.5 py-0.5 font-medium ring-1 ring-inset ${EPIC_STYLES[epic.color].badge}`}>
                 {epic.id} · {epic.title}
               </span>
@@ -64,7 +64,7 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
         </header>
 
         <div className="space-y-5 px-5 py-4 text-xs">
-          <div className="flex flex-wrap gap-1.5 text-[11px]">
+          <div className="flex flex-wrap gap-1.5 text-2xs">
             <span className={`rounded px-2 py-0.5 font-medium ${status.pill}`}>{status.label}</span>
             <span className={`rounded px-2 py-0.5 font-medium ${priority.pill}`}>Prioridade {priority.label}</span>
             {story.businessDriver && (
@@ -89,7 +89,7 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Mover para a coluna">
-            <span className="mr-1 text-[11px] font-medium text-slate-500">Mover para:</span>
+            <span className="mr-1 text-2xs font-medium text-slate-500">Mover para:</span>
             {STATUS_COLUMNS.map((column) => {
               const current = column.id === story.status;
               return (
@@ -99,7 +99,7 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
                   disabled={current}
                   aria-pressed={current}
                   onClick={() => onMoveStory(story.id, column.id)}
-                  className={`rounded-md px-2 py-1 text-[11px] font-medium ring-1 ring-inset transition-colors ${
+                  className={`rounded-md px-2 py-1 text-2xs font-medium ring-1 ring-inset transition-colors ${
                     current
                       ? 'cursor-default bg-slate-900 text-white ring-slate-900'
                       : 'bg-white text-slate-700 ring-slate-200 hover:ring-slate-400'
@@ -161,7 +161,7 @@ export const StoryDetailModal: React.FC<StoryDetailModalProps> = ({ story, onClo
                       href={item.url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-mono text-[11px] text-blue-700 hover:border-blue-300 hover:bg-blue-50"
+                      className="inline-flex items-center gap-1 rounded-md border border-slate-200 px-2 py-1 font-mono text-2xs text-blue-700 hover:border-blue-300 hover:bg-blue-50"
                     >
                       {item.label}
                       <ExternalLink className="h-3 w-3" />

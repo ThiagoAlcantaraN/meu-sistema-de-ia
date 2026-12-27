@@ -26,7 +26,7 @@ export const SkillsModuleView: React.FC<SkillsModuleViewProps> = ({ onBackHome }
     </div>
 
     <section aria-labelledby="skills-list">
-      <h2 id="skills-list" className="mb-3 text-[11px] font-medium uppercase tracking-wide text-slate-500">
+      <h2 id="skills-list" className="mb-3 text-2xs font-medium uppercase tracking-wide text-slate-500">
         Neste projeto · {SKILLS.length}
       </h2>
       <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
@@ -38,21 +38,21 @@ export const SkillsModuleView: React.FC<SkillsModuleViewProps> = ({ onBackHome }
                   <Sparkles className="h-4 w-4 text-blue-700" aria-hidden="true" />
                   {skill.title}
                 </p>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-500">{skill.name}</p>
+                <p className="mt-0.5 font-mono text-2xs text-slate-500">{skill.name}</p>
               </div>
-              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700">
+              <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-3xs font-medium text-slate-700">
                 {skill.scope}
               </span>
             </div>
             <p className="mt-3 text-xs leading-relaxed text-slate-600">{skill.summary}</p>
 
-            <p className="mt-4 text-[11px] font-medium text-slate-700">Onde entrou no projeto</p>
+            <p className="mt-4 text-2xs font-medium text-slate-700">Onde entrou no projeto</p>
             {skill.usedFor.length === 0 ? (
-              <p className="mt-1 text-[11px] text-slate-500">Instalada, ainda não usada.</p>
+              <p className="mt-1 text-2xs text-slate-500">Instalada, ainda não usada.</p>
             ) : (
               <ul className="mt-1 space-y-1">
                 {skill.usedFor.map((use) => (
-                  <li key={use} className="flex gap-1.5 text-[11px] leading-relaxed text-slate-600">
+                  <li key={use} className="flex gap-1.5 text-2xs leading-relaxed text-slate-600">
                     <span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-blue-600" aria-hidden="true" />
                     {use}
                   </li>
@@ -60,7 +60,7 @@ export const SkillsModuleView: React.FC<SkillsModuleViewProps> = ({ onBackHome }
               </ul>
             )}
 
-            <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-[10px] text-slate-500">
+            <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-slate-100 pt-3 text-3xs text-slate-500">
               <span>
                 Autor: {skill.origin}
                 {skill.license && ` · licença ${skill.license}`}
@@ -95,7 +95,7 @@ export const SkillsModuleView: React.FC<SkillsModuleViewProps> = ({ onBackHome }
         Como as Skills que uso são montadas
       </h2>
       <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-[10px] leading-relaxed text-slate-100">{`.claude/skills/minha-skill/
+        <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 font-mono text-3xs leading-relaxed text-slate-100">{`.claude/skills/minha-skill/
 ├── SKILL.md          # obrigatório
 ├── references/       # textos que ela abre quando precisa
 └── scripts/          # código que ela pode rodar
@@ -108,7 +108,7 @@ description: Quando usar e o que faz. É só isto
 ---
 # Instruções
 Passo a passo, regras e exemplos...`}</pre>
-        <ul className="space-y-2 text-[11px] leading-relaxed text-slate-600">
+        <ul className="space-y-2 text-2xs leading-relaxed text-slate-600">
           <li>
             <strong className="font-semibold text-slate-800">Embutida:</strong> vem com o Claude Code, como a claude-api e a dataviz.
           </li>

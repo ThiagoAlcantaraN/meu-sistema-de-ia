@@ -279,7 +279,7 @@ export const PlacementDialog: React.FC<{ onClose: () => void; onFinished: () => 
                     }`}
                   >
                     <span
-                      className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-[11px] font-semibold ${
+                      className={`mt-px flex h-5 w-5 shrink-0 items-center justify-center rounded-md border text-2xs font-semibold ${
                         selected === i ? 'border-emerald-500 bg-emerald-500 text-white' : 'border-slate-300 text-slate-500'
                       }`}
                     >

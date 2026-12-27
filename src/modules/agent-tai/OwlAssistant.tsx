@@ -89,8 +89,8 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
   const sources = item.sources ?? [];
   if (sources.length === 0) return null;
   return (
-    <div className="mt-1.5 rounded-lg border border-slate-200 bg-white p-1.5 text-[11px] text-slate-900">
-      <p className="text-[10px] font-semibold text-slate-500">Fontes ({sources.length})</p>
+    <div className="mt-1.5 rounded-lg border border-slate-200 bg-white p-1.5 text-2xs text-slate-900">
+      <p className="text-3xs font-semibold text-slate-500">Fontes ({sources.length})</p>
       <div className="mt-1 flex flex-wrap gap-1">
         {sources.map((src, sourceIndex) => {
           const key = src.chunk.id;
@@ -100,7 +100,7 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
               key={key}
               type="button"
               onClick={() => setOpenKey(open ? null : key)}
-              className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-[10px] ${
+              className={`inline-flex items-center gap-0.5 rounded border px-1 py-0.5 font-mono text-3xs ${
                 open ? 'border-coruja bg-coruja-muted text-coruja' : 'border-slate-200 bg-slate-50 hover:border-slate-300'
               }`}
             >
@@ -114,7 +114,7 @@ const SourceList: React.FC<{ item: HomeConversationItem }> = ({ item }) => {
         .filter((src) => src.chunk.id === openKey)
         .map((src) => (
           <div key={src.chunk.id} className="mt-1 border-t border-slate-100 pt-1 leading-relaxed whitespace-pre-wrap text-slate-700">
-            <div className="font-mono text-[10px] text-slate-500">
+            <div className="font-mono text-3xs text-slate-500">
               {src.chunk.metadata.documentTitle} · {src.chunk.metadata.sectionHeading} · {src.chunk.metadata.accessProfile}
             </div>
             {src.chunk.content}
@@ -273,7 +273,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
           >
             <div className="leading-tight">
               <p className="text-sm font-bold">{ASSISTANT_NAME}</p>
-              <p className="text-[10px] opacity-80">Assistente de inteligência do Meu sistema de IA</p>
+              <p className="text-3xs opacity-80">Assistente de inteligência do Meu sistema de IA</p>
             </div>
             <div className="flex items-center gap-0.5">
               {items.length > 0 && (
@@ -301,7 +301,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
           </div>
 
           {/* Contexto: documento ativo e motor de resposta */}
-          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1 text-[10px]">
+          <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-3 py-1 text-3xs">
             <span className="truncate font-mono text-slate-500" title={usesDatabase ? userProfile : `${activeDocument.fileName} · ${userProfile}`}>
               {usesDatabase ? 'Documentos marcados para consulta' : `${activeDocument.fileName} · ${chunkCount} chunks`}
             </span>
@@ -345,7 +345,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
                     type="button"
                     onClick={() => send(prompt)}
                     disabled={isBusy}
-                    className="block w-full rounded-xl border border-coruja/20 px-2.5 py-1.5 text-left text-[11px] font-medium text-coruja hover:bg-coruja-muted disabled:opacity-50"
+                    className="block w-full rounded-xl border border-coruja/20 px-2.5 py-1.5 text-left text-2xs font-medium text-coruja hover:bg-coruja-muted disabled:opacity-50"
                   >
                     {prompt}
                   </button>
@@ -385,14 +385,14 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
                             type="button"
                             onClick={() => send(q)}
                             disabled={isBusy}
-                            className="block w-full rounded-lg border border-coruja/20 bg-white px-2 py-1 text-left text-[11px] hover:border-coruja/40 disabled:opacity-50"
+                            className="block w-full rounded-lg border border-coruja/20 bg-white px-2 py-1 text-left text-2xs hover:border-coruja/40 disabled:opacity-50"
                           >
                             {q}
                           </button>
                         ))}
                       </div>
                     )}
-                    <div className="mt-1 text-right font-mono text-[9px] text-slate-400">{formatTime(item.timestamp)}</div>
+                    <div className="mt-1 text-right font-mono text-3xs text-slate-400">{formatTime(item.timestamp)}</div>
                   </div>
                 </div>
               )
@@ -483,7 +483,7 @@ export const OwlAssistant: React.FC<OwlAssistantProps> = ({
         >
           <CorujaTai tamanho={72} piscando={blinking} falando={isOpen || isBusy} />
         </div>
-        <span className="-mt-1 rounded-full bg-coruja px-2 py-0.5 text-[11px] font-bold tracking-wide text-white shadow">
+        <span className="-mt-1 rounded-full bg-coruja px-2 py-0.5 text-2xs font-bold tracking-wide text-white shadow">
           {ASSISTANT_NAME}
         </span>
       </div>
