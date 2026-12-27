@@ -10,3 +10,14 @@ export const totalMoney = (value: number, currency: Currency) =>
 
 /** A diferença entre dois totais como aparecem na tela, para a conta fechar com o que se lê. */
 export const totalDifference = (larger: number, smaller: number) => Math.round((wholeCents(larger) - wholeCents(smaller)) * 100) / 100;
+
+/** O que fica escrito ao lado dos totais. Aparece sempre, inclusive com a soma zerada. */
+export function comparisonNotes(withUsd: number, withoutUsd: number, rate: number): { cheaper: string; dearer: string } {
+  const difference = totalDifference(withoutUsd * rate, withUsd * rate);
+  // Só indexar custa com roteamento e não custa sem ele: a economia vem com as perguntas.
+  if (withUsd > withoutUsd) {
+    return { cheaper: 'Ainda sem economia: ela vem com as perguntas', dearer: `${totalMoney(Math.max(0, -difference), 'BRL')} mais barato por enquanto` };
+  }
+  const percent = withoutUsd > 0 ? Math.round((1 - withUsd / withoutUsd) * 100) : 0;
+  return { cheaper: `${percent}% mais barato com roteamento`, dearer: `${totalMoney(Math.max(0, difference), 'BRL')} mais caro` };
+}

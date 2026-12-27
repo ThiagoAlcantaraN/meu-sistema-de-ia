@@ -35,8 +35,8 @@ Accept: text/event-stream
 
 data: {"type":"node","node":"buscar"}
 data: {"type":"node","node":"responder"}
-data: {"type":"text","text":"O deságio é de "}
-data: {"type":"text","text":"30% da avaliação [Fonte 1]."}
+data: {"type":"text","text":"Você precisa do CRLV-e "}
+data: {"type":"text","text":"e do laudo cautelar [Fonte 1]."}
 data: {"type":"node","node":"verificar"}
 data: {"type":"done","result":{ ...resposta conferida, fontes e tempos }}
 

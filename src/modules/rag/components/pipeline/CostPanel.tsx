@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronRight, CircleDollarSign, ExternalLink, Info, Loader2, RotateCcw, X } from 'lucide-react';
 import { useConfirm } from '../../../../shared/components/ConfirmDialog';
 import { ragApi, type CostSummary, type UsageOperation, type UsageStage } from '../../api/ragApi';
-import { totalDifference, totalMoney } from '../../engine/costFormat';
+import { comparisonNotes, totalDifference, totalMoney } from '../../engine/costFormat';
 
 /** Cores da comparação (validadas antes nos Evals): com roteamento azul, sem roteamento âmbar. */
 const WITH_COLOR = '#2563eb';
@@ -115,6 +115,7 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
   const saving = baselineTotal > 0 ? 1 - total / baselineTotal : 0;
   const extraBrl = totalDifference(baselineTotal * rate, total * rate);
   const extraUsd = totalDifference(baselineTotal, total);
+  const notes = data ? comparisonNotes(total, baselineTotal, rate) : { cheaper: '', dearer: '' };
 
   const Money: React.FC<{ usd: number; bold?: boolean }> = ({ usd, bold }) => (
     <>
@@ -129,7 +130,7 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
 
   return (
     <section className="rounded-xl border border-slate-200 bg-white p-5" aria-labelledby="cost-title">
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+      <header className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0">
           <h2 id="cost-title" className="text-sm font-semibold text-slate-900">
             <button
@@ -145,24 +146,20 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
               <span className="text-[11px] font-normal text-slate-500">({open ? 'recolher' : 'expandir'})</span>
             </button>
           </h2>
-          {data && (
+          {!error && (
             <div className="mt-2 inline-grid grid-cols-[auto_auto_auto] items-center gap-x-3 gap-y-1 text-[11px] sm:grid-cols-[auto_auto_auto_auto]">
               {[
-                { label: 'Com roteamento', usd: total, color: WITH_COLOR, note: saving > 0 ? `${Math.round(saving * 100)}% mais barato com roteamento` : '', noteClass: 'text-emerald-700' },
-                { label: 'Sem roteamento', usd: baselineTotal, color: WITHOUT_COLOR, note: extraBrl > 0 ? `${totalMoney(extraBrl, 'BRL')} mais caro` : '', noteClass: 'text-amber-800' },
+                { label: 'Com roteamento', usd: total, color: WITH_COLOR, note: notes.cheaper, noteClass: 'text-emerald-700' },
+                { label: 'Sem roteamento', usd: baselineTotal, color: WITHOUT_COLOR, note: notes.dearer, noteClass: 'text-amber-800' },
               ].map((row) => (
                 <React.Fragment key={row.label}>
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap text-slate-600">
                     <span className="h-2.5 w-2.5 rounded-sm" style={{ background: row.color }} aria-hidden="true" />
                     {row.label}
                   </span>
-                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{totalMoney(row.usd, 'USD')}</span>
-                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{totalMoney(row.usd * rate, 'BRL')}</span>
-                  {row.note ? (
-                    <span className={`col-span-3 whitespace-nowrap font-medium sm:col-span-1 ${row.noteClass}`}>{row.note}</span>
-                  ) : (
-                    <span className="hidden sm:block" aria-hidden="true" />
-                  )}
+                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{data ? totalMoney(row.usd, 'USD') : '…'}</span>
+                  <span className="text-right font-mono font-semibold tabular-nums text-slate-900">{data ? totalMoney(row.usd * rate, 'BRL') : '…'}</span>
+                  <span className={`col-span-3 font-medium sm:col-span-1 ${row.noteClass}`}>{row.note || '…'}</span>
                 </React.Fragment>
               ))}
             </div>
@@ -174,7 +171,7 @@ export const CostPanel: React.FC<{ refreshKey: number; canReset: boolean; onRese
             </p>
           )}
         </div>
-        <div className="flex shrink-0 flex-col items-start gap-1.5 lg:items-end">
+        <div className="flex shrink-0 flex-col items-start gap-1.5 xl:items-end">
           <div className="flex flex-wrap items-center gap-2">
             {canReset && (
               <button
