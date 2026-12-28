@@ -1438,6 +1438,7 @@ export const USER_STORIES: UserStory[] = [
     },
     aiTool: 'Claude Code',
     evidence: [
+      commit('f43ef7f'),
       file('src/modules/fine-tuning/engine/dataset.ts', 'dataset.ts'),
       file('src/modules/fine-tuning/engine/scoring.ts', 'scoring.ts'),
       file('server/routes/fineTuning.ts', 'fineTuning.ts'),
