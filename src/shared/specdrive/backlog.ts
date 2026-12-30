@@ -1445,6 +1445,34 @@ export const USER_STORIES: UserStory[] = [
     ],
     completedAt: '2026-12-27',
   },
+  {
+    id: 'US-60',
+    featureId: 'FT-02.3',
+    title: 'Saber quem visitou o site, sem contar os meus acessos',
+    asA: 'dono do portfólio',
+    iWant: 'ver cada visita com hora e lugar, separada das minhas',
+    soThat: 'eu perceba se alguém abriu o site depois de uma entrevista',
+    acceptanceCriteria: [
+      'Os meus navegadores ficam fora da conta até eu marcar a caixa',
+      'Um mapa mostra as visitas por estado',
+      'Cada visita mostra hora, cidade estimada, aparelho e telas abertas',
+      'Nenhum IP é guardado',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 5,
+    split: {
+      me: 'Pedi para separar os meus acessos e para ver num mapa de onde vêm as visitas, com o objetivo de saber se um entrevistador abriu o site.',
+      ai: 'Consultou os dados, propôs usar o lugar que o Azure já estima em vez de guardar IP e fez as consultas, a tela e os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [
+      commit('a97ab1b'),
+      file('server/observability/appInsights.ts', 'appInsights.ts'),
+      file('src/modules/observability/VisitsPanel.tsx', 'VisitsPanel.tsx'),
+    ],
+    completedAt: '2026-12-30',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
