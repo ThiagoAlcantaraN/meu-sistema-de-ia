@@ -31,7 +31,7 @@ export const Abas: React.FC<{ aba: AbaId; onTrocar: (aba: AbaId) => void }> = ({
       role="tablist"
       aria-label="Seções de Produtos"
       onKeyDown={onKeyDown}
-      className="relative flex gap-1 overflow-x-auto shadow-[inset_0_-1px_0_#e2e8f0]"
+      className="relative flex overflow-x-auto shadow-[inset_0_-1px_0_#e2e8f0] [scrollbar-width:none] md:flex-wrap"
     >
       {ABAS.map((a) => {
         const ativa = a.id === aba;
@@ -45,7 +45,7 @@ export const Abas: React.FC<{ aba: AbaId; onTrocar: (aba: AbaId) => void }> = ({
             aria-controls="produtos-painel"
             tabIndex={ativa ? 0 : -1}
             onClick={() => onTrocar(a.id)}
-            className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
+            className={`shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 md:px-2 text-xs font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600 ${
               ativa ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-900'
             }`}
           >

@@ -13,10 +13,14 @@ export const Cases: React.FC<AbaProps> = ({ caseId, onIr }) => {
 
   // Quem chega pelo link vê o case no topo. Ao trocar de case, o anterior fecha e
   // pode empurrar o novo para fora da tela: aí ele volta para a vista.
+  // Espera um quadro porque o App leva toda tela nova para o topo ao abrir.
   useEffect(() => {
-    const aberto = lista.current?.querySelector('[aria-expanded="true"]');
-    if (aberto && (primeira.current || aberto.getBoundingClientRect().top < 0)) aberto.scrollIntoView({ block: 'start' });
-    primeira.current = false;
+    const quadro = requestAnimationFrame(() => {
+      const aberto = lista.current?.querySelector('[aria-expanded="true"]');
+      if (aberto && (primeira.current || aberto.getBoundingClientRect().top < 0)) aberto.scrollIntoView({ block: 'start' });
+      primeira.current = false;
+    });
+    return () => cancelAnimationFrame(quadro);
   }, [caseId]);
 
   return (

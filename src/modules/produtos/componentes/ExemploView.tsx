@@ -75,7 +75,7 @@ export const ExemploView: React.FC<{ exemplo: Exemplo }> = ({ exemplo: e }) => {
           {e.degraus.map((d, i) => (
             <li
               key={d.titulo}
-              className={`rounded-md border border-blue-200 bg-blue-50 p-3 ${['md:pb-3', 'md:pb-8', 'md:pb-14', 'md:pb-20'][i]}`}
+              className={`rounded-md border border-blue-200 bg-blue-50 p-3 ${['md:min-h-32', 'md:min-h-44', 'md:min-h-56', 'md:min-h-68'][i]}`}
             >
               <span className="block text-2xs font-semibold text-blue-800">Etapa {i + 1}</span>
               <span className="font-medium text-slate-900">{d.titulo}</span>
