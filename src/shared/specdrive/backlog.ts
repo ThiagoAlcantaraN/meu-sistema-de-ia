@@ -1500,6 +1500,34 @@ export const USER_STORIES: UserStory[] = [
     ],
     completedAt: '2026-12-30',
   },
+  {
+    id: 'US-62',
+    featureId: 'FT-03.4',
+    title: 'Mostrar como trabalho com produto',
+    asA: 'candidato em processo seletivo',
+    iWant: 'uma página que explique meus métodos de produto com exemplos e cases',
+    soThat: 'quem me entrevista veja como eu decido, priorizo e meço',
+    acceptanceCriteria: [
+      'Cada aba tem um link próprio, que abre direto nela',
+      'Todo exemplo diz se é um case real ou um exemplo didático',
+      'As calculadoras de RICE e de teste A/B refazem a conta na hora',
+      'A página abre bem no celular e funciona pelo teclado',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Escrevi a especificação com o conteúdo das abas e os cases, defini as regras da página e aprovei o plano antes do código.',
+      ai: 'Propôs o plano e fez as abas, o endereço de cada uma, as calculadoras e os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [
+      commit('c851def'),
+      file('src/modules/produtos/ProdutosView.tsx', 'ProdutosView.tsx'),
+      file('src/modules/produtos/calculos.ts', 'calculos.ts'),
+    ],
+    completedAt: '2026-12-30',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
