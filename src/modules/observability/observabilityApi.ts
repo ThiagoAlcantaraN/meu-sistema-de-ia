@@ -15,6 +15,8 @@ export interface ObservabilityMetrics {
     /** A, B, C… na ordem em que apareceram no período: a mesma letra é o mesmo navegador. */
     visitor: string;
     mine: boolean;
+    /** Nome do link de entrevista que trouxe a visita. */
+    origin: string | null;
     city: string;
     state: string;
     country: string;

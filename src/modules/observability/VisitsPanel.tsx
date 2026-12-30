@@ -24,7 +24,7 @@ export const VisitsPanel: React.FC<Pick<ObservabilityMetrics, 'visits' | 'places
   return (
     <Panel
       title="Quem visitou e de onde"
-      subtitle="Uma linha por visita, no horário de Brasília. A mesma letra é o mesmo navegador, não necessariamente a mesma pessoa."
+      subtitle="Uma linha por visita, no horário de Brasília. A mesma letra é o mesmo navegador, não necessariamente a mesma pessoa. O nome do link aparece quando a visita veio de um que eu gerei na Home."
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)]">
         <div className="space-y-3">
@@ -55,6 +55,9 @@ export const VisitsPanel: React.FC<Pick<ObservabilityMetrics, 'visits' | 'places
                     {day(v.startedAt)}, {time(v.startedAt)}
                   </span>
                   <span className="rounded bg-slate-100 px-1.5 py-0.5 text-2xs font-medium text-slate-700">Visitante {v.visitor}</span>
+                  {v.origin && (
+                    <span className="rounded bg-emerald-50 px-1.5 py-0.5 text-2xs font-medium text-emerald-800 [overflow-wrap:anywhere]">Link: {v.origin}</span>
+                  )}
                   {v.mine && <span className="rounded bg-blue-50 px-1.5 py-0.5 text-2xs font-medium text-blue-800">Meu acesso</span>}
                 </div>
                 <div className="text-slate-700">

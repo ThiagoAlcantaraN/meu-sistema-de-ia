@@ -7,6 +7,7 @@
  */
 import type { ApplicationInsights } from '@microsoft/applicationinsights-web';
 import type { AppView } from '../types/domain';
+import { originFrom } from './visitLink';
 
 type ClarityFn = ((...args: unknown[]) => void) & { q?: unknown[] };
 
@@ -40,6 +41,24 @@ const isOwnerBrowser = () => {
     return false;
   }
 };
+
+const ORIGIN_KEY = 'origem-da-visita';
+
+/**
+ * De qual link de entrevista veio este navegador. Fica guardado para uma volta
+ * sem o link ainda ser reconhecida. No meu navegador vale só o link aberto agora:
+ * testar um link não pode carimbar todas as minhas visitas.
+ */
+function visitOrigin(): string | null {
+  const current = originFrom(window.location.search);
+  try {
+    if (isOwnerBrowser()) return current;
+    if (current) localStorage.setItem(ORIGIN_KEY, current);
+    return current ?? localStorage.getItem(ORIGIN_KEY);
+  } catch {
+    return current;
+  }
+}
 
 let started = false;
 let firstView = true;
@@ -121,6 +140,8 @@ async function startAppInsights(connectionString: string): Promise<ApplicationIn
     const { name, target } = (item.baseData ?? {}) as { name?: string; target?: string };
     if (PRIVATE_API.some((path) => `${name} ${target}`.includes(path))) return false;
     if (isOwnerBrowser()) item.data = { ...item.data, dono: 'sim' };
+    const origin = visitOrigin();
+    if (origin) item.data = { ...item.data, origem: origin };
   });
   return ai;
 }

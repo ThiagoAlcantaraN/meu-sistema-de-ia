@@ -11,6 +11,8 @@ import {
 import { BACKLOG_SUMMARY } from '../../shared/specdrive/metrics';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
 import { PROFILE } from '../profile/profileData';
+import { useStudy } from '../study/StudyAccess';
+import { VisitLinkButton } from './VisitLinkButton';
 import type { AccessProfile, AppView } from '../../shared/types/domain';
 
 interface HomeViewProps {
@@ -34,6 +36,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onSelectModule,
   onOpenAgentChat,
 }) => {
+  const { unlocked } = useStudy();
   const topicCards: Array<{
     id: AppView;
     index: string;
@@ -143,7 +146,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-slate-600 shrink-0">
+        <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 shrink-0">
           <span className="font-mono">
             Perfil ativo: <strong className="text-slate-900">{userProfile}</strong>
           </span>
@@ -154,6 +157,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
           >
             Conversar com TAI
           </button>
+          {unlocked && <VisitLinkButton />}
         </div>
       </header>
 

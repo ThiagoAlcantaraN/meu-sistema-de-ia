@@ -25,6 +25,8 @@ export interface ObservabilityMetrics {
     /** A, B, C… na ordem em que apareceram no período: a mesma letra é o mesmo navegador. */
     visitor: string;
     mine: boolean;
+    /** Nome do link de entrevista que trouxe a visita. */
+    origin: string | null;
     city: string;
     state: string;
     country: string;
@@ -80,7 +82,7 @@ export function buildQueries(days: Period, includeMine: boolean) {
     // O lugar vem do IP, que o Application Insights descarta em seguida: ele nunca fica guardado.
     sessions: `pageViews | where ${since}
       | order by timestamp asc
-      | summarize startedAt = min(timestamp), endedAt = max(timestamp), viewCount = sum(itemCount), screens = make_list(name, 50),
+      | summarize startedAt = min(timestamp), endedAt = max(timestamp), viewCount = sum(itemCount), screens = make_list(name, 50), origin = max(tostring(customDimensions.origem)),
           take_any(client_City, client_StateOrProvince, client_CountryOrRegion, client_OS, client_Browser) by session_Id, user_Id
       | extend isMine = user_Id in (mine)
       | top 50 by startedAt`,
@@ -168,6 +170,7 @@ export function toVisits(rows: Row[]): ObservabilityMetrics['visits'] {
     endedAt: text(row.endedAt),
     visitor: letters.get(text(row.user_Id))!,
     mine: row.isMine === true || row.isMine === 1,
+    origin: text(row.origin) || null,
     city: text(row.client_City),
     state: text(row.client_StateOrProvince),
     country: text(row.client_CountryOrRegion),

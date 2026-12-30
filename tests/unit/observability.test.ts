@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildQueries, toVisits } from '../../server/observability/appInsights';
 import { ufOf } from '../../server/observability/places';
+import { originFrom, toOrigin, visitLink } from '../../src/shared/telemetry/visitLink';
 
 describe('consultas de observabilidade', () => {
   it('tira os meus navegadores de todas as consultas, e só conta quando eu peço', () => {
@@ -21,6 +22,21 @@ describe('lugares', () => {
   });
 });
 
+describe('link de entrevista', () => {
+  it('vai e volta com o mesmo nome', () => {
+    const link = visitLink('https://site', 'iFood');
+    expect(link).toBe('https://site/?origem=iFood');
+    expect(originFrom(new URL(link).search)).toBe('iFood');
+  });
+  it('limpa acento, espaço e símbolo, também no que chega pelo endereço', () => {
+    expect(toOrigin('  Banco Itaú & Cia. ')).toBe('Banco-Itau-Cia');
+    expect(toOrigin('!!!')).toBe('');
+    expect(toOrigin('a'.repeat(80))).toHaveLength(40);
+    expect(originFrom('?origem=<b>x</b>')).toBe('b-x-b');
+    expect(originFrom('?outro=1')).toBeNull();
+  });
+});
+
 describe('lista de visitas', () => {
   const row = (user_Id: string, startedAt: string, extra = {}) => ({ user_Id, startedAt, endedAt: startedAt, viewCount: 1, screens: '["home"]', ...extra });
   it('dá a mesma letra ao mesmo navegador, a partir do mais antigo, e não expõe o id', () => {
@@ -32,6 +48,8 @@ describe('lista de visitas', () => {
     const [visit] = toVisits([row('x', '1', { screens: '["home","rag","rag","home"]', isMine: true })]);
     expect(visit.screens).toEqual(['home', 'rag', 'home']);
     expect(visit.mine).toBe(true);
+    expect(visit.origin).toBeNull();
+    expect(toVisits([row('x', '1', { origin: 'iFood' })])[0].origin).toBe('iFood');
     expect(toVisits([row('x', '1', { screens: null })])[0].screens).toEqual([]);
   });
 });
