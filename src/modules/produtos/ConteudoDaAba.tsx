@@ -1,6 +1,9 @@
 import React from 'react';
 import type { AppView } from '../../shared/types/domain';
 import { Cases } from './abas/Cases';
+import { Descoberta } from './abas/Descoberta';
+import { Historias } from './abas/Historias';
+import { Roadmap } from './abas/Roadmap';
 import { VisaoGeral } from './abas/VisaoGeral';
 import type { Local } from './endereco';
 import type { AbaId } from './tipos';
@@ -14,6 +17,9 @@ export interface AbaProps {
 const TELAS: Partial<Record<AbaId, React.FC<AbaProps>>> = {
   'visao-geral': VisaoGeral,
   cases: Cases,
+  descoberta: Descoberta,
+  historias: Historias,
+  roadmap: Roadmap,
 };
 
 export const ConteudoDaAba: React.FC<AbaProps & { aba: AbaId }> = ({ aba, ...props }) => {
