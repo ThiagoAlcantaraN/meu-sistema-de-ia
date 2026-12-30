@@ -3,6 +3,8 @@ import type { AppView } from '../../shared/types/domain';
 import { Cases } from './abas/Cases';
 import { Descoberta } from './abas/Descoberta';
 import { Historias } from './abas/Historias';
+import { Metricas } from './abas/Metricas';
+import { Priorizacao } from './abas/Priorizacao';
 import { Roadmap } from './abas/Roadmap';
 import { VisaoGeral } from './abas/VisaoGeral';
 import type { Local } from './endereco';
@@ -20,6 +22,8 @@ const TELAS: Partial<Record<AbaId, React.FC<AbaProps>>> = {
   descoberta: Descoberta,
   historias: Historias,
   roadmap: Roadmap,
+  priorizacao: Priorizacao,
+  metricas: Metricas,
 };
 
 export const ConteudoDaAba: React.FC<AbaProps & { aba: AbaId }> = ({ aba, ...props }) => {
