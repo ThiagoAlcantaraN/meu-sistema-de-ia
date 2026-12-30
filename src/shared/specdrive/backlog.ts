@@ -1473,6 +1473,33 @@ export const USER_STORIES: UserStory[] = [
     ],
     completedAt: '2026-12-30',
   },
+  {
+    id: 'US-61',
+    featureId: 'FT-02.3',
+    title: 'Mandar um link próprio para cada entrevista',
+    asA: 'candidato em processo seletivo',
+    iWant: 'gerar um link com o nome da empresa',
+    soThat: 'eu saiba se alguém abriu o site a partir daquela entrevista',
+    acceptanceCriteria: [
+      'O botão "Gerar link" só aparece para mim, com a área de estudo desbloqueada',
+      'A visita feita pelo link aparece com o nome dele na lista de visitas',
+      'O visitante vê o site normal, sem mudança na tela',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 3,
+    split: {
+      me: 'Pedi o botão na Home com uma janela para dar nome ao link, e decidi que cada empresa recebe o seu.',
+      ai: 'Propôs identificar a visita pelo link em vez do IP e fez o botão, o registro e os testes.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [
+      commit('3e98afd'),
+      file('src/modules/home/VisitLinkButton.tsx', 'VisitLinkButton.tsx'),
+      file('src/shared/telemetry/visitLink.ts', 'visitLink.ts'),
+    ],
+    completedAt: '2026-12-30',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
