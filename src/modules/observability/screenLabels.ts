@@ -4,6 +4,7 @@ export const SCREEN_LABELS: Record<string, string> = {
   readme: 'Readme',
   architecture: 'Arquitetura/SpecDrive',
   tasks: 'Gestão de tarefas',
+  produtos: 'Produtos',
   rag: 'RAG',
   mcp: 'MCP',
   'fine-tuning': 'Fine-tuning',

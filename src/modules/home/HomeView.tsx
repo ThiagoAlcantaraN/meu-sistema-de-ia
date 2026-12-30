@@ -7,6 +7,7 @@ import {
   Database,
   Layers,
   Network,
+  Package,
 } from 'lucide-react';
 import { BACKLOG_SUMMARY } from '../../shared/specdrive/metrics';
 import { ProfileAvatar } from '../profile/ProfileAvatar';
@@ -77,8 +78,18 @@ export const HomeView: React.FC<HomeViewProps> = ({
       icon: CheckSquare,
     },
     {
-      id: 'rag',
+      id: 'produtos',
       index: '04',
+      title: 'Produtos',
+      subtitle: 'Cases e métodos',
+      description:
+        'Cases reais e os métodos de gestão de produtos: descoberta, histórias, roadmap, priorização, métricas, pessoas e produto de IA.',
+      meta: '5 cases · 10 seções',
+      icon: Package,
+    },
+    {
+      id: 'rag',
+      index: '05',
       title: 'RAG',
       subtitle: 'Retrieval-Augmented Generation',
       description:
@@ -88,7 +99,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     },
     {
       id: 'mcp',
-      index: '05',
+      index: '06',
       title: 'MCP',
       subtitle: 'Model Context Protocol',
       description:
@@ -98,7 +109,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
     },
     {
       id: 'fine-tuning',
-      index: '06',
+      index: '07',
       title: 'Fine-tuning',
       subtitle: 'Especialização Supervisionada & LoRA',
       description:
@@ -161,7 +172,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
         </div>
       </header>
 
-      {/* Grade 3x2: Readme -> Arquitetura/SpecDrive -> Gestão de tarefas -> RAG -> MCP -> Fine-tuning */}
+      {/* Grade: Readme -> Arquitetura/SpecDrive -> Gestão de tarefas -> Produtos -> RAG -> MCP -> Fine-tuning */}
       <section aria-label="Módulos do sistema">
         <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           {topicCards.map((card) => {

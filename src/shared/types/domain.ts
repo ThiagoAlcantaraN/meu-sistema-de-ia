@@ -10,6 +10,7 @@ export type AppView =
   | 'readme'
   | 'architecture'
   | 'tasks'
+  | 'produtos'
   | 'rag'
   | 'mcp'
   | 'fine-tuning'

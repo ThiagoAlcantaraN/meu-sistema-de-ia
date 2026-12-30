@@ -9,6 +9,7 @@ import {
   Home,
   Layers,
   Network,
+  Package,
   GraduationCap,
   Sparkles,
 } from 'lucide-react';
@@ -59,6 +60,12 @@ const NAV_ITEMS: Array<{
     label: 'Gestão de tarefas',
     description: 'Roadmap e Kanban',
     icon: CheckSquare,
+  },
+  {
+    id: 'produtos',
+    label: 'Produtos',
+    description: 'Cases e métodos',
+    icon: Package,
   },
   {
     id: 'rag',

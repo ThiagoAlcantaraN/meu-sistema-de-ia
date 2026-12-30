@@ -79,15 +79,15 @@ export function initTelemetry(): void {
 }
 
 /**
- * Registra a tela aberta. O app troca de tela por estado, sem mudar a URL, então
- * o enableAutoRouteTracking (que observa a URL) não percebe a troca sozinho.
- * Se um roteador com URLs entrar no projeto, remova esta chamada para não contar em dobro.
+ * Registra a tela aberta. O app troca de tela por estado, e só Produtos muda a URL.
+ * Por isso o enableAutoRouteTracking (que observa a URL) fica desligado: ele contaria
+ * cada aba de Produtos como uma visita e não veria as outras telas.
  */
 export function trackView(view: AppView): void {
   if (PRIVATE_VIEWS.includes(view)) return;
   window.clarity?.('set', 'tela', view);
   // Só a primeira tela tem tempo de carregamento; nas trocas o SDK repetiria o da
-  // primeira, então vai 0 (o mesmo que o SDK envia no rastreio automático de rotas).
+  // primeira, então vai 0 (o mesmo que o SDK envia quando rastreia rotas sozinho).
   const properties = firstView ? undefined : { duration: 0 };
   firstView = false;
   void appInsights.then((ai) =>
@@ -131,7 +131,6 @@ async function startAppInsights(connectionString: string): Promise<ApplicationIn
   const ai = new ApplicationInsights({
     config: {
       connectionString,
-      enableAutoRouteTracking: true,
       enableUnhandledPromiseRejectionTracking: true,
     },
   });

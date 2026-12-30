@@ -25,6 +25,8 @@ import { StudiesView } from '../modules/study/StudiesView';
 import { LabView } from '../modules/lab/LabView';
 import { useLabStatus } from '../modules/lab/labApi';
 import { ObservabilityView } from '../modules/observability/ObservabilityView';
+import { ProdutosView } from '../modules/produtos/ProdutosView';
+import { initialView, useViewAddress } from './useViewAddress';
 import { trackView } from '../shared/telemetry/telemetry';
 import type {
   AccessProfile,
@@ -52,7 +54,8 @@ const DEFAULT_PIPELINE_CONFIG: PipelineConfig = {
 };
 
 export default function App() {
-  const [activeView, setActiveView] = useState<AppView>('home');
+  const [activeView, setActiveView] = useState<AppView>(initialView);
+  useViewAddress(activeView, setActiveView);
   const { unlocked: studyUnlocked } = useStudy();
   const labStatus = useLabStatus(studyUnlocked);
   // Ao sair da área privada estando em uma tela dela, volta para a Home.
@@ -708,6 +711,9 @@ export default function App() {
             <TaskManagementView onBackHome={() => setActiveView('home')} />
           )}
 
+          {activeView === 'produtos' && (
+            <ProdutosView onBackHome={() => setActiveView('home')} onSelectModule={setActiveView} />
+          )}
           {activeView === 'studies' && studyUnlocked && <StudiesView />}
           {activeView === 'observability' && studyUnlocked && <ObservabilityView />}
           {activeView === 'lab' && labStatus && <LabView status={labStatus} />}
