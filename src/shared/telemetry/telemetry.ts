@@ -31,6 +31,16 @@ export const telemetryStatus = {
 const PRIVATE_VIEWS: AppView[] = ['studies', 'observability', 'lab'];
 const PRIVATE_API = ['/api/study', '/api/lab'];
 
+/** Fica no navegador mesmo depois de sair da área de estudo. */
+const OWNER_KEY = 'dono-do-site';
+const isOwnerBrowser = () => {
+  try {
+    return localStorage.getItem(OWNER_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
+
 let started = false;
 let firstView = true;
 let appInsights: Promise<ApplicationInsights | null> = Promise.resolve(null);
@@ -66,6 +76,21 @@ export function trackView(view: AppView): void {
   );
 }
 
+/**
+ * Marca este navegador como meu, quando entro com a senha. As visitas continuam
+ * sendo enviadas, com a marca `dono`: a tela Observabilidade decide se conta, e a
+ * marca vale também para as visitas antigas do mesmo navegador.
+ */
+export function markOwnerBrowser(): void {
+  if (isOwnerBrowser()) return;
+  try {
+    localStorage.setItem(OWNER_KEY, '1');
+  } catch {
+    return;
+  }
+  void appInsights.then((ai) => ai?.trackEvent({ name: 'navegador-do-dono' }));
+}
+
 function startClarity(): void {
   if (!CLARITY_PROJECT_ID) return;
   if (!window.clarity) {
@@ -95,6 +120,7 @@ async function startAppInsights(connectionString: string): Promise<ApplicationIn
   ai.addTelemetryInitializer((item) => {
     const { name, target } = (item.baseData ?? {}) as { name?: string; target?: string };
     if (PRIVATE_API.some((path) => `${name} ${target}`.includes(path))) return false;
+    if (isOwnerBrowser()) item.data = { ...item.data, dono: 'sim' };
   });
   return ai;
 }

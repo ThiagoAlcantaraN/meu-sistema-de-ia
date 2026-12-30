@@ -1,5 +1,6 @@
 /**
- * GET /api/study/observability?days=7|30  métricas do front-end (Application Insights)
+ * GET /api/study/observability?days=7|30&mine=1  métricas do front-end (Application Insights);
+ *     sem mine=1, os navegadores do dono ficam fora da conta
  *
  * Fica sob /api/study porque usa o mesmo login da área privada.
  */
@@ -17,7 +18,7 @@ observabilityRouter.get('/study/observability', requireStudy, limit, async (req,
   const missing = missingSetup();
   if (missing) return res.json({ missing, metrics: null });
   try {
-    res.json({ missing: null, metrics: await loadMetrics(days) });
+    res.json({ missing: null, metrics: await loadMetrics(days, req.query.mine === '1') });
   } catch (error) {
     console.error('GET /api/study/observability:', (error as Error).message);
     res.status(502).json({

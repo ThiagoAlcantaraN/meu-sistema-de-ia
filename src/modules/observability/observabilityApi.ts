@@ -8,6 +8,22 @@ export interface ObservabilityMetrics {
   screens: Array<{ name: string; views: number; users: number }>;
   calls: Array<{ name: string; count: number; failed: number; avgMs: number; p95Ms: number }>;
   errors: Array<{ message: string; count: number; lastAt: string }>;
+  /** Uma linha por sessão, da mais nova para a mais antiga. */
+  visits: Array<{
+    startedAt: string;
+    endedAt: string;
+    /** A, B, C… na ordem em que apareceram no período: a mesma letra é o mesmo navegador. */
+    visitor: string;
+    mine: boolean;
+    city: string;
+    state: string;
+    country: string;
+    device: string;
+    views: number;
+    screens: string[];
+  }>;
+  /** Visitas por lugar; uf só existe no Brasil. */
+  places: Array<{ uf: string | null; city: string; state: string; country: string; sessions: number }>;
 }
 
 export interface ObservabilityReport {
@@ -16,4 +32,4 @@ export interface ObservabilityReport {
   metrics: ObservabilityMetrics | null;
 }
 
-export const loadObservability = (days: Period) => studyRequest<ObservabilityReport>(`/observability?days=${days}`);
+export const loadObservability = (days: Period, includeMine: boolean) => studyRequest<ObservabilityReport>(`/observability?days=${days}${includeMine ? '&mine=1' : ''}`);

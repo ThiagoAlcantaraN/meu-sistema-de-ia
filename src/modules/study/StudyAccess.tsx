@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { markOwnerBrowser } from '../../shared/telemetry/telemetry';
 import { StudyApiError, studyApi, studyToken, type StudyTrack } from './studyApi';
 import { PlacementDialog } from './PlacementDialog';
 import { StudySessionDialog } from './StudySessionDialog';
@@ -55,6 +56,11 @@ export const StudyProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     studyToken.set(token);
     setUnlocked(true);
   }, []);
+
+  // Só eu tenho a senha: quem entrou com ela está num navegador meu.
+  useEffect(() => {
+    if (unlocked) markOwnerBrowser();
+  }, [unlocked]);
 
   const value = useMemo<StudyAccess>(
     () => ({ unlocked, unlock, lock, openSession: setSessionPage, openPlacement: () => setPlacementOpen(true), revision, bump }),

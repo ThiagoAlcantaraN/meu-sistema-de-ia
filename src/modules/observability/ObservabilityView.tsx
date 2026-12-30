@@ -3,21 +3,11 @@ import { AlertTriangle, CheckCircle2, CircleDashed, ExternalLink, Eye, RefreshCw
 import { telemetryStatus } from '../../shared/telemetry/telemetry';
 import { Loading, Panel, useStudyErrors } from '../study/mentorUi';
 import { ViewsChart } from './ViewsChart';
+import { VisitsPanel } from './VisitsPanel';
+import { SCREEN_LABELS } from './screenLabels';
 import { loadObservability, type ObservabilityMetrics, type ObservabilityReport, type Period } from './observabilityApi';
 
 const PERIODS: Period[] = [7, 30];
-
-const SCREEN_LABELS: Record<string, string> = {
-  home: 'Home',
-  profile: 'Quem sou eu',
-  readme: 'Readme',
-  architecture: 'Arquitetura/SpecDrive',
-  tasks: 'Gestão de tarefas',
-  rag: 'RAG',
-  mcp: 'MCP',
-  'fine-tuning': 'Fine-tuning',
-  skills: 'Skills',
-};
 
 const int = (value: number) => value.toLocaleString('pt-BR');
 const decimal = (value: number) => value.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
@@ -32,6 +22,7 @@ const BUTTON =
 export const ObservabilityView: React.FC = () => {
   const toMessage = useStudyErrors();
   const [days, setDays] = useState<Period>(7);
+  const [includeMine, setIncludeMine] = useState(false);
   const [report, setReport] = useState<ObservabilityReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -41,7 +32,7 @@ export const ObservabilityView: React.FC = () => {
     let alive = true;
     setLoading(true);
     setError(null);
-    loadObservability(days)
+    loadObservability(days, includeMine)
       .then((r) => alive && setReport(r))
       .catch((err) => {
         if (!alive) return;
@@ -52,7 +43,7 @@ export const ObservabilityView: React.FC = () => {
     return () => {
       alive = false;
     };
-  }, [days, attempt, toMessage]);
+  }, [days, includeMine, attempt, toMessage]);
 
   return (
     <div className="space-y-6" data-clarity-mask="true">
@@ -61,10 +52,14 @@ export const ObservabilityView: React.FC = () => {
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Observabilidade</h1>
           <p className="mt-1 max-w-2xl text-sm text-slate-600">
             Como os visitantes usam o site e onde ele falha. Os números vêm do Azure Application Insights; as gravações e os
-            mapas de calor ficam no Microsoft Clarity. Minhas telas privadas não entram na conta.
+            mapas de calor ficam no Microsoft Clarity. Minhas telas privadas nunca entram na conta.
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 flex-wrap items-center gap-2">
+          <label className={`${BUTTON} cursor-pointer`} title="Meus são os navegadores em que já entrei com a senha da área de estudo.">
+            <input type="checkbox" checked={includeMine} onChange={(e) => setIncludeMine(e.target.checked)} className="accent-slate-900" />
+            Contar os meus acessos
+          </label>
           <div role="group" aria-label="Período" className="flex rounded-md border border-slate-200 bg-white p-0.5">
             {PERIODS.map((p) => (
               <button
@@ -195,6 +190,8 @@ const Metrics: React.FC<{ metrics: ObservabilityMetrics }> = ({ metrics }) => {
         />
         <Tile icon={AlertTriangle} label="Erros no navegador" value={int(totals.errors)} note={period} />
       </section>
+
+      <VisitsPanel visits={metrics.visits} places={metrics.places} />
 
       <Panel title="Telas vistas por dia" subtitle="Horário de Brasília">
         <ViewsChart days={metrics.days} />

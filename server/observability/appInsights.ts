@@ -5,6 +5,7 @@
  * gerenciada do App Service, que precisa do papel Monitoring Reader no recurso.
  */
 import { config } from '../config';
+import { ufOf } from './places';
 
 const API = 'https://api.applicationinsights.io';
 
@@ -17,6 +18,22 @@ export interface ObservabilityMetrics {
   screens: Array<{ name: string; views: number; users: number }>;
   calls: Array<{ name: string; count: number; failed: number; avgMs: number; p95Ms: number }>;
   errors: Array<{ message: string; count: number; lastAt: string }>;
+  /** Uma linha por sessão, da mais nova para a mais antiga. */
+  visits: Array<{
+    startedAt: string;
+    endedAt: string;
+    /** A, B, C… na ordem em que apareceram no período: a mesma letra é o mesmo navegador. */
+    visitor: string;
+    mine: boolean;
+    city: string;
+    state: string;
+    country: string;
+    device: string;
+    views: number;
+    screens: string[];
+  }>;
+  /** Visitas por lugar; uf só existe no Brasil. */
+  places: Array<{ uf: string | null; city: string; state: string; country: string; sessions: number }>;
 }
 
 /** O que ainda falta no ambiente para a tela ter dados; null quando está pronto. */
@@ -33,9 +50,15 @@ export function missingSetup(): MissingSetup {
 // Os dias seguem o horário de Brasília (UTC-3).
 const DAY = `format_datetime(startofday(timestamp - 3h), 'yyyy-MM-dd')`;
 
-export function buildQueries(days: Period) {
-  const since = `timestamp > startofday(now() - 3h) + 3h - ${days - 1}d and client_Type == 'Browser'`;
-  return {
+/** Navegadores que já entraram com a senha. O prazo é maior que o da tela, para a marca valer nas visitas antigas. */
+const MINE = `let mine = union pageViews, customEvents
+      | where timestamp > ago(90d) and tostring(customDimensions.dono) == 'sim' and isnotempty(user_Id)
+      | distinct user_Id;`;
+
+export function buildQueries(days: Period, includeMine: boolean) {
+  const period = `timestamp > startofday(now() - 3h) + 3h - ${days - 1}d and client_Type == 'Browser'`;
+  const since = includeMine ? period : `${period} and user_Id !in (mine)`;
+  const queries = {
     visits: `pageViews | where ${since}
       | summarize users = dcount(user_Id), sessions = dcount(session_Id), viewCount = sum(itemCount)`,
     days: `pageViews | where ${since}
@@ -54,7 +77,19 @@ export function buildQueries(days: Period) {
     errors: `exceptions | where ${since}
       | summarize occurrences = sum(itemCount), lastAt = max(timestamp) by message = substring(coalesce(outerMessage, type), 0, 200)
       | top 10 by occurrences`,
+    // O lugar vem do IP, que o Application Insights descarta em seguida: ele nunca fica guardado.
+    sessions: `pageViews | where ${since}
+      | order by timestamp asc
+      | summarize startedAt = min(timestamp), endedAt = max(timestamp), viewCount = sum(itemCount), screens = make_list(name, 50),
+          take_any(client_City, client_StateOrProvince, client_CountryOrRegion, client_OS, client_Browser) by session_Id, user_Id
+      | extend isMine = user_Id in (mine)
+      | top 50 by startedAt`,
+    places: `pageViews | where ${since}
+      | summarize take_any(client_City, client_StateOrProvince, client_CountryOrRegion) by session_Id
+      | summarize sessionCount = count() by client_City, client_StateOrProvince, client_CountryOrRegion
+      | order by sessionCount desc`,
   };
+  return Object.fromEntries(Object.entries(queries).map(([name, query]) => [name, `${MINE}\n${query}`])) as typeof queries;
 }
 
 let cachedToken: { value: string; expiresAt: number } | null = null;
@@ -108,11 +143,45 @@ function fillDays(rows: Row[], days: Period): ObservabilityMetrics['days'] {
   });
 }
 
-export async function loadMetrics(days: Period): Promise<ObservabilityMetrics> {
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+const letter = (index: number): string => (index < 26 ? '' : letter(Math.floor(index / 26) - 1)) + String.fromCharCode(65 + (index % 26));
+
+/** A consulta traz a lista como texto JSON. Telas repetidas em seguida contam uma vez só no caminho. */
+function screenPath(value: unknown): string[] {
+  try {
+    const names = (typeof value === 'string' ? JSON.parse(value) : value) as unknown[];
+    return names.map(String).filter((name, i, all) => name !== all[i - 1]);
+  } catch {
+    return [];
+  }
+}
+
+export function toVisits(rows: Row[]): ObservabilityMetrics['visits'] {
+  const letters = new Map<string, string>();
+  for (const row of [...rows].reverse()) {
+    const id = text(row.user_Id);
+    if (!letters.has(id)) letters.set(id, letter(letters.size));
+  }
+  return rows.map((row) => ({
+    startedAt: text(row.startedAt),
+    endedAt: text(row.endedAt),
+    visitor: letters.get(text(row.user_Id))!,
+    mine: row.isMine === true || row.isMine === 1,
+    city: text(row.client_City),
+    state: text(row.client_StateOrProvince),
+    country: text(row.client_CountryOrRegion),
+    device: [text(row.client_OS), text(row.client_Browser)].filter(Boolean).join(' · '),
+    views: num(row.viewCount),
+    screens: screenPath(row.screens),
+  }));
+}
+
+export async function loadMetrics(days: Period, includeMine: boolean): Promise<ObservabilityMetrics> {
   const token = await accessToken();
-  const q = buildQueries(days);
-  const [visits, dayRows, screens, callTotals, calls, errorTotals, errors] = await Promise.all(
-    [q.visits, q.days, q.screens, q.callTotals, q.calls, q.errorTotals, q.errors].map((query) => runQuery(token, query))
+  const q = buildQueries(days, includeMine);
+  const [visits, dayRows, screens, callTotals, calls, errorTotals, errors, sessions, places] = await Promise.all(
+    [q.visits, q.days, q.screens, q.callTotals, q.calls, q.errorTotals, q.errors, q.sessions, q.places].map((query) => runQuery(token, query))
   );
   return {
     totals: {
@@ -133,5 +202,13 @@ export async function loadMetrics(days: Period): Promise<ObservabilityMetrics> {
       p95Ms: num(r.p95Ms),
     })),
     errors: errors.map((r) => ({ message: String(r.message), count: num(r.occurrences), lastAt: String(r.lastAt) })),
+    visits: toVisits(sessions),
+    places: places.map((r) => ({
+      uf: ufOf(text(r.client_CountryOrRegion), text(r.client_StateOrProvince)),
+      city: text(r.client_City),
+      state: text(r.client_StateOrProvince),
+      country: text(r.client_CountryOrRegion),
+      sessions: num(r.sessionCount),
+    })),
   };
 }
