@@ -1,13 +1,13 @@
 import React, { useState } from 'react';
 import { Search } from 'lucide-react';
-import type { AbaProps } from '../ConteudoDaAba';
 import { buscarTermos } from '../conteudo/glossario';
+import { Cartao } from './base';
 
-export const Glossario: React.FC<AbaProps> = () => {
+export const Glossario: React.FC = () => {
   const [busca, setBusca] = useState('');
   const termos = buscarTermos(busca);
   return (
-    <>
+    <Cartao titulo="Glossário">
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative w-full sm:w-80">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
@@ -36,6 +36,6 @@ export const Glossario: React.FC<AbaProps> = () => {
       ) : (
         <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Nenhum termo com "{busca.trim()}".</p>
       )}
-    </>
+    </Cartao>
   );
 };

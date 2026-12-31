@@ -1,38 +1,24 @@
 import React from 'react';
-import type { AppView } from '../../shared/types/domain';
 import { Cases } from './abas/Cases';
-import { Descoberta } from './abas/Descoberta';
-import { Glossario } from './abas/Glossario';
-import { Historias } from './abas/Historias';
-import { Metricas } from './abas/Metricas';
-import { Pessoas } from './abas/Pessoas';
-import { Priorizacao } from './abas/Priorizacao';
-import { ProdutoDeIa } from './abas/ProdutoDeIa';
-import { Roadmap } from './abas/Roadmap';
-import { VisaoGeral } from './abas/VisaoGeral';
+import { ConsultaRapida } from './abas/ConsultaRapida';
+import { Upstream } from './abas/Upstream';
+import { Workflow } from './abas/Workflow';
 import type { Local } from './endereco';
 import type { AbaId } from './tipos';
 
 export interface AbaProps {
-  caseId: string | null;
+  local: Local;
   onIr: (local: Local) => void;
-  onAbrirModulo: (view: AppView) => void;
 }
 
 const TELAS: Record<AbaId, React.FC<AbaProps>> = {
-  'visao-geral': VisaoGeral,
+  workflow: Workflow,
+  upstream: Upstream,
   cases: Cases,
-  descoberta: Descoberta,
-  historias: Historias,
-  roadmap: Roadmap,
-  priorizacao: Priorizacao,
-  metricas: Metricas,
-  pessoas: Pessoas,
-  'produto-de-ia': ProdutoDeIa,
-  glossario: Glossario,
+  'consulta-rapida': ConsultaRapida,
 };
 
-export const ConteudoDaAba: React.FC<AbaProps & { aba: AbaId }> = ({ aba, ...props }) => {
-  const Tela = TELAS[aba];
+export const ConteudoDaAba: React.FC<AbaProps> = (props) => {
+  const Tela = TELAS[props.local.aba];
   return <Tela {...props} />;
 };

@@ -1,8 +1,8 @@
 /**
- * O endereço da página: /produtos?aba=priorizacao. É a única tela com endereço
- * próprio, porque eu mando o link direto de uma aba.
+ * O endereço da página: /produtos?aba=workflow&etapa=roadmap. É a única tela com
+ * endereço próprio, porque eu mando o link direto de uma aba, etapa ou case.
  */
-import { ABAS, type AbaId } from './tipos';
+import { ABAS, ETAPAS, type AbaId, type EtapaId } from './tipos';
 
 export const CAMINHO = '/produtos';
 
@@ -10,31 +10,36 @@ export const ehProdutos = (pathname: string) => pathname.replace(/\/+$/, '') ===
 
 export interface Local {
   aba: AbaId;
+  /** A etapa aberta, na aba do workflow. */
+  etapa?: EtapaId;
   /** O case aberto, quando o link aponta para um. */
-  caseId: string | null;
+  caseId?: string | null;
 }
 
-/** Uma aba que não existe abre a primeira. */
+/** Aba ou etapa que não existe abre a primeira. Vale também para as abas antigas. */
 export function lerLocal(busca: string): Local {
   const params = new URLSearchParams(busca);
   const aba = ABAS.find((a) => a.id === params.get('aba'))?.id ?? ABAS[0].id;
-  return { aba, caseId: aba === 'cases' ? params.get('case') : null };
+  if (aba === 'workflow') return { aba, etapa: ETAPAS.find((e) => e.id === params.get('etapa'))?.id ?? ETAPAS[0].id };
+  return aba === 'cases' ? { aba, caseId: params.get('case') } : { aba };
 }
 
+const DESTA_PAGINA = ['aba', 'etapa', 'case'];
+
 /** Troca só o que é desta página: o ?origem= dos links de entrevista continua no endereço. */
-export function enderecoDe(busca: string, { aba, caseId }: Local): string {
+export function enderecoDe(busca: string, { aba, etapa, caseId }: Local): string {
   const params = new URLSearchParams(busca);
-  params.delete('case');
+  DESTA_PAGINA.forEach((nome) => params.delete(nome));
   params.set('aba', aba);
-  if (caseId) params.set('case', caseId);
+  if (aba === 'workflow') params.set('etapa', etapa ?? ETAPAS[0].id);
+  if (aba === 'cases' && caseId) params.set('case', caseId);
   return `${CAMINHO}?${params}`;
 }
 
 /** Ao sair da página, o endereço volta para a raiz, sem a aba. */
 export function enderecoFora(busca: string): string {
   const params = new URLSearchParams(busca);
-  params.delete('aba');
-  params.delete('case');
+  DESTA_PAGINA.forEach((nome) => params.delete(nome));
   const resto = params.toString();
   return resto ? `/?${resto}` : '/';
 }

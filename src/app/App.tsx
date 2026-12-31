@@ -712,7 +712,7 @@ export default function App() {
           )}
 
           {activeView === 'produtos' && (
-            <ProdutosView onBackHome={() => setActiveView('home')} onSelectModule={setActiveView} />
+            <ProdutosView onBackHome={() => setActiveView('home')} />
           )}
           {activeView === 'studies' && studyUnlocked && <StudiesView />}
           {activeView === 'observability' && studyUnlocked && <ObservabilityView />}

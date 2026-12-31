@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { ESFORCO_MINIMO, numeroDe, ordenarPorNota, rice } from '../calculos';
-import { CONFIANCAS, IMPACTOS, INICIATIVAS, NOTA_RICE, ORIGEM_RICE } from '../conteudo/priorizacao';
-import { Bloco, BOTAO, FOCO } from './base';
+import { CONFIANCAS, IMPACTOS, INICIATIVAS, NOTA_RICE, ORIGEM_CALCULADORAS } from '../conteudo/calculadoras';
+import { Cartao, BOTAO, FOCO } from './base';
 
 /** Alcance e esforço ficam como texto, para dar para apagar e digitar de novo. */
 interface Linha {
@@ -47,7 +47,7 @@ export const CalculadoraRice: React.FC = () => {
   };
 
   return (
-    <Bloco titulo="Calculadora RICE" origem={ORIGEM_RICE}>
+    <Cartao titulo="Calculadora RICE" origem={ORIGEM_CALCULADORAS}>
       <p className="font-mono text-xs text-slate-600">RICE = (Alcance x Impacto x Confiança) / Esforço</p>
       <div className={`relative overflow-x-auto rounded-md ${FOCO}`} tabIndex={0} role="region" aria-label="Iniciativas, da maior nota para a menor">
         <table className="w-full min-w-[860px] table-fixed text-left text-sm">
@@ -168,6 +168,6 @@ export const CalculadoraRice: React.FC = () => {
         </button>
       </div>
       <p className="rounded-md border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm leading-relaxed text-slate-800">{NOTA_RICE}</p>
-    </Bloco>
+    </Cartao>
   );
 };

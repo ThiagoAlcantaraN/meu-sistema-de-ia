@@ -1,7 +1,7 @@
 import React, { useId, useState } from 'react';
 import { numeroDe, testeAB } from '../calculos';
-import { EXEMPLO_AB, NOTA_AB, ORIGEM_METRICAS } from '../conteudo/metricas';
-import { Bloco } from './base';
+import { EXEMPLO_AB, NOTA_AB, ORIGEM_CALCULADORAS } from '../conteudo/calculadoras';
+import { Cartao } from './base';
 
 const Campo: React.FC<{ rotulo: string; valor: string; passo: number; onMudar: (valor: string) => void }> = ({ rotulo, valor, passo, onMudar }) => {
   const id = useId();
@@ -30,7 +30,7 @@ export const CalculadoraAB: React.FC = () => {
   const r = testeAB({ conversao: numeroDe(conversao), aumento: numeroDe(aumento), visitantesPorDia: numeroDe(visitantes) });
 
   return (
-    <Bloco titulo="Calculadora de teste A/B" origem={ORIGEM_METRICAS}>
+    <Cartao titulo="Calculadora de teste A/B" origem={ORIGEM_CALCULADORAS}>
       <div className="grid gap-3 sm:grid-cols-3">
         <Campo rotulo="Conversão atual (%)" valor={conversao} passo={0.5} onMudar={setConversao} />
         <Campo rotulo="Aumento mínimo que interessa (pontos percentuais)" valor={aumento} passo={0.5} onMudar={setAumento} />
@@ -54,6 +54,6 @@ export const CalculadoraAB: React.FC = () => {
         )}
       </div>
       <p className="text-sm text-slate-600">Conta feita com 95% de confiança e 80% de poder. {NOTA_AB}</p>
-    </Bloco>
+    </Cartao>
   );
 };

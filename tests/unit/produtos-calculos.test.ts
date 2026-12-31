@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { numeroDe, ordenarPorNota, passagens, rice, testeAB } from '../../src/modules/produtos/calculos';
-import { EXEMPLO_AB, FUNIL } from '../../src/modules/produtos/conteudo/metricas';
-import { INICIATIVAS } from '../../src/modules/produtos/conteudo/priorizacao';
+import { numeroDe, ordenarPorNota, rice, testeAB } from '../../src/modules/produtos/calculos';
+import { EXEMPLO_AB, INICIATIVAS } from '../../src/modules/produtos/conteudo/calculadoras';
 
 describe('RICE', () => {
   it('dá as notas do exemplo inicial', () => {
@@ -28,14 +27,5 @@ describe('teste A/B', () => {
     for (const errado of [{ aumento: 0 }, { aumento: 90 }, { visitantesPorDia: 0 }, { conversao: -1 }, { conversao: NaN }]) {
       expect(testeAB({ ...EXEMPLO_AB, ...errado }).ok, JSON.stringify(errado)).toBe(false);
     }
-  });
-});
-
-describe('funil', () => {
-  it('calcula as passagens, acha a menor e o total', () => {
-    const { taxas, menor, total } = passagens(FUNIL);
-    expect(taxas.slice(1)).toEqual([0.4, 0.3, 0.75, 0.8]);
-    expect(FUNIL[menor].nome).toBe('Enviaram o pedido');
-    expect(total).toBeCloseTo(0.072);
   });
 });
