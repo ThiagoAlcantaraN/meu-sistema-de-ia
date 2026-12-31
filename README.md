@@ -56,7 +56,7 @@ Para quem quer ir direto ao ponto:
 | O esquema do banco vetorial | [`db/migrations/`](db/migrations) |
 | Como a chave da API fica protegida | [`server/config.ts`](server/config.ts) e [`server/ai/claudeClient.ts`](server/ai/claudeClient.ts) |
 | O catálogo de ferramentas MCP | [`src/modules/mcp/mcpTools.ts`](src/modules/mcp/mcpTools.ts) |
-| A página Produtos: cases, métodos e calculadoras | [`src/modules/produtos/`](src/modules/produtos) |
+| A página Produtos: o caminho do roadmap ao card pronto, os cases e as calculadoras | [`src/modules/produtos/`](src/modules/produtos) |
 | O agente TAI e a detecção de intenção | [`src/modules/agent-tai/`](src/modules/agent-tai) |
 | Os testes: regras isoladas e a API inteira com banco | [`tests/unit/`](tests/unit) e [`tests/integration/`](tests/integration) |
 | O que reprova a qualidade do RAG no CI | [`scripts/eval-gate.ts`](scripts/eval-gate.ts) e [`evals/thresholds.json`](evals/thresholds.json) |

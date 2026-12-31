@@ -50,15 +50,3 @@ export function testeAB({ conversao, aumento, visitantesPorDia }: EntradaAB): Re
   const porGrupo = Math.ceil((Z ** 2 * (p1 * (1 - p1) + p2 * (1 - p2))) / (p2 - p1) ** 2);
   return { ok: true, porGrupo, dias: Math.ceil((2 * porGrupo) / visitantesPorDia) };
 }
-
-export interface EtapaFunil {
-  nome: string;
-  pessoas: number;
-}
-
-/** A passagem de cada etapa para a seguinte, de 0 a 1, e qual delas é a menor. */
-export function passagens(etapas: EtapaFunil[]) {
-  const taxas = etapas.map((e, i) => (i ? e.pessoas / etapas[i - 1].pessoas : 1));
-  const entre = taxas.slice(1);
-  return { taxas, menor: entre.indexOf(Math.min(...entre)) + 1, total: etapas[etapas.length - 1].pessoas / etapas[0].pessoas };
-}
