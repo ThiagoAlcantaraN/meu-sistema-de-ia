@@ -6,6 +6,26 @@ import { BOTAO } from './base';
 
 const CARD = lerCard(CORPO);
 
+/** Se o navegador negar a área de transferência, copia pela seleção de um campo escondido. */
+async function copiarTexto(texto: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(texto);
+    return true;
+  } catch {
+    const foco = document.activeElement as HTMLElement | null;
+    const campo = document.createElement('textarea');
+    campo.value = texto;
+    campo.readOnly = true;
+    campo.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+    document.body.append(campo);
+    campo.select();
+    const copiou = document.execCommand('copy');
+    campo.remove();
+    foco?.focus({ preventScroll: true });
+    return copiou;
+  }
+}
+
 const EmLinha: React.FC<{ texto: string }> = ({ texto }) => (
   <>
     {texto.split(/(`[^`]+`)/).map((parte, i) =>
@@ -105,15 +125,10 @@ const Porque: React.FC<{ numero: number }> = ({ numero }) => (
 /** O card como em um quadro de tarefas. Com o porquê ligado, a lateral troca os campos pelas notas. */
 export const CardCompleto: React.FC = () => {
   const [porque, setPorque] = useState(false);
-  const [aviso, setAviso] = useState('');
+  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
 
   const copiar = async (texto: string, sucesso: string) => {
-    try {
-      await navigator.clipboard.writeText(texto);
-      setAviso(sucesso);
-    } catch {
-      setAviso('Não foi possível copiar. Tente de novo.');
-    }
+    setAviso((await copiarTexto(texto)) ? { texto: sucesso } : { texto: 'Não foi possível copiar. Tente de novo.', erro: true });
   };
 
   return (
@@ -131,8 +146,8 @@ export const CardCompleto: React.FC = () => {
           <Lightbulb className="h-3.5 w-3.5" aria-hidden="true" />
           Mostrar o porquê
         </button>
-        <span role="status" className="text-xs text-emerald-800">
-          {aviso}
+        <span role="status" className={`text-xs ${aviso?.erro ? 'text-rose-800' : 'text-emerald-800'}`}>
+          {aviso?.texto}
         </span>
       </div>
 
