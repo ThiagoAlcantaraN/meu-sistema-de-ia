@@ -83,8 +83,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
       title: 'Produtos',
       subtitle: 'Cases e métodos',
       description:
-        'Cases reais e os métodos de gestão de produtos: descoberta, histórias, roadmap, priorização, métricas, pessoas e produto de IA.',
-      meta: '5 cases · 10 seções',
+        'Do roadmap ao card pronto, com um exemplo do começo ao fim, e 5 cases reais.',
+      meta: '7 etapas · 5 cases',
       icon: Package,
     },
     {

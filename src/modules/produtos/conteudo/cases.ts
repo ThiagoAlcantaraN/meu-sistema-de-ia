@@ -6,7 +6,6 @@ export const CASES: Case[] = [
     origem: 'real',
     titulo: 'Agente de IA que ajuda a contratar crédito',
     resumo: 'O associado pedia uma simulação e esperava. Hoje ele conversa com um agente, que entrega o pedido pronto para o analista.',
-    etiquetas: ['Descoberta', 'IA', 'Piloto', 'Métricas', 'Resistência à mudança'],
     situacao:
       'Em uma cooperativa de crédito, o associado pedia empréstimo pelo WhatsApp ou pelo portal. O analista atendia várias conversas ao mesmo tempo e consultava a política de crédito e o sistema para montar cada proposta. Demorava, e parte das pessoas desistia.',
     desafio:
@@ -20,9 +19,7 @@ export const CASES: Case[] = [
       'O piloto foi ligado aos poucos: um dia, depois uma semana, com pausas para ajustar.',
     ],
     resultado:
-      'No terceiro mês do piloto, a receita bruta com empréstimos estava 30% maior que antes do agente. Um ano depois, a inadimplência não tinha subido. O cadastro das taxas deixou de ser digitação e virou conferência.',
-    comoFoiMedido:
-      'Comparação de antes e depois, em uma cooperativa, sem grupo de controle. O agente foi parte importante do resultado, mas não atribuo tudo a ele.',
+      'O associado passou a simular na própria conversa. O analista passou a receber o pedido já montado, e a decisão continuou com ele. O cadastro das taxas deixou de ser digitação e virou conferência.',
     decisaoDificil: 'Manter a decisão de crédito com uma pessoa. Era possível automatizar mais, mas o risco de um erro caro não compensava.',
     oQueAprendi: 'A primeira versão resolvia a pergunta que nós imaginávamos. As conversas mostraram a necessidade verdadeira.',
   },
@@ -31,7 +28,6 @@ export const CASES: Case[] = [
     origem: 'real',
     titulo: 'Do projeto de um cliente a um produto',
     resumo: 'Um ano ao lado de advogadas para desenhar um sistema jurídico, já pensado para atender outros clientes.',
-    etiquetas: ['Descoberta', 'Visão de produto', 'Regras de negócio', 'Integrações'],
     situacao:
       'A área jurídica de um cliente do mercado segurador não tinha sistema para controlar processos. Havia perda de dinheiro por deixar de recorrer.',
     desafio: 'Entender um negócio cheio de regras e transformar isso em algo que o time técnico pudesse construir.',
@@ -51,7 +47,6 @@ export const CASES: Case[] = [
     origem: 'real',
     titulo: 'Dois especialistas, duas respostas',
     resumo: 'A IA errava, e o motivo não era a tecnologia: as pessoas discordavam entre si.',
-    etiquetas: ['IA', 'Conflito', 'Qualidade de dados', 'Stakeholders'],
     situacao:
       'Especialistas liam acordos coletivos de trabalho e lançavam cada cláusula no sistema, como piso salarial e benefícios. Era manual, tomava tempo e tinha erros.',
     desafio: 'Ensinar a IA a fazer esse preenchimento, com o especialista conferindo.',
@@ -71,7 +66,6 @@ export const CASES: Case[] = [
     origem: 'real',
     titulo: 'Uma integração para vários agentes',
     resumo: 'Em vez de ligar cada agente a cada sistema, criamos um padrão único de acesso.',
-    etiquetas: ['Plataforma', 'APIs', 'IA', 'Segurança'],
     situacao: 'O associado também perguntava "qual é o meu saldo?". Isso não está em documento, está no sistema. As APIs já existiam.',
     desafio: 'Dar esse acesso ao agente sem criar uma integração nova para cada agente que surgisse.',
     oQueFiz: [
@@ -87,7 +81,6 @@ export const CASES: Case[] = [
     origem: 'real',
     titulo: 'A boa ideia que não foi para a frente',
     resumo: 'Pré-aprovar crédito pelo histórico do cliente fazia sentido, mas a conta não fechou.',
-    etiquetas: ['Priorização', 'Custo', 'Decisão de não fazer'],
     situacao:
       'Alguns clientes pegavam empréstimo, pagavam e voltavam por um valor maior. Eles pediam em vários bancos ao mesmo tempo e fechavam com quem aprovasse primeiro.',
     desafio: 'Responder antes dos concorrentes sem aumentar o risco.',

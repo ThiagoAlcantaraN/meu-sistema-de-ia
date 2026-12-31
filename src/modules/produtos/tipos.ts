@@ -52,12 +52,10 @@ export interface Case {
   origem: 'real';
   titulo: string;
   resumo: string;
-  etiquetas: string[];
   situacao: string;
   desafio: string;
   oQueFiz: string[];
   resultado: string;
-  comoFoiMedido?: string;
   decisaoDificil: string;
   oQueAprendi: string;
 }
