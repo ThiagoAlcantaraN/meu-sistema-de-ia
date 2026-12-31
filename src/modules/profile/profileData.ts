@@ -9,7 +9,7 @@ import profilePhoto from '../../assets/profile/foto-perfil.jpg';
 
 export interface Highlight {
   text: string;
-  /** Resultado em destaque, exibido como selo (ex.: "+30% receita"). */
+  /** Resultado em destaque, exibido como selo (ex.: "-30% chamados"). */
   metric?: string;
 }
 
@@ -96,7 +96,6 @@ export const PROFILE = {
 /** Números de impacto em destaque no topo do currículo. */
 export const IMPACT_NUMBERS: { value: string; label: string }[] = [
   { value: '15+', label: 'anos em produtos digitais' },
-  { value: '+30%', label: 'receita de empréstimos com agentes de IA' },
   { value: '-60%', label: 'esforço operacional com automações' },
   { value: '6 squads', label: 'e 25 pessoas lideradas' },
 ];
@@ -129,8 +128,7 @@ export const EXPERIENCES: Experience[] = [
         text: 'RAG com pgvector (PostgreSQL) sobre políticas de crédito, com citação da fonte, apoiando a análise na esteira de crédito.',
       },
       {
-        text: 'Agentes de IA no crédito aumentaram a receita de empréstimos sem aumentar a inadimplência, trouxeram novos clientes e reduziram o suporte em mais da metade.',
-        metric: '+30% receita',
+        text: 'Agentes de IA no crédito trouxeram novos clientes e reduziram o suporte em mais da metade.',
       },
       {
         text: 'Prompts versionados e testados (evals), guardrails, observabilidade e controle de custo de tokens, dentro da LGPD.',

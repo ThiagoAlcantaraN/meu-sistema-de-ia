@@ -250,7 +250,7 @@ export const ProfileView: React.FC<ProfileViewProps> = ({ onBackHome, onNavigate
     </header>
 
     {/* Números de impacto */}
-    <section aria-label="Resultados em destaque" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <section aria-label="Resultados em destaque" className="grid gap-3 sm:grid-cols-3">
       {IMPACT_NUMBERS.map((item) => (
         <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-4">
           <div className="font-display text-2xl font-bold tracking-tight text-slate-900">{item.value}</div>
