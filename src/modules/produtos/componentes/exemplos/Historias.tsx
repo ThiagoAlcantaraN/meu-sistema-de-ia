@@ -1,38 +1,47 @@
 import React from 'react';
-import { EPICO, HISTORIAS } from '../../conteudo/exemplo';
-import { FIO } from '../base';
+import { lerCard } from '../../card';
+import { CORPO } from '../../conteudo/card';
+import { EPICO, HISTORIA } from '../../conteudo/exemplo';
+import { Lista, Parte } from '../base';
 import { Segue } from './partes';
 
+/** "Como, quero, para" vem do card da etapa 6, para as duas etapas dizerem o mesmo. */
+const FRASE = lerCard(CORPO).partes[1].trechos.flatMap((t) => (t.tipo === 'paragrafo' ? t.linhas : []));
+
+/** Uma história escrita: curta o bastante para conversar. O detalhe entra na etapa 6. */
 export const Historias: React.FC = () => (
   <>
-    <div className="text-sm">
-      <div className="rounded-md bg-slate-900 px-4 py-2.5 text-white">
-        <span className="block text-2xs text-slate-300">Épico 1</span>
-        <span className="font-semibold">{EPICO.titulo}</span>
-      </div>
-      <ul className="ml-4 border-l-2 border-slate-300">
-        {HISTORIAS.map((h) => (
-          <li key={h.numero} className="relative pl-5 pt-2.5">
-            <span className="absolute left-0 top-8 h-0.5 w-5 bg-slate-300" aria-hidden="true" />
-            <div
-              className={`flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-md border px-3 py-2.5 ${h.segue ? `border-blue-300 ${FIO}` : 'border-slate-200 bg-white'}`}
-            >
-              <span className="font-mono text-xs font-semibold text-slate-500">{h.numero}</span>
-              <span className={`min-w-0 flex-1 basis-48 text-slate-900 ${h.segue ? 'font-semibold' : ''}`}>{h.historia}</span>
-              <span className="flex flex-wrap gap-1">
-                <span className="sr-only">Regras: </span>
-                {h.regras.split(', ').map((r) => (
-                  <span key={r} className="rounded border border-slate-300 bg-white px-1.5 text-2xs text-slate-700">
-                    {r}
-                  </span>
-                ))}
+    <article className="overflow-hidden rounded-md border border-slate-200 text-sm">
+      <header className="border-l-4 border-blue-600 bg-blue-50 px-4 py-2.5">
+        <p className="text-2xs font-medium text-blue-800">História do épico "{EPICO.titulo}"</p>
+        <h4 className="text-base font-semibold text-slate-900">
+          {HISTORIA.numero}. {HISTORIA.titulo}
+        </h4>
+      </header>
+      <div className="space-y-4 p-4">
+        <p className="space-y-1 text-base leading-relaxed text-slate-900">
+          {FRASE.map((linha) => {
+            const [inicio, ...resto] = linha.split(' ');
+            return (
+              <span key={linha} className="block">
+                <strong className="font-semibold text-blue-800">{inicio}</strong> {resto.join(' ')}
               </span>
-              <span className="w-16 text-right text-2xs text-slate-600">Sprint {h.sprint}</span>
+            );
+          })}
+        </p>
+        <Parte titulo="Como sei que está pronta">
+          <Lista itens={HISTORIA.criterios} />
+        </Parte>
+        <dl className="flex flex-wrap gap-x-8 gap-y-2 border-t border-slate-200 pt-3">
+          {HISTORIA.campos.map((c) => (
+            <div key={c.rotulo}>
+              <dt className="text-2xs text-slate-500">{c.rotulo}</dt>
+              <dd className="text-xs font-medium text-slate-900">{c.valor}</dd>
             </div>
-          </li>
-        ))}
-      </ul>
-    </div>
+          ))}
+        </dl>
+      </div>
+    </article>
     <Segue />
   </>
 );

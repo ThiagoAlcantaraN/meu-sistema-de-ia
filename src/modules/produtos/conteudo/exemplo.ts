@@ -58,13 +58,22 @@ export const REGRAS = {
 };
 export const NAO_FUNCIONAL = 'Requisito não funcional: a consulta responde em até 2 segundos em 95% das vezes.';
 
-export const HISTORIAS = [
-  { numero: 'H1', historia: 'Buscar um cliente da minha carteira', regras: 'R1, R4, R5', sprint: 1 },
-  { numero: 'H2', historia: 'Consultar saldo e extrato', regras: 'R1 a R6', sprint: 1, segue: true },
-  { numero: 'H3', historia: 'Exportar o extrato em PDF', regras: 'R1, R3, R4, R5', sprint: 2 },
-  { numero: 'H4', historia: 'Auditoria consulta os registros de acesso', regras: 'R5', sprint: 2 },
-  { numero: 'H5', historia: 'Usar o novo e o antigo em paralelo, e desligar o antigo', regras: 'Todas', sprint: 3 },
-];
+/** A versão curta. Os critérios resumem os do card completo, com os mesmos valores. */
+export const HISTORIA = {
+  numero: 'H2',
+  titulo: 'Consultar saldo e extrato',
+  criterios: [
+    'A analista Ana abre a conta 1234-5 e vê o saldo disponível de R$ 4.200,00 e os lançamentos dos últimos 30 dias.',
+    'Se ela pede mais de 90 dias, vê "O período máximo é de 90 dias."',
+    'Se a conta é de outra carteira, nenhum dado aparece.',
+    'Toda consulta fica registrada.',
+  ],
+  campos: [
+    { rotulo: 'Regras', valor: 'R1 a R6' },
+    { rotulo: 'Depende de', valor: 'H1, Buscar um cliente da minha carteira' },
+    { rotulo: 'Sprint', valor: '1' },
+  ],
+};
 
 export const DEGRAUS = [
   { titulo: 'Testes', texto: 'os critérios CA1 a CA8 passam.' },
