@@ -33,7 +33,7 @@ export const Etapa: React.FC<{ etapa: EtapaId; onTrocar: (etapa: EtapaId) => voi
         </div>
         <div className="min-w-0">
           <h3 className="mb-2 text-xs font-semibold text-slate-500">O exemplo</h3>
-          {Exemplo && <Exemplo />}
+          <Exemplo />
         </div>
       </div>
       <footer className="space-y-3 border-t border-slate-200 px-4 py-3 sm:px-5">
