@@ -1528,6 +1528,35 @@ export const USER_STORIES: UserStory[] = [
     ],
     completedAt: '2026-12-30',
   },
+  {
+    id: 'US-63',
+    featureId: 'FT-03.4',
+    title: 'Mostrar o caminho do roadmap ao card pronto',
+    asA: 'candidato em processo seletivo',
+    iWant: 'um workflow de 7 etapas com um único exemplo do começo ao fim',
+    soThat: 'quem me entrevista entenda em poucos segundos como eu trabalho',
+    acceptanceCriteria: [
+      'A página tem 4 abas e abre no workflow, uma etapa por vez',
+      'Toda etapa tem as mesmas partes, na mesma posição',
+      'O card na tela e o card copiado têm o mesmo texto',
+      'Cada etapa tem link próprio, e o link de uma aba antiga não dá erro',
+    ],
+    status: 'done',
+    priority: 'Should',
+    points: 8,
+    split: {
+      me: 'Vi que a página tinha informação demais, desenhei o workflow e escrevi o conteúdo das etapas, do card e do upstream.',
+      ai: 'Construiu as abas, as etapas, o quadro e a cópia do card, e apontou o que quebraria no Markdown copiado.',
+    },
+    aiTool: 'Claude Code',
+    evidence: [
+      commit('68d92dd'),
+      commit('a5c5235'),
+      file('src/modules/produtos/abas/Workflow.tsx', 'Workflow.tsx'),
+      file('src/modules/produtos/conteudo/card.ts', 'card.ts'),
+    ],
+    completedAt: '2026-12-31',
+  },
 
   // ───────────── EP-04 · R3 Perfil profissional ─────────────
   {
